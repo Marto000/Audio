@@ -20,6 +20,11 @@ internal sealed class MixerRoutingRow : INotifyPropertyChanged
     private bool pending;
     private bool updating;
     private int generation;
+    private long revision;
+    private long resultRevision;
+    private IReadOnlyList<AudioDevice> outputs = [];
+    private bool topologyComplete;
+    private IReadOnlyList<string>? liveOutputs;
 
     public MixerRoutingRow(IApplicationRouting routing, Func<string, string> translate, Func<CancellationToken> lifetime,
         Action<Task> track, Action refresh)
@@ -40,7 +45,7 @@ internal sealed class MixerRoutingRow : INotifyPropertyChanged
     public string ApplyLabel => translate("RoutingApply");
     public string OutputLabel => translate("RoutingOutput");
     public bool ShowInspect => identity is not null;
-    public bool ShowTrial => routing.TrialEnabled && identity is not null && result?.Status != RoutingStatus.Incompatible;
+    public bool ShowTrial => routing.TrialEnabled && identity is not null && result?.CanWrite == true;
     public bool CanInspect => ShowInspect && !pending;
     public bool CanSelect => identity is not null && !pending && routing.TrialEnabled &&
         result is { CanWrite: true, VerifiedPolicy: not null };
@@ -71,18 +76,25 @@ internal sealed class MixerRoutingRow : INotifyPropertyChanged
             translate(role.Role == ApplicationOutputRole.Console ? "RoutingConsole" : "RoutingMultimedia"),
             role.Known ? DescribeEndpoint(role.EndpointId) : translate("AudioNotAvailable")))) : "";
 
-    public string Effective => result?.EffectiveEndpoints is { } endpoints ? string.Format(translate("RoutingEffective"),
-        endpoints.Length == 0 ? translate("RoutingNoStream") : string.Join(", ", endpoints.Select(DescribeEndpoint))) : "";
+    private IReadOnlyList<string>? EffectiveEndpoints =>
+        result is null || revision > resultRevision ? liveOutputs : result.EffectiveEndpoints;
 
-    public string PlaybackHint => result is { Status: RoutingStatus.Confirmed or RoutingStatus.Partial, EffectiveEndpoints.Length: > 0,
-        Roles: { } roles } &&
-        roles.Any(role => role.Confirmed && (role.EndpointId is null ?
-            result.EffectiveEndpoints.Any(id => !defaults.TryGetValue(role.Role, out var output) || output != id) :
-            result.EffectiveEndpoints.Any(id => id != role.EndpointId))) ? translate("RoutingRestartPlayback") : "";
+    public string Effective => EffectiveEndpoints is { } endpoints ? string.Format(translate("RoutingEffective"),
+        endpoints.Count == 0 ? translate("RoutingNoStream") : string.Join(", ", endpoints.Select(DescribeEndpoint))) : "";
 
-    private IReadOnlyDictionary<ApplicationOutputRole, string> defaults = new Dictionary<ApplicationOutputRole, string>();
+    public string PlaybackHint => result is { Status: RoutingStatus.Confirmed or RoutingStatus.Partial, Roles: { } roles } &&
+        EffectiveEndpoints is { Count: > 0 } observed &&
+        roles.Any(role => role.Confirmed && (role.EndpointId ?? DefaultEndpoint(role.Role)) is { } desired &&
+            observed.Any(id => id != desired)) ? translate("RoutingRestartPlayback") : "";
 
-    public void Update(IReadOnlyList<AudioSession> fullGroup, IReadOnlyList<AudioDevice> availableOutputs)
+    private string? DefaultEndpoint(ApplicationOutputRole role)
+    {
+        var flag = role == ApplicationOutputRole.Console ? AudioDeviceRoles.Console : AudioDeviceRoles.Multimedia;
+        return outputs.FirstOrDefault(device => device.State == AudioDeviceState.Active && device.DefaultRoles.HasFlag(flag))?.Id;
+    }
+
+    public void Update(IReadOnlyList<AudioSession> fullGroup, IReadOnlyList<AudioDevice> topology, bool complete = true,
+        long inventoryRevision = 0, bool inventoryComplete = true)
     {
         var active = fullGroup.Where(session => !session.ProcessExited && session.State != AudioStreamState.Expired).ToArray();
         var (next, reason) = SelectTarget(active);
@@ -94,25 +106,35 @@ internal sealed class MixerRoutingRow : INotifyPropertyChanged
             selectedOutput = null;
         }
         identity = next;
+        outputs = topology;
+        topologyComplete = complete;
+        if (inventoryRevision >= revision)
+        {
+            revision = inventoryRevision;
+            liveOutputs = identity is not null && inventoryComplete ? active.Where(session => session.State == AudioStreamState.Active)
+                .Select(session => session.Key.EndpointId).Distinct(StringComparer.Ordinal).ToArray() : null;
+        }
+        UpdateOptions();
+        Notify();
+    }
+
+    private void UpdateOptions()
+    {
+        if (!ShowTrial)
+        {
+            Options = [];
+            selectedOutput = null;
+            return;
+        }
 
         var options = new List<MixerEndpointOption> { new("", translate("RoutingDefault")) };
-        options.AddRange(availableOutputs.Select(output => new MixerEndpointOption(output.Id,
-            string.IsNullOrWhiteSpace(output.Name) ? translate("AudioUnnamed") : output.Name)));
+        options.AddRange(outputs.Where(output => output.State == AudioDeviceState.Active)
+            .Select(output => new MixerEndpointOption(output.Id, string.IsNullOrWhiteSpace(output.Name)
+                ? translate("AudioUnnamed") : output.Name)));
         if (!Options.SequenceEqual(options))
             Options = options;
         if (selectedOutput is not null && !Options.Any(option => option.Id == selectedOutput))
             selectedOutput = null;
-
-        var roleDefaults = new Dictionary<ApplicationOutputRole, string>();
-        foreach (var output in availableOutputs)
-        {
-            if (output.DefaultRoles.HasFlag(AudioDeviceRoles.Console))
-                roleDefaults[ApplicationOutputRole.Console] = output.Id;
-            if (output.DefaultRoles.HasFlag(AudioDeviceRoles.Multimedia))
-                roleDefaults[ApplicationOutputRole.Multimedia] = output.Id;
-        }
-        defaults = roleDefaults;
-        Notify();
     }
 
     internal static (RoutingIdentity? Target, string Reason) SelectTarget(IReadOnlyList<AudioSession> sessions)
@@ -121,8 +143,7 @@ internal sealed class MixerRoutingRow : INotifyPropertyChanged
             return (null, "RoutingAmbiguous");
         if (sessions.Count == 0 || sessions.Any(session => session.IsSystemSound))
             return (null, "RoutingIdentity");
-        if (!sessions.All(session => session.Application?.Key is { } key &&
-            key.StartsWith("exe:", StringComparison.Ordinal) && key.EndsWith(@"\CHROME.EXE", StringComparison.OrdinalIgnoreCase)))
+        if (!sessions.All(session => session.Application?.Key.StartsWith("exe:", StringComparison.Ordinal) == true))
             return (null, "RoutingAppUnsupported");
 
         var first = RoutingIdentity.FromSession(sessions[0]);
@@ -148,6 +169,8 @@ internal sealed class MixerRoutingRow : INotifyPropertyChanged
                 return;
 
             result = update;
+            resultRevision = revision;
+            UpdateOptions();
             var policy = update.VerifiedPolicy;
             var destination = policy is not null && policy.Console == policy.Multimedia ? policy.Console ?? "" : null;
             selectedOutput = Options.Any(item => item.Id == destination) ? destination : null;
@@ -167,8 +190,17 @@ internal sealed class MixerRoutingRow : INotifyPropertyChanged
         }
     }
 
-    private string DescribeEndpoint(string? id) => id is null ? translate("RoutingDefault") :
-        Options.FirstOrDefault(option => option.Id == id)?.Name ?? translate("RoutingDeviceUnavailable");
+    private string DescribeEndpoint(string? id)
+    {
+        var endpoint = RoutingEndpoint.Resolve(id, outputs, topologyComplete);
+        if (endpoint.State == RoutingEndpointState.Default)
+            return translate("RoutingDefault");
+        if (endpoint.State == RoutingEndpointState.Available)
+            return string.IsNullOrWhiteSpace(endpoint.Name) ? translate("AudioUnnamed") : endpoint.Name;
+
+        var status = translate($"RoutingEndpoint{endpoint.State}");
+        return string.IsNullOrWhiteSpace(endpoint.Name) ? status : $"{endpoint.Name} · {status}";
+    }
 
     private static bool SameProcess(RoutingIdentity? left, RoutingIdentity? right) => left is null ? right is null :
         right is not null && left.ProcessId == right.ProcessId && left.Creation == right.Creation &&

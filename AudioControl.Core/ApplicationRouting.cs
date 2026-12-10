@@ -5,8 +5,40 @@ using System.Text.Json.Serialization;
 namespace AudioControl.Core;
 
 public enum ApplicationOutputRole { Console, Multimedia }
+public enum RoutingEndpointState { Default, Available, Disconnected, Disabled, NotFound, Unknown }
+
+public readonly record struct RoutingEndpoint(RoutingEndpointState State, string? Name)
+{
+    public static RoutingEndpoint Resolve(string? id, IReadOnlyList<AudioDevice> outputs, bool complete)
+    {
+        if (id is null)
+            return new(RoutingEndpointState.Default, null);
+
+        var device = outputs.FirstOrDefault(item => item.Direction == AudioDirection.Output && item.Id == id);
+        return new(device?.State switch
+        {
+            AudioDeviceState.Active => RoutingEndpointState.Available,
+            AudioDeviceState.Disconnected => RoutingEndpointState.Disconnected,
+            AudioDeviceState.Disabled => RoutingEndpointState.Disabled,
+            AudioDeviceState.NotPresent => RoutingEndpointState.NotFound,
+            null when complete => RoutingEndpointState.NotFound,
+            _ => RoutingEndpointState.Unknown
+        }, device?.Name);
+    }
+}
 public enum RoutingRequestKind { Inspect, Apply }
-public enum RoutingReason { None, UnsupportedWindows, InterfaceUnavailable, ProcessNotEligible }
+public enum RoutingReason { None, UnsupportedWindows, InterfaceUnavailable, ProcessNotEligible, ApplicationNotValidated }
+public enum RoutingAccess { Disabled, ReadOnly, Experimental }
+
+public static class RoutingEnrollment
+{
+    // The helper still enforces the physically validated Windows build, IID and product.
+    public static bool NormalWritesApproved => true;
+    public const string DisableVariable = "AUDIOCONTROL_DISABLE_ROUTING";
+
+    public static RoutingAccess Resolve(bool disabled, bool requestedTrial, bool approved) =>
+        disabled ? RoutingAccess.Disabled : requestedTrial || approved ? RoutingAccess.Experimental : RoutingAccess.ReadOnly;
+}
 public enum RoutingStatus
 {
     Ready, Incompatible, IdentityChanged, DeviceUnavailable, Disabled, PolicyUnknown,

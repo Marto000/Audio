@@ -37,11 +37,16 @@ internal sealed class RoutingTransaction(Func<IRoutingWriter> open, Func<Routing
             return new(RoutingStatus.IdentityChanged);
         if (applying && !inventory.Complete)
             return new(RoutingStatus.PolicyUnknown);
-        if (candidate.Eligibility != TargetEligibility.Eligible || candidate.Kind != ApplicationKind.DesktopBrowser ||
-            candidate.Details is not { Unpackaged: true, Name: { } name } ||
-            !string.Equals(name, "chrome.exe", StringComparison.OrdinalIgnoreCase) ||
+        if (candidate.Eligibility != TargetEligibility.Eligible || candidate.Details is not { Unpackaged: true } ||
             inventory.Candidates.Any(other => other.Pid != target.ProcessId && other.ExecutableHash == target.ExecutableHash))
             return new(RoutingStatus.Incompatible, Reason: RoutingReason.ProcessNotEligible);
+
+        // These metadata identify the physically tested product after the live process and session checks above.
+        var verifiedProduct = candidate.Kind == ApplicationKind.DesktopBrowser &&
+            string.Equals(candidate.Details.Name, "chrome.exe", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(candidate.ExecutableDescription, "Google Chrome", StringComparison.OrdinalIgnoreCase);
+        if (applying && !verifiedProduct)
+            return new(RoutingStatus.Incompatible, Reason: RoutingReason.ApplicationNotValidated);
 
         var before = ReadBoth(access, target);
         if (before is null)
@@ -50,7 +55,8 @@ internal sealed class RoutingTransaction(Func<IRoutingWriter> open, Func<Routing
         if (before.Any(role => !role.Known))
             return new(RoutingStatus.PolicyUnknown, before, effective);
         if (!applying)
-            return new(RoutingStatus.Ready, before, effective, trial && access.CanWrite && inventory.Complete);
+            return new(RoutingStatus.Ready, before, effective, verifiedProduct && trial && access.CanWrite && inventory.Complete,
+                verifiedProduct ? RoutingReason.None : RoutingReason.ApplicationNotValidated);
 
         if (request.Expected != new RoutingPolicyPair(before[0].EndpointId, before[1].EndpointId))
             return new(RoutingStatus.ExternalChange, before, effective, true);

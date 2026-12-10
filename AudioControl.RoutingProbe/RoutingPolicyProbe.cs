@@ -29,7 +29,7 @@ internal readonly record struct NativePolicyRead(int HResult, string? DeviceInte
 internal sealed record RoutingCandidate(ApplicationKind Kind, TargetEligibility Eligibility, uint Pid,
     long Creation, IReadOnlyList<string> ActiveEndpoints, CandidateReason Reason = CandidateReason.None,
     ProcessDetails? Details = null, bool ReportedPidOnly = false, int? ProcessHResult = null,
-    string? ExecutableHash = null, AudioSessionKey[]? SessionKeys = null);
+    string? ExecutableHash = null, AudioSessionKey[]? SessionKeys = null, string? ExecutableDescription = null);
 internal sealed record RoutingInventory(IReadOnlyList<RoutingCandidate> Candidates,
     IReadOnlyList<AudioDevice> Devices, bool Complete);
 internal sealed record PolicyObservation(ApplicationKind Kind, RoutingRole? Role, PolicyState State,

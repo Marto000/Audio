@@ -29,6 +29,9 @@ internal static class RoutingHelper
 
     private static RoutingResult Execute(RoutingRequest request, bool trial, CancellationToken token)
     {
+        if (Environment.GetEnvironmentVariable(RoutingEnrollment.DisableVariable) == "1")
+            return new(RoutingStatus.Disabled);
+
         static void IgnoreReadError(string operation, Exception error) { }
         RoutingInventory ReadInventory() =>
             new ProbeInventory(IgnoreReadError, verbose: true).CaptureAsync(token).GetAwaiter().GetResult();

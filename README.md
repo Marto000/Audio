@@ -147,6 +147,45 @@ El propietario confirmó las **15 comprobaciones físicas de 2C.2** en Windows 1
 
 Restauración bloqueada y Release correctos, con 166 pruebas superadas y sin fallos ni omisiones. En Windows 11 x64 26300.10248, tras 12 segundos de estabilización y durante 10 segundos de medición, Inicio registró **150,2 MiB residentes, 114,8 MiB privados y 0 ms de CPU**. Mezclador, con señal preexistente antes y después de la muestra, registró **183,0 MiB residentes, 144,6 MiB privados y 78,1 ms de CPU**. Una muestra anterior de 2C.2 registró 149,0 / 116,0 MiB y 0 ms en Inicio y 174,2 / 134,5 MiB y 46,9 ms en Mezclador. Son muestras puntuales. Los cierres de Inicio y Mezclador terminaron normalmente y no dejaron procesos auxiliares activos. La muestra de Mezclador sin señal se deja pendiente.
 
+### Persistencia y compatibilidad (2C.3)
+
+El propietario confirmó las 20 comprobaciones físicas de 2C.3 y la auditoría externa de NuGet sin vulnerabilidades detectadas en los seis proyectos. El arranque ordinario permite el enrutamiento experimental de Chrome de escritorio en Windows 11 x64 26300.10248 tras consultar la salida y pulsar Aplicar prueba. Para comprobar esta habilitación, repite el procedimiento físico de Chrome sin argumento de validación y confirma que reiniciar AudioControl no modifica la política. Comprueba también el interruptor local y una aplicación incompatible. `--validate-routing` conserva la prueba explícita para Chrome de escritorio en Windows 11 x64 26300.10248. El auxiliar permite consultar otros procesos Win32 atribuibles en esa revisión y muestra que la escritura para esos productos sigue sin validar. La [matriz de compatibilidad](docs/AUDIO_ROUTING_RESEARCH.md#consolidación-y-matriz-de-2c3) distingue lecturas, escrituras verificadas y pruebas futuras.
+
+Para desactivar localmente el enrutamiento privado, inicia con el argumento siguiente. La variable local `AUDIOCONTROL_DISABLE_ROUTING=1` tiene el mismo efecto y prevalece sobre el modo de validación. **Abrir mezclador de Windows** sigue disponible.
+
+```powershell
+dotnet run --project AudioControl.App/AudioControl.App.csproj -c Release --no-build --no-restore -- --disable-routing
+```
+
+Mezclador separa la preferencia del último sondeo, la disponibilidad del dispositivo y la salida activa observada. Las notificaciones de Windows actualizan el estado del destino y la lista de salidas activas. Usa **Consultar salida** tras cambiar la preferencia desde Windows. AudioControl consulta el estado de Windows y no guarda reglas para aplicarlas al arrancar.
+
+#### Validación física de 2C.3
+
+1. Con Chrome de escritorio, dos salidas y la compilación validada, anota Console, Multimedia, Communications, la salida general, volumen y silencio. Comprueba en modo ordinario que consultar y reiniciar AudioControl no escriben. Repite con `--disable-routing` y verifica la alternativa de Windows.
+2. En modo `--validate-routing`, consulta Chrome y establece explícitamente un destino. Contrasta los dos roles desde Windows o RoutingProbe y comprueba el sonido efectivo a nivel bajo. Cierra AudioControl y vuelve a abrirlo. Después cierra completamente Chrome y ábrelo con otro PID. Reinicia Windows. En cada paso vuelve a consultar y comprueba si persiste la asignación **hecha desde AudioControl**.
+3. Cambia la salida general con la asignación explícita aún presente. Desconecta y reconecta el destino asignado. Si la prueba de hardware lo permite, deshabilítalo y habilítalo desde Windows. Comprueba el estado mostrado y la salida alternativa, y verifica que la asignación no se borra al desaparecer el dispositivo.
+4. Mientras está visible una lectura previa de Chrome, cambia su preferencia desde Configuración. Una solicitud basada en el estado antiguo debe indicar el cambio externo. Confirma la preferencia con una consulta nueva. Restaura explícitamente **Predeterminado** y comprueba que Chrome sigue la salida general y que Communications y Wallpaper Engine conservan su estado.
+5. Para Steam, Discord, VLC, Firefox, Edge, Wallpaper Engine y otros Win32 usa las condiciones de la matriz. Realiza consulta, observación y restablecimiento de cualquier preferencia que hayas cambiado desde Windows. Conserva las escrituras privadas excluidas para productos y aplicaciones empaquetadas no validados. Si el auxiliar falla o excede el plazo, consulta qué se aplicó y recupera la preferencia desde el mezclador de Windows.
+
+#### Resultados de 2C.3
+
+Restauración bloqueada y compilación Release correctas, con 0 advertencias y 0 errores. Pasaron 176 pruebas, sin fallos ni omisiones. La nueva consulta de vulnerabilidades de NuGet no pudo completarse porque el entorno denegó el socket a `api.nuget.org:443`. Se mantiene el resultado histórico de la auditoría externa del propietario.
+
+| Medición | RAM residente | Memoria privada | CPU |
+| --- | ---: | ---: | ---: |
+| Inicio, 10 s tras 12 s de estabilización | 168,78 MiB | 131,58 MiB | 0 ms |
+| Mezclador con señal preexistente, mismo intervalo | 199,21 MiB | 155,66 MiB | 140,6 ms |
+| Auxiliar durante una consulta de 2,394 s | 52,29 MiB | 15,23 MiB | 281,2 ms observados |
+| App y auxiliar durante esa consulta | 258,34 MiB | 175,90 MiB | — |
+
+Los valores de la consulta son picos muestreados. La suma de conjuntos residentes puede contar páginas compartidas dos veces. Una consulta Win32 desde Mezclador confirmó la lectura y conservó la escritura deshabilitada. El escenario real sin señal quedó pendiente porque se observó señal preexistente y se dejó intacta la reproducción.
+
+La observación de 30 minutos terminó en **209,0 / 167,6 MiB** residentes y privados en 2C.2 y en **210,05 / 166,22 MiB** en 2C.3. La ejecución de 2C.3 incluyó 11 consultas de solo lectura y acabó con cero auxiliares. Hubo crecimiento inicial en ambas versiones y, durante los últimos 10 minutos, la memoria privada de 2C.3 pasó de 171,06 a 166,22 MiB. Los manejadores variaron de 713 al inicio a 724 al final, con 17 hilos al cierre de la muestra frente a 25 al inicio. No se observó crecimiento sostenido al final de las muestras. El muestreo no permite certificar la ausencia de fugas COM.
+
+En cuatro muestras breves de Mezclador con señal, la memoria privada osciló entre 125,23 y 146,19 MiB en modo normal y entre 124,26 y 129,71 MiB con la desactivación local. El control de 10 minutos con enrutamiento desactivado terminó en 206,60 / 167,01 MiB. Estos resultados no aíslan una causa única del incremento histórico. El selector crea su lista de destinos sólo cuando una consulta confirma que puede escribir en modo de prueba.
+
+El ensayo de 2.000 cambios y restauraciones simulados registró 76,80 → 80,95 MiB residentes, 34,97 → 39,11 MiB privados, 15,6 ms de CPU y 375 manejadores antes y después en el proceso de pruebas. Se verificó la liberación de cada adaptador simulado.
+
 ## Documentación
 
 - [Arquitectura](docs/ARCHITECTURE.md)
@@ -156,3 +195,4 @@ Restauración bloqueada y Release correctos, con 166 pruebas superadas y sin fal
 - [Seguridad](docs/SECURITY.md)
 - [Historial](docs/CHANGELOG.md)
 - [Investigación de salida por aplicación](docs/AUDIO_ROUTING_RESEARCH.md)
+- [Investigación preparatoria de duplicación de audio](docs/AUDIO_DUPLICATION_RESEARCH.md)

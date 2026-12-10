@@ -134,7 +134,7 @@
   <data name="RoutingPending" xml:space="preserve"><value>Checking or verifying the output…</value></data>
   <data name="RoutingAmbiguous" xml:space="preserve"><value>Routing is unavailable for groups with multiple processes or ambiguous sessions.</value></data>
   <data name="RoutingIdentity" xml:space="preserve"><value>Routing is unavailable. A session with a verifiable identity is required.</value></data>
-  <data name="RoutingAppUnsupported" xml:space="preserve"><value>The routing trial supports desktop Chrome only in this phase.</value></data>
+  <data name="RoutingAppUnsupported" xml:space="preserve"><value>Direct inspection requires a desktop application with a verifiable Win32 identity.</value></data>
   <data name="RoutingIncompatible" xml:space="preserve"><value>Routing is unavailable for this application, Windows build or audio interface.</value></data>
   <data name="RoutingIdentityChanged" xml:space="preserve"><value>The session identity changed. Check the application again.</value></data>
   <data name="RoutingDeviceUnavailable" xml:space="preserve"><value>Output unavailable</value></data>
@@ -147,5 +147,10 @@
   <data name="RoutingTimeout" xml:space="preserve"><value>The helper timed out. Check the policy to see what was applied.</value></data>
   <data name="RoutingUnsupportedWindows" xml:space="preserve"><value>The trial requires Windows 11 x64 26300.10248.</value></data>
   <data name="RoutingInterfaceUnavailable" xml:space="preserve"><value>The modern audio policy interface is unavailable.</value></data>
-  <data name="RoutingProcessNotEligible" xml:space="preserve"><value>The helper could not verify a single compatible Win32 identity for Chrome.</value></data>
+  <data name="RoutingProcessNotEligible" xml:space="preserve"><value>The helper could not verify a single compatible Win32 identity for this application.</value></data>
+  <data name="RoutingApplicationNotValidated" xml:space="preserve"><value>Output can be checked. Experimental writes for this application are not validated.</value></data>
+  <data name="RoutingEndpointDisconnected" xml:space="preserve"><value>disconnected</value></data>
+  <data name="RoutingEndpointDisabled" xml:space="preserve"><value>disabled</value></data>
+  <data name="RoutingEndpointNotFound" xml:space="preserve"><value>device not found</value></data>
+  <data name="RoutingEndpointUnknown" xml:space="preserve"><value>availability unknown</value></data>
 </root>

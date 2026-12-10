@@ -134,7 +134,7 @@
   <data name="RoutingPending" xml:space="preserve"><value>Consultando o verificando la salida…</value></data>
   <data name="RoutingAmbiguous" xml:space="preserve"><value>Enrutamiento no disponible para grupos con varios procesos o sesiones de atribución ambigua.</value></data>
   <data name="RoutingIdentity" xml:space="preserve"><value>Enrutamiento no disponible. Falta una sesión con identidad verificable.</value></data>
-  <data name="RoutingAppUnsupported" xml:space="preserve"><value>La prueba de enrutamiento sólo admite Chrome de escritorio en esta fase.</value></data>
+  <data name="RoutingAppUnsupported" xml:space="preserve"><value>La consulta directa requiere una aplicación de escritorio con identidad Win32 comprobable.</value></data>
   <data name="RoutingIncompatible" xml:space="preserve"><value>Enrutamiento no disponible para esta aplicación, versión de Windows o interfaz de audio.</value></data>
   <data name="RoutingIdentityChanged" xml:space="preserve"><value>Cambió la identidad de la sesión. Vuelve a consultar la aplicación.</value></data>
   <data name="RoutingDeviceUnavailable" xml:space="preserve"><value>Salida no disponible</value></data>
@@ -147,5 +147,10 @@
   <data name="RoutingTimeout" xml:space="preserve"><value>El auxiliar excedió el tiempo de espera. Consulta la política para comprobar qué quedó aplicado.</value></data>
   <data name="RoutingUnsupportedWindows" xml:space="preserve"><value>La prueba requiere Windows 11 x64 26300.10248.</value></data>
   <data name="RoutingInterfaceUnavailable" xml:space="preserve"><value>La interfaz de política moderna no está disponible.</value></data>
-  <data name="RoutingProcessNotEligible" xml:space="preserve"><value>El auxiliar no pudo verificar una única identidad Win32 compatible para Chrome.</value></data>
+  <data name="RoutingProcessNotEligible" xml:space="preserve"><value>El auxiliar no pudo verificar una única identidad Win32 compatible para esta aplicación.</value></data>
+  <data name="RoutingApplicationNotValidated" xml:space="preserve"><value>Salida consultable. La escritura experimental de esta aplicación sigue sin validar.</value></data>
+  <data name="RoutingEndpointDisconnected" xml:space="preserve"><value>desconectado</value></data>
+  <data name="RoutingEndpointDisabled" xml:space="preserve"><value>deshabilitado</value></data>
+  <data name="RoutingEndpointNotFound" xml:space="preserve"><value>dispositivo no encontrado</value></data>
+  <data name="RoutingEndpointUnknown" xml:space="preserve"><value>disponibilidad sin verificar</value></data>
 </root>

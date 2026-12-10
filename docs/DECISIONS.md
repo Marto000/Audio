@@ -51,6 +51,10 @@ Se contrastó el slot 25, la firma x64 y el empaquetado del HSTRING con referenc
 
 Se compara la política que vio el usuario con la lectura fresca. Una mutación entre Console y Multimedia puede dar confirmación parcial. La información del flujo después del intento permanece separada de la preferencia. El resultado nunca provoca reapertura ni restauración automática. [Investigación y fuentes de ABI](AUDIO_ROUTING_RESEARCH.md#contrato-de-escritura-contrastado-para-2c2)
 
+## Consolidación de 2C.3
+
+El propietario confirmó las 20 pruebas físicas de 2C.3. El lanzamiento ordinario admite escritura experimental explícita para Chrome Win32 validado en 26300.10248 x64. La desactivación local tiene prioridad. Las lecturas de Win32 adicionales requieren prueba de identidad. La escritura de otro producto necesita evidencia física independiente. La política persistente procede siempre de Windows, la preferencia se compara de nuevo antes de aplicar y el inventario de salida se usa para mostrar disponibilidad sin modificar una asignación ausente.
+
 ## Compatibilidad de hardware
 
 | Tipo | Aspectos por validar |

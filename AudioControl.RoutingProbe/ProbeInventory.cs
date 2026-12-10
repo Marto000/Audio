@@ -85,7 +85,8 @@ internal sealed class ProbeInventory(Action<string, Exception> report, bool verb
         return new(kind, eligibility, pid, evidence?.Lifetime.Creation ?? 0, active,
             reason, details, reportedPidOnly, current.Lifetime.HResult,
             verified && evidence?.Key is { } key ? RoutingIdentity.ExecutableHashFor(key) : null,
-            sessions.Where(session => RoutingIdentity.FromSession(session) is not null).Select(session => session.Key).ToArray());
+            sessions.Where(session => RoutingIdentity.FromSession(session) is not null).Select(session => session.Key).ToArray(),
+            verified ? first.Application?.Name : null);
     }
 
     private static CandidateReason ReasonFor(AudioSession[] sessions, IdentityEvidence? evidence, ProcessLifetime current)

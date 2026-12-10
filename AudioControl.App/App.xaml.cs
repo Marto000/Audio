@@ -26,7 +26,12 @@ public partial class App : Application
         var control = new AudioEndpointController(monitor, log.Write);
         var defaultControl = new DefaultAudioDeviceController(log.Write);
         var sessionMonitor = new AudioSessionMonitor(new WindowsAudioProcessResolver(), log.Write);
-        var routing = new RoutingProcessClient(e.Args is ["--validate-routing"]);
+        var routingAccess = RoutingEnrollment.Resolve(
+            e.Args.Contains("--disable-routing", StringComparer.Ordinal) ||
+                Environment.GetEnvironmentVariable(RoutingEnrollment.DisableVariable) == "1",
+            e.Args.Contains("--validate-routing", StringComparer.Ordinal), RoutingEnrollment.NormalWritesApproved);
+        var routing = routingAccess == RoutingAccess.Disabled ? null :
+            new RoutingProcessClient(routingAccess == RoutingAccess.Experimental);
         var shell = new ShellViewModel(store, ApplyTheme, monitor, control, defaultControl, sessionMonitor, log.Write,
             Dispatcher, routing);
         var window = new MainWindow { DataContext = shell };

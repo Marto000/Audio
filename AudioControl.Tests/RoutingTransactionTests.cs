@@ -3,11 +3,12 @@ using System.IO;
 using AudioControl.App;
 using AudioControl.Core;
 using AudioControl.RoutingProbe;
+using Xunit.Abstractions;
 using static AudioControl.Tests.AudioEndpointViewModelTests;
 
 namespace AudioControl.Tests;
 
-public sealed class RoutingTransactionTests
+public sealed class RoutingTransactionTests(ITestOutputHelper output)
 {
     private const string Old = "{0.0.0.00000000}.{11234567-89ab-cdef-0123-456789abcdef}";
     private const string New = "{0.0.0.00000000}.{21234567-89ab-cdef-0123-456789abcdef}";
@@ -17,7 +18,7 @@ public sealed class RoutingTransactionTests
     private static readonly RoutingIdentity Identity = new(37, 17, RoutingIdentity.ExecutableHashFor(Key)!, Anchor);
     private static readonly RoutingCandidate Chrome = new(ApplicationKind.DesktopBrowser, TargetEligibility.Eligible,
         Identity.ProcessId, Identity.Creation, [Old], Details: new("chrome.exe", null, null, Unpackaged: true),
-        ExecutableHash: Identity.ExecutableHash, SessionKeys: [Anchor]);
+        ExecutableHash: Identity.ExecutableHash, SessionKeys: [Anchor], ExecutableDescription: "Google Chrome");
 
     [Fact]
     public void WritesOnlyConsoleAndMultimediaAndDistinguishesConfirmedPolicyFromExistingStream()
@@ -298,6 +299,164 @@ public sealed class RoutingTransactionTests
         Assert.False(row.CanSelect);
     });
 
+    [Theory]
+    [InlineData(false, false, false, (int)RoutingAccess.ReadOnly)]
+    [InlineData(false, true, false, (int)RoutingAccess.Experimental)]
+    [InlineData(false, false, true, (int)RoutingAccess.Experimental)]
+    [InlineData(true, true, true, (int)RoutingAccess.Disabled)]
+    public void NormalApprovalAndTrialAreBothOverriddenByTheLocalOffSwitch(bool off, bool requested, bool approved, int expected)
+    {
+        Assert.Equal((RoutingAccess)expected, RoutingEnrollment.Resolve(off, requested, approved));
+    }
+
+    [Fact]
+    public void ApprovedOrdinaryModeStillRequiresAnExplicitRequestAndHonorsTheOffSwitch()
+    {
+        Assert.Equal(RoutingAccess.Experimental, RoutingEnrollment.Resolve(false, false, RoutingEnrollment.NormalWritesApproved));
+        Assert.Equal(RoutingAccess.Disabled, RoutingEnrollment.Resolve(true, true, RoutingEnrollment.NormalWritesApproved));
+        using var native = new SimulatedPolicy();
+        var result = Service(native).Run(new(RoutingRequestKind.Inspect, Identity), trial: RoutingEnrollment.NormalWritesApproved);
+        Assert.True(result.CanWrite);
+        Assert.Empty(native.Writes);
+    }
+
+    [Fact]
+    public void VerifiedIdentityOfAnotherWin32ProductPermitsInspectionOnly()
+    {
+        using var native = new SimulatedPolicy();
+        var steam = Chrome with
+        {
+            Kind = ApplicationKind.Win32,
+            Details = new("steam.exe", null, null, Unpackaged: true),
+            ExecutableDescription = "Steam"
+        };
+        var service = Service(native, [steam]);
+        var read = service.Run(new(RoutingRequestKind.Inspect, Identity), trial: true);
+        Assert.Equal(RoutingStatus.Ready, read.Status);
+        Assert.Equal(RoutingReason.ApplicationNotValidated, read.Reason);
+        Assert.False(read.CanWrite);
+        Assert.Equal(RoutingStatus.Incompatible, service.Run(Change(New, Old), trial: true).Status);
+        Assert.Empty(native.Writes);
+    }
+
+    [Fact]
+    public void AChromeFilenameWithoutTheObservedProductDoesNotEnableWrites()
+    {
+        using var native = new SimulatedPolicy();
+        var candidate = Chrome with { ExecutableDescription = "Unverified product" };
+        Assert.False(Service(native, [candidate]).Run(new(RoutingRequestKind.Inspect, Identity), trial: true).CanWrite);
+        Assert.Equal(RoutingStatus.Incompatible, Service(native, [candidate]).Run(Change(New, Old), trial: true).Status);
+        Assert.Empty(native.Writes);
+    }
+
+    [Fact]
+    public void ReopenedApplicationReadsWindowsPreferenceWithNewPidWithoutReapplyingIt()
+    {
+        using var original = new SimulatedPolicy();
+        Assert.Equal(RoutingStatus.Confirmed, Service(original).Run(Change(New, Old), trial: true).Status);
+
+        // Only the simulated Windows store survives the new process and new routing operation.
+        using var reopened = new SimulatedPolicy { Policy = original.Policy };
+        var next = Identity with { ProcessId = 71, Creation = 42, Session = new(New, "instance:reopened") };
+        var candidate = Chrome with { Pid = 71, Creation = 42, SessionKeys = [next.Session] };
+        var service = Service(reopened, [candidate], _ => new(ProcessState.Alive, 42));
+        Assert.Equal(RoutingStatus.IdentityChanged, service.Run(new(RoutingRequestKind.Inspect, Identity), trial: false).Status);
+        var observed = service.Run(new(RoutingRequestKind.Inspect, next), trial: false);
+        Assert.Equal(new RoutingPolicyPair(New, New), observed.VerifiedPolicy);
+
+        reopened.Policy[RoutingRole.Console] = null;
+        Assert.Equal(new RoutingPolicyPair(null, New),
+            service.Run(new(RoutingRequestKind.Inspect, next), trial: false).VerifiedPolicy);
+        Assert.Empty(reopened.Writes);
+    }
+
+    [Fact]
+    public void UnpluggedAssignmentRemainsObservableAndCanBeRestoredExplicitly()
+    {
+        using var native = new SimulatedPolicy();
+        var disconnected = Device(Old) with { State = AudioDeviceState.Disconnected };
+        var candidate = Chrome with { ActiveEndpoints = [New] };
+        var service = new RoutingTransaction(() => native, () => new([candidate], [disconnected, Device(New)], true),
+            _ => new(ProcessState.Alive, 17), _ => false);
+        var read = service.Run(new(RoutingRequestKind.Inspect, Identity), trial: true);
+        Assert.Equal(new RoutingPolicyPair(Old, Old), read.VerifiedPolicy);
+        Assert.Equal(New, Assert.Single(read.EffectiveEndpoints!));
+        Assert.Empty(native.Writes);
+
+        var restored = service.Run(Change(null, Old), trial: true);
+        Assert.Equal(RoutingStatus.Confirmed, restored.Status);
+        Assert.Equal(new RoutingPolicyPair(null, null), restored.VerifiedPolicy);
+        Assert.All(native.Writes, item => Assert.Null(item.Id));
+        Assert.Equal(Old, native.Policy[RoutingRole.Communications]);
+    }
+
+    [Fact]
+    public Task TopologyUpdatesEndpointStateWithoutDiscardingTheVerifiedPreference() => OnDispatcher(async _ =>
+    {
+        var control = new SimulatedViewRouting(true);
+        var tasks = new List<Task>();
+        using var lifetime = new CancellationTokenSource();
+        var row = new MixerRoutingRow(control, key => key switch
+        {
+            "RoutingPolicy" => "{0}: {1}",
+            "RoutingEffective" => "{0}",
+            _ => key
+        }, () => lifetime.Token, tasks.Add, () => { });
+        var session = Session(Identity.ProcessId);
+        row.Update([session], [Device(Old), Device(New)], inventoryRevision: 10);
+        row.Inspect.Execute(null);
+        await tasks[^1];
+
+        row.Update([session with { Key = session.Key with { EndpointId = New } }],
+            [Device(Old) with { State = AudioDeviceState.Disconnected }, Device(New)], inventoryRevision: 11);
+        Assert.Contains("RoutingEndpointDisconnected", row.Configured);
+        Assert.Equal(New, row.Effective);
+        Assert.DoesNotContain(row.Options, choice => choice.Id == Old);
+        Assert.Single(control.Requests);
+        row.Update([session], [Device(Old) with { State = AudioDeviceState.Disabled }, Device(New)], inventoryRevision: 12);
+        Assert.Contains("RoutingEndpointDisabled", row.Configured);
+        row.Update([session], [Device(New)], inventoryRevision: 13);
+        Assert.Contains("RoutingEndpointNotFound", row.Configured);
+        row.Update([session], [Device(New)], complete: false, inventoryRevision: 13);
+        Assert.Contains("RoutingEndpointUnknown", row.Configured);
+        row.Update([session], [Device(Old), Device(New)], inventoryRevision: 14);
+        Assert.DoesNotContain("RoutingEndpoint", row.Configured);
+        Assert.Contains(row.Options, choice => choice.Id == Old);
+        Assert.Single(control.Requests);
+    });
+
+    [Fact]
+    public void RepeatedSimulatedChangesAndRestoresReleaseEveryAdapter()
+    {
+        using var native = new SimulatedPolicy();
+        var service = Service(native);
+        void Exercise(int count)
+        {
+            for (var index = 0; index < count; index++)
+            {
+                var old = native.Policy[RoutingRole.Console];
+                var next = old is null ? New : null;
+                Assert.Equal(RoutingStatus.Confirmed, service.Run(Change(next, old), trial: true).Status);
+                native.Reads.Clear();
+                native.Writes.Clear();
+            }
+        }
+
+        Exercise(100);
+        using var process = Process.GetCurrentProcess();
+        process.Refresh();
+        var before = (process.WorkingSet64, process.PrivateMemorySize64, process.TotalProcessorTime, process.HandleCount);
+        Exercise(2000);
+        process.Refresh();
+        var after = (process.WorkingSet64, process.PrivateMemorySize64, process.TotalProcessorTime, process.HandleCount);
+        output.WriteLine($"Simulated host, 2000 operations: resident {before.WorkingSet64 / 1048576d:F2} -> " +
+            $"{after.WorkingSet64 / 1048576d:F2} MiB; private {before.PrivateMemorySize64 / 1048576d:F2} -> " +
+            $"{after.PrivateMemorySize64 / 1048576d:F2} MiB; " +
+            $"CPU {(after.TotalProcessorTime - before.TotalProcessorTime).TotalMilliseconds:F1} ms; " +
+            $"handles {before.HandleCount} -> {after.HandleCount}.");
+        Assert.Equal(2100, native.Disposals);
+    }
+
     private static AudioSession Session(uint pid) => AudioSessionGroupingTests.Session("test", endpoint: Old) with
     {
         Key = Anchor,
@@ -345,7 +504,7 @@ public sealed class RoutingTransactionTests
         public IReadOnlyList<ActivationAttempt> Activations => [];
         public List<RoutingRole> Reads { get; } = [];
         public List<(ApplicationOutputRole Role, string? Id)> Writes { get; } = [];
-        public Dictionary<RoutingRole, string?> Policy { get; } = Enum.GetValues<RoutingRole>()
+        public Dictionary<RoutingRole, string?> Policy { get; init; } = Enum.GetValues<RoutingRole>()
             .ToDictionary(role => role, _ => (string?)Old);
         public ApplicationOutputRole? Reject { get; init; }
         public Action<ApplicationOutputRole>? OnWrite { get; set; }

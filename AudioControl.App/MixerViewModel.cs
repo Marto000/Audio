@@ -15,6 +15,7 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
     private readonly IApplicationRouting? routing;
     private readonly CancellationTokenSource routingLifetime = new();
     private AudioDevice[] routingOutputs = [];
+    private bool routingTopologyComplete;
     private readonly DispatcherTimer volumeTimer;
     private readonly Dictionary<AudioSessionKey, MixerSessionRow> sessionRows = new();
     private readonly List<Task> writes = [];
@@ -168,13 +169,17 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
     public void SetEndpoints(AudioDeviceSnapshot snapshot)
     {
         var outputs = snapshot.Devices
-            .Where(device => device.Direction == AudioDirection.Output && device.State == AudioDeviceState.Active)
+            .Where(device => device.Direction == AudioDirection.Output)
             .Select(device => device with { VolumePercent = null, IsMuted = null })
             .OrderBy(device => device.Name, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(device => device.Id, StringComparer.Ordinal).ToArray();
-        var next = outputs.Select(device => new AudioSessionEndpoint(device.Id, device.Name ?? "")).ToArray();
-        var routesChanged = routing is not null && !routingOutputs.SequenceEqual(outputs);
-        routingOutputs = outputs;
+        var next = outputs.Where(device => device.State == AudioDeviceState.Active)
+            .Select(device => new AudioSessionEndpoint(device.Id, device.Name ?? "")).ToArray();
+        var complete = (snapshot.Issues & (AudioReadIssues.Unavailable | AudioReadIssues.PartialData)) == 0;
+        var routesChanged = routing is not null && (!routingOutputs.SequenceEqual(outputs) || routingTopologyComplete != complete);
+        if (routesChanged)
+            routingOutputs = outputs;
+        routingTopologyComplete = complete;
         if (endpoints.SequenceEqual(next))
         {
             if (routesChanged)
@@ -301,7 +306,8 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
         }
 
         foreach (var (key, row) in rows)
-            row.Routing?.Update(allGroups[key].Sessions, routingOutputs);
+            row.Routing?.Update(allGroups[key].Sessions, routingOutputs, routingTopologyComplete,
+                inventory?.Revision ?? 0, inventory?.HasErrors != true);
 
         var ordered = groups.OrderBy(group => group.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
         if (!Groups.SequenceEqual(ordered))

@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## Fase 2C.3
+
+- Consolidación del selector, consulta de Win32 con identidad comprobada y habilitación ordinaria experimental de Chrome tras las 20 verificaciones físicas confirmadas por el propietario. La auditoría externa de NuGet no informó vulnerabilidades en los seis proyectos. La escritura de prueba sigue limitada a Chrome en la compilación validada. Desactivación local y salida oficial disponibles.
+- Distinción de disponibilidad de endpoints y separación de preferencia persistente y salida observada. Pruebas simuladas de cambio de PID, reconexión y edición externa sin restauración automática.
+- 176 pruebas superadas y dos observaciones comparativas de 30 minutos. Investigación preparatoria de duplicación mediante WASAPI, sin implementación ni captura de audio.
+
 ## Fase 2C.2
 
 - Consultas desde Mezclador y selector experimental de salida de Chrome con validación de identidad, política anterior y destino. La escritura queda deshabilitada al arrancar normalmente.

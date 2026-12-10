@@ -68,6 +68,12 @@ App lanza el mismo ejecutable de RoutingProbe en modo auxiliar interno. Cada sol
 
 El auxiliar comparte el inventario, la normalización de endpoints, el sondeo de identidad y la factoría con 2C.1. El modo de prueba exige arranque explícito, revisión x64 e IID exactos, una observación compatible de Chrome Win32 y una política anterior legible. Antes de cada setter se verifica la continuidad del proceso, el estado del destino y la lectura vigente del rol. El cierre vuelve a leer ambos roles y obtiene una observación independiente del flujo. La API nativa y la política externa no ofrecen un bloqueo transaccional conjunto. Se conservan los efectos parciales y el usuario puede recuperar su preferencia desde Windows.
 
+### Persistencia y compatibilidad de enrutamiento en 2C.3
+
+La escritura experimental ordinaria está autorizada para el único producto y entorno validados. La aplicación conserva el argumento de prueba y exige una acción explícita para escribir. La desactivación local prevalece sobre cualquiera de los modos. El auxiliar comprueba la revisión, la arquitectura y el IID antes de habilitar capacidades. Para distinguir Chrome de otros Win32 se combina la evidencia de identidad con el producto observado. Otros Win32 atribuibles pueden consultar el getter en la revisión probada. Un candidato empaquetado o ambiguo conserva el acceso a la ruta oficial.
+
+El inventario MMDevice de todos los estados alimenta la presentación de una preferencia que Windows devuelva. Sólo los endpoints activos son destinos seleccionables. Las opciones de enrutamiento se construyen únicamente cuando el auxiliar confirma capacidad en modo de prueba. El estado de política confirmado no lo sobrescribe una instantánea del monitor. Las observaciones de salida efectiva posteriores usan la revisión de inventario y se muestran separadas. Windows mantiene las asignaciones entre ejecuciones. La aplicación vuelve a determinar la identidad al consultar y compara la política fresca antes de cada intento de escritura.
+
 ### Preferencias
 
 El almacén escribe un temporal en el mismo directorio, vacía el flujo y reemplaza el JSON. Las instancias concurrentes guardan instantáneas completas y prevalece la última escritura que tenga éxito. Un fallo de guardado deja la selección anterior activa y muestra un mensaje. Un fallo de lectura usa valores por defecto y conserva el archivo para diagnóstico.
