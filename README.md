@@ -102,6 +102,27 @@ Las escrituras automatizadas usan sesiones simuladas. La integración física au
 - Tras 12 segundos de estabilización y durante 10 segundos de medición, dos muestras de Inicio registraron 148,8 / 145,9 MiB residentes, 112,5 / 114,0 MiB privados y 0 / 15,6 ms de CPU. Dos muestras de Mezclador con señal preexistente registraron 170,3 / 167,3 MiB residentes, 126,6 / 129,7 MiB privados y 93,8 / 140,6 ms de CPU. La cifra de CPU es el incremento en ese intervalo. La medida de Mezclador sin señal quedó pendiente para evitar modificar la reproducción existente.
 - Un cierre durante las mediciones superó la espera inicial de seis segundos y el proceso terminó después. Tres repeticiones de cierre directo desde Mezclador terminaron en 114 a 153 ms.
 
+### Diagnóstico de salida por aplicación (2C.1)
+
+Tras compilar, el ejecutable independiente se puede lanzar en modo de detección, consulta de solo lectura o acceso explícito al mezclador de Windows.
+
+```powershell
+dotnet run --project AudioControl.RoutingProbe -c Release --no-build --no-restore
+dotnet run --project AudioControl.RoutingProbe -c Release --no-build --no-restore -- --query
+dotnet run --project AudioControl.RoutingProbe -c Release --no-build --no-restore -- --query --verbose
+dotnet run --project AudioControl.RoutingProbe -c Release --no-build --no-restore -- --open-settings
+```
+
+La consulta privada queda habilitada sólo para el IID moderno en Windows 11 x64 26300.10248. Se verificaron nueve consultas exitosas de preferencias vacías. El usuario confirmó también una asignación explícita persistente de Chrome tras cerrarlo y reabrirlo y tras reiniciar Windows. La restauración desde Configuración devolvió Consola y Multimedia a Predeterminado y recuperó la salida general. Wallpaper Engine mantuvo su salida independiente. El modo detallado muestra en consola la atribución por candidato y separa una sesión multiproceso del proceso reportado. Evita redirigir su salida a un archivo. El [informe de investigación](docs/AUDIO_ROUTING_RESEARCH.md) detalla la evidencia, la compatibilidad pendiente y la decisión de viabilidad parcial. La prueba automatizada del acceso oficial usa un lanzador simulado.
+
+Release terminó con 0 errores y 148 pruebas superadas, sin fallos ni omisiones. La restauración bloqueada con la configuración habitual resolvió los paquetes desde caché y advirtió `NU1900` porque la red no pudo obtener datos de vulnerabilidades de NuGet. La repetición de verificación sin auditoría de red en esa invocación compiló con 0 advertencias. La auditoría se volvió a intentar con `dotnet list AudioControl.slnx package --vulnerable --include-transitive --no-restore` y falló porque el entorno denegó el socket a NuGet. El propietario ejecutó externamente `dotnet list AudioControl.slnx package --vulnerable --include-transitive`. Los seis proyectos restauraron y compilaron correctamente y NuGet no informó vulnerabilidades, incluidas las dependencias transitivas.
+
+#### Seguimiento del cierre lento
+
+Se hicieron seis arranques y cierres con audio real en solo lectura. Todos terminaron en **134–197 ms** y el PID dejó de existir en cada cierre. Esto descarta trabajadores del proceso que siguiesen activos después de su terminación en esas seis ejecuciones. El incidente de 2B no se reprodujo.
+
+Cada muestra se tomó tras 12 s de estabilización y durante 10 s de medición. Inicio registró **146,5–146,7 MiB residentes**, **114,3–114,7 MiB privados** y **0 ms de CPU**. Mezclador con señal preexistente antes y después de la muestra registró **169,3–170,0 MiB residentes**, **129,7–130,5 MiB privados** y **78,1–93,8 ms de CPU**. Inicio tenía 22 hilos y 676–677 manejadores y Mezclador 26 hilos y 693–697 manejadores antes del cierre. La comprobación prolongada de recursos COM con aperturas y cierres de sesiones reales y la muestra de Mezclador sin señal siguen pendientes.
+
 ## Documentación
 
 - [Arquitectura](docs/ARCHITECTURE.md)
@@ -110,3 +131,4 @@ Las escrituras automatizadas usan sesiones simuladas. La integración física au
 - [Dependencias](docs/DEPENDENCIES.md)
 - [Seguridad](docs/SECURITY.md)
 - [Historial](docs/CHANGELOG.md)
+- [Investigación de salida por aplicación](docs/AUDIO_ROUTING_RESEARCH.md)

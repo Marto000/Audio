@@ -54,6 +54,12 @@ El callback distingue el GUID propio de la observación. Los setters marcan sus 
 
 El ViewModel agrupa cambios de deslizador con una pausa de 120 ms y conserva el conjunto de destinos de la edición. Si se usa otro control o cambia un filtro, envía primero el ajuste pendiente con su alcance original. En el cierre normal espera los ajustes ya solicitados. Reutiliza las filas, los iconos y las colecciones cuando cambia únicamente el estado efectivo. Los estados de volumen y silencio del grupo se calculan sobre sus sesiones visibles compatibles a la precisión mostrada.
 
+### Investigación de enrutamiento por aplicación
+
+`AudioControl.RoutingProbe` es un ejecutable de diagnóstico de 2C.1 independiente de la aplicación WPF. Depende de Audio, Core e Infrastructure para tomar una instantánea de solo lectura y reutiliza el inventario de sesiones y su atribución. App no referencia ni inicia el diagnóstico. En el ejecutable, un contrato de consulta separa capacidad y resultado, la instancia WinRT se abre y libera síncronamente en el mismo hilo MTA, y el inventario COM conserva sus trabajadores y su ciclo de vida actuales.
+
+La política consultada, el rol y la observación del endpoint activo se representan por separado. La reutilización de PID se comprueba por la marca de creación obtenida con un manejador de proceso de consulta limitada. Si el proceso cambia durante las consultas por rol, se descarta la atribución del candidato y sus resultados anteriores. El detalle de consola muestra por separado la identidad del proceso reportado y el motivo por el que quedó excluido de la consulta. La alternativa oficial abre el mezclador de Windows con una acción explícita. El diseño y las condiciones para un futuro servicio auxiliar se detallan en la [investigación de enrutamiento](AUDIO_ROUTING_RESEARCH.md).
+
 ### Preferencias
 
 El almacén escribe un temporal en el mismo directorio, vacía el flujo y reemplaza el JSON. Las instancias concurrentes guardan instantáneas completas y prevalece la última escritura que tenga éxito. Un fallo de guardado deja la selección anterior activa y muestra un mensaje. Un fallo de lectura usa valores por defecto y conserva el archivo para diagnóstico.

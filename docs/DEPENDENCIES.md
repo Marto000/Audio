@@ -17,6 +17,10 @@ En 2A, Audio reutiliza las enumeraciones públicas de sesión de NAudio 2.2.1. L
 
 En 2B se amplía la declaración pública local de `ISimpleAudioVolume` con los setters del SDK y su GUID de contexto por referencia. Se conservan las enumeraciones de NAudio 2.2.1, las versiones de paquetes y los archivos de bloqueo. Las referencias externas estudiadas para 2C se usan como documentación técnica. [Contrato público ISimpleAudioVolume](https://learn.microsoft.com/windows/win32/api/audioclient/nn-audioclient-isimpleaudiovolume)
 
+En 2C.1 se añade el ejecutable aislado `AudioControl.RoutingProbe`. El diagnóstico reutiliza Core, Audio e Infrastructure y el runtime de Windows. El lock de Tests añade esa referencia de proyecto y el ejecutable tiene su propio archivo de bloqueo. Se conservan los mismos paquetes y versiones. Los contratos privados se contrastaron documentalmente y sólo se incorporó el enlace de lectura propio, separado de App. Las referencias de licencia no comercial y GPLv3 se usaron como fuentes técnicas. [Fuentes, licencias y ABI](AUDIO_ROUTING_RESEARCH.md#fuentes-y-licencias)
+
+El propietario completó externamente la auditoría de NuGet de 2C.1 con `dotnet list AudioControl.slnx package --vulnerable --include-transitive`. Ninguno de los seis proyectos presentó vulnerabilidades según los orígenes consultados, incluidas las dependencias transitivas.
+
 MIT y Apache-2.0 permiten el uso en software propietario. Conserva los textos de licencia y avisos aplicables en cualquier distribución. Los paquetes de prueba quedan en el proyecto Tests. xUnit v2 está deprecado en NuGet. Su sustitución puede evaluarse como mantenimiento del entorno de pruebas.
 
 La primera restauración dentro del entorno restringido falló con NU1301 por el acceso de red a NuGet. La restauración autorizada completó la descarga con una caché local en `artifacts/nuget`. Los archivos `packages.lock.json` registran versiones y hashes.

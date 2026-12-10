@@ -8,8 +8,10 @@
 | 1C | Cambio de dispositivos predeterminados y de comunicaciones con verificación de roles y alternativa oficial |
 | 2A | Inventario y monitorización de sesiones de audio de solo lectura |
 | 2B | Control de volumen y silencio de sesiones y grupos implementado. 19 pruebas físicas confirmadas |
-| 2C | Evaluación e implementación autorizada de salidas por aplicación |
+| 2C.1 | Investigación y consulta experimental de solo lectura. Viabilidad parcial |
+| 2C.2 | Verificación cruzada de preferencia explícita, identidad y restauración en Windows. Requiere autorización |
+| 2C.3 | Integración de enrutamiento condicionada a la evidencia y a autorización |
 | 4 | Evaluación de duplicación de audio y compensación de latencia |
 | 5 | Perfiles, atajos, bandeja e inicio automático |
 
-La fase 1A incluye integración de solo lectura en Windows y simulación automatizada de cambios. Queda pendiente comprobar las notificaciones tras conexiones y desconexiones físicas y cambios externos de rol, volumen y silencio. El usuario confirmó las comprobaciones físicas pendientes de 1B y las ocho pruebas manuales de regresión de 1B.1. El usuario confirmó satisfactoriamente las 13 pruebas físicas de 1C. 2A incluye integración pasiva con sesiones reales. El usuario confirmó satisfactoriamente las 15 pruebas físicas de 2A. El usuario confirmó satisfactoriamente las 19 pruebas físicas de 2B. 2C queda en investigación y requiere autorización para iniciar su implementación. La secuencia posterior es provisional.
+La fase 1A incluye integración de solo lectura en Windows y simulación automatizada de cambios. Queda pendiente comprobar las notificaciones tras conexiones y desconexiones físicas y cambios externos de rol, volumen y silencio. El usuario confirmó las comprobaciones físicas pendientes de 1B y las ocho pruebas manuales de regresión de 1B.1. El usuario confirmó satisfactoriamente las 13 pruebas físicas de 1C. 2A incluye integración pasiva con sesiones reales. El usuario confirmó satisfactoriamente las 15 pruebas físicas de 2A. El usuario confirmó satisfactoriamente las 19 pruebas físicas de 2B. 2C.1 confirmó el getter moderno en 26300.10248 x64 y una asignación explícita de Chrome que persistió tras reabrirlo y reiniciar Windows. Se verificó la restauración desde Configuración. Las escrituras privadas y la compatibilidad con aplicaciones empaquetadas siguen pendientes. La secuencia posterior es provisional.

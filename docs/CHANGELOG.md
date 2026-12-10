@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## Fase 2C.1
+
+- Investigación de política de salida por aplicación, ABI, compatibilidad y distribución. Viabilidad parcial.
+- Diagnóstico aislado de detección y consulta de solo lectura. En 26300.10248 x64 respondió el getter moderno para preferencias vacías. La alternativa oficial usa `ms-settings:apps-volume`.
+- Modo detallado de consola con identidad del proceso reportado, motivos de exclusión y lectura por rol. Chrome conservó la salida tras reabrirse y la sesión del reproductor multimedia se clasificó como multiproceso sin consultar su política.
+- El propietario confirmó la persistencia tras reiniciar, la restauración por rol desde Configuración y la independencia de Wallpaper Engine. La auditoría externa de NuGet no informó vulnerabilidades en los seis proyectos.
+- 148 pruebas automatizadas superadas. Se verificaron seis cierres de AudioControl en modo de solo lectura sin reproducir el cierre lento.
+
 ## Fase 2B
 
 - Control de volumen y silencio de sesiones individuales y grupos en Mezclador. Incluye detalle por sesión, alcance de filtros, estados mixtos, ajuste al 100 % y resultados parciales.

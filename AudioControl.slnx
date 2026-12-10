@@ -3,5 +3,6 @@
   <Project Path="AudioControl.Audio/AudioControl.Audio.csproj" />
   <Project Path="AudioControl.Core/AudioControl.Core.csproj" />
   <Project Path="AudioControl.Infrastructure/AudioControl.Infrastructure.csproj" />
+  <Project Path="AudioControl.RoutingProbe/AudioControl.RoutingProbe.csproj" />
   <Project Path="AudioControl.Tests/AudioControl.Tests.csproj" />
 </Solution>

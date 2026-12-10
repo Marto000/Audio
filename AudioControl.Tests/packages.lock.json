@@ -129,6 +129,14 @@
         "dependencies": {
           "AudioControl.Core": "[1.0.0, )"
         }
+      },
+      "audiocontrol.routingprobe": {
+        "type": "Project",
+        "dependencies": {
+          "AudioControl.Audio": "[1.0.0, )",
+          "AudioControl.Core": "[1.0.0, )",
+          "AudioControl.Infrastructure": "[1.0.0, )"
+        }
       }
     }
   }
