@@ -169,7 +169,7 @@ Mezclador separa la preferencia del último sondeo, la disponibilidad del dispos
 
 #### Resultados de 2C.3
 
-Restauración bloqueada y compilación Release correctas, con 0 advertencias y 0 errores. Pasaron 176 pruebas, sin fallos ni omisiones. La nueva consulta de vulnerabilidades de NuGet no pudo completarse porque el entorno denegó el socket a `api.nuget.org:443`. Se mantiene el resultado histórico de la auditoría externa del propietario.
+Restauración bloqueada y compilación Release correctas, con 0 advertencias y 0 errores. Pasaron 176 pruebas en la consolidación y 177 en el cierre con la regresión del modo ordinario, sin fallos ni omisiones. La nueva consulta de vulnerabilidades de NuGet no pudo completarse porque el entorno denegó el socket a `api.nuget.org:443`. Se mantiene el resultado histórico de la auditoría externa del propietario.
 
 | Medición | RAM residente | Memoria privada | CPU |
 | --- | ---: | ---: | ---: |
@@ -178,13 +178,25 @@ Restauración bloqueada y compilación Release correctas, con 0 advertencias y 0
 | Auxiliar durante una consulta de 2,394 s | 52,29 MiB | 15,23 MiB | 281,2 ms observados |
 | App y auxiliar durante esa consulta | 258,34 MiB | 175,90 MiB | — |
 
-Los valores de la consulta son picos muestreados. La suma de conjuntos residentes puede contar páginas compartidas dos veces. Una consulta Win32 desde Mezclador confirmó la lectura y conservó la escritura deshabilitada. El escenario real sin señal quedó pendiente porque se observó señal preexistente y se dejó intacta la reproducción.
+Los valores de la consulta son picos muestreados. La suma de conjuntos residentes puede contar páginas compartidas dos veces. Antes de la aprobación física, una consulta Win32 desde Mezclador confirmó la lectura con la escritura ordinaria deshabilitada. El escenario real sin señal quedó pendiente porque se observó señal preexistente y se dejó intacta la reproducción.
 
 La observación de 30 minutos terminó en **209,0 / 167,6 MiB** residentes y privados en 2C.2 y en **210,05 / 166,22 MiB** en 2C.3. La ejecución de 2C.3 incluyó 11 consultas de solo lectura y acabó con cero auxiliares. Hubo crecimiento inicial en ambas versiones y, durante los últimos 10 minutos, la memoria privada de 2C.3 pasó de 171,06 a 166,22 MiB. Los manejadores variaron de 713 al inicio a 724 al final, con 17 hilos al cierre de la muestra frente a 25 al inicio. No se observó crecimiento sostenido al final de las muestras. El muestreo no permite certificar la ausencia de fugas COM.
 
 En cuatro muestras breves de Mezclador con señal, la memoria privada osciló entre 125,23 y 146,19 MiB en modo normal y entre 124,26 y 129,71 MiB con la desactivación local. El control de 10 minutos con enrutamiento desactivado terminó en 206,60 / 167,01 MiB. Estos resultados no aíslan una causa única del incremento histórico. El selector crea su lista de destinos sólo cuando una consulta confirma que puede escribir en modo de prueba.
 
 El ensayo de 2.000 cambios y restauraciones simulados registró 76,80 → 80,95 MiB residentes, 34,97 → 39,11 MiB privados, 15,6 ms de CPU y 375 manejadores antes y después en el proceso de pruebas. Se verificó la liberación de cada adaptador simulado.
+
+## Duplicación experimental (3A)
+
+**Duplicación** copia la mezcla completa de una salida de reproducción activa a una segunda salida distinta en modo compartido. El original conserva su ruta. Admite PCM entero e IEEE Float mono o estéreo a 44,1 o 48 kHz. La copia usa una ganancia interna inicial del 10 % y un búfer acotado. La interfaz muestra el estado, el formato negociado y las métricas de cola.
+
+El arranque ordinario permite visitar la sección con la captura deshabilitada. El siguiente comando se reserva para la validación física posterior del propietario. El motor permanece detenido hasta pulsar **Iniciar duplicación**.
+
+```powershell
+dotnet run --project AudioControl.App/AudioControl.App.csproj -c Release --no-build --no-restore -- --validate-duplication
+```
+
+La restauración bloqueada y Release terminaron correctamente, con 0 errores y 0 advertencias. Pasaron 216 pruebas y la auditoría de NuGet no informó vulnerabilidades directas ni transitivas en los seis proyectos. La verificación automatizada usa PCM sintético y no abre flujos reales. El propietario confirmó las seis comprobaciones físicas mínimas. La evaluación de retardo, la prueba sostenida de 30 minutos y las demás comprobaciones exhaustivas quedan en 3G. [Registro de validación del bloque 3](docs/BLOCK_3_VALIDATION.md)
 
 ## Documentación
 
@@ -196,3 +208,4 @@ El ensayo de 2.000 cambios y restauraciones simulados registró 76,80 → 80,95 
 - [Historial](docs/CHANGELOG.md)
 - [Investigación de salida por aplicación](docs/AUDIO_ROUTING_RESEARCH.md)
 - [Investigación preparatoria de duplicación de audio](docs/AUDIO_DUPLICATION_RESEARCH.md)
+- [Motor de duplicación experimental 3A](docs/AUDIO_DUPLICATION_ENGINE.md)

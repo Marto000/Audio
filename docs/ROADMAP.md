@@ -11,7 +11,15 @@
 | 2C.1 | Investigación y consulta experimental de solo lectura. Viabilidad parcial |
 | 2C.2 | Selector experimental de Chrome con auxiliar aislado. 15 comprobaciones físicas confirmadas en 26300.10248 x64 |
 | 2C.3 | Consolidación de persistencia, estados de salida y compatibilidad. 20 comprobaciones físicas confirmadas y escritura ordinaria experimental limitada a Chrome |
-| 3 | Duplicación de audio y compensación de latencia. Investigación preparatoria completa e implementación pendiente de autorización |
+| 3A | Motor experimental de duplicación. Seis comprobaciones físicas mínimas confirmadas |
+| 3B | Duplicación multidispositivo |
+| 3C | Volumen independiente |
+| 3D | Compensación de latencia y deriva |
+| 3E | Duplicación por aplicación |
+| 3F | Estabilidad y recuperación |
+| 3G | Validación física integral y regresiones |
 | 5 | Perfiles, atajos, bandeja e inicio automático |
+
+Cada fase del bloque 3 incluye pruebas automatizadas. La validación física exhaustiva se agrupa en 3G. Una comprobación física intermedia requiere una necesidad de viabilidad y la autorización del propietario. [Registro de validación del bloque 3](BLOCK_3_VALIDATION.md)
 
 La fase 1A incluye integración de solo lectura en Windows y simulación automatizada de cambios. Queda pendiente comprobar las notificaciones tras conexiones y desconexiones físicas y cambios externos de rol, volumen y silencio. El usuario confirmó las comprobaciones físicas pendientes de 1B y las ocho pruebas manuales de regresión de 1B.1. El usuario confirmó satisfactoriamente las 13 pruebas físicas de 1C. 2A incluye integración pasiva con sesiones reales. El usuario confirmó satisfactoriamente las 15 pruebas físicas de 2A. El usuario confirmó satisfactoriamente las 19 pruebas físicas de 2B. 2C.1 confirmó el getter moderno en 26300.10248 x64 y una asignación explícita de Chrome que persistió tras reabrirlo y reiniciar Windows. Se verificó la restauración desde Configuración. Las escrituras privadas y la compatibilidad con aplicaciones empaquetadas siguen pendientes. La secuencia posterior es provisional.

@@ -153,4 +153,34 @@
   <data name="RoutingEndpointDisabled" xml:space="preserve"><value>deshabilitado</value></data>
   <data name="RoutingEndpointNotFound" xml:space="preserve"><value>dispositivo no encontrado</value></data>
   <data name="RoutingEndpointUnknown" xml:space="preserve"><value>disponibilidad sin verificar</value></data>
+  <data name="Duplication" xml:space="preserve"><value>Duplicación</value></data>
+  <data name="DuplicationDescription" xml:space="preserve"><value>Copia experimental de una salida de reproducción a otra.</value></data>
+  <data name="DuplicationSource" xml:space="preserve"><value>Salida de origen</value></data>
+  <data name="DuplicationDestination" xml:space="preserve"><value>Salida secundaria</value></data>
+  <data name="DuplicationStart" xml:space="preserve"><value>Iniciar duplicación</value></data>
+  <data name="DuplicationStop" xml:space="preserve"><value>Detener duplicación</value></data>
+  <data name="DuplicationGuidance" xml:space="preserve"><value>Elige dos salidas distintas. Al pulsar Iniciar duplicación se copia la mezcla completa del origen, con una ganancia interna del 10 %.</value></data>
+  <data name="DuplicationDisabled" xml:space="preserve"><value>La captura está deshabilitada. El modo experimental se abre con --validate-duplication.</value></data>
+  <data name="DuplicationStopped" xml:space="preserve"><value>Detenido</value></data>
+  <data name="DuplicationPreparing" xml:space="preserve"><value>Preparando</value></data>
+  <data name="DuplicationRunning" xml:space="preserve"><value>En funcionamiento</value></data>
+  <data name="DuplicationStopping" xml:space="preserve"><value>Deteniendo</value></data>
+  <data name="DuplicationError" xml:space="preserve"><value>Error de duplicación</value></data>
+  <data name="DuplicationFailureDisabled" xml:space="preserve"><value>El motor está deshabilitado.</value></data>
+  <data name="DuplicationFailureInvalidEndpoints" xml:space="preserve"><value>Selecciona dos salidas activas.</value></data>
+  <data name="DuplicationFailureSameEndpoint" xml:space="preserve"><value>Elige salidas distintas para evitar realimentación.</value></data>
+  <data name="DuplicationFailureBusy" xml:space="preserve"><value>Ya hay una duplicación en ejecución.</value></data>
+  <data name="DuplicationFailureUnsupportedEndpoint" xml:space="preserve"><value>El dispositivo no es una salida de reproducción compatible.</value></data>
+  <data name="DuplicationFailureUnsupportedFormat" xml:space="preserve"><value>Formato incompatible. Se admite PCM mono o estéreo a 44,1 o 48 kHz.</value></data>
+  <data name="DuplicationFailureSourceDisconnected" xml:space="preserve"><value>La salida de origen se ha desconectado o ha dejado de estar disponible.</value></data>
+  <data name="DuplicationFailureDestinationDisconnected" xml:space="preserve"><value>La salida secundaria se ha desconectado o ha dejado de estar disponible.</value></data>
+  <data name="DuplicationFailureCaptureFailed" xml:space="preserve"><value>Error de captura en la salida de origen.</value></data>
+  <data name="DuplicationFailurePlaybackFailed" xml:space="preserve"><value>Error de reproducción en la salida secundaria.</value></data>
+  <data name="DuplicationFailureInitializationFailed" xml:space="preserve"><value>No se pudo preparar la duplicación. Comprueba los dispositivos y vuelve a iniciar manualmente.</value></data>
+  <data name="DuplicationFailureCancelled" xml:space="preserve"><value>Se canceló el inicio.</value></data>
+  <data name="DuplicationMetrics" xml:space="preserve"><value>Búfer {0} de {1} cuadros · Desbordamientos {2} · Faltas {3} · Cuadros descartados {4} · Cuadros de silencio añadidos {5} · Tiempo {6:hh\:mm\:ss} · Errores de captura/reproducción {7}/{8}</value></data>
+  <data name="DuplicationFormats" xml:space="preserve"><value>Origen {0} · Destino {1}</value></data>
+  <data name="DuplicationPcm" xml:space="preserve"><value>{0:N0} Hz, {1} canal(es), {2} bits, {3}</value></data>
+  <data name="DuplicationFloat" xml:space="preserve"><value>flotante</value></data>
+  <data name="DuplicationInteger" xml:space="preserve"><value>entero</value></data>
 </root>

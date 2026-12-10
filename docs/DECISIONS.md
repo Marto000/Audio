@@ -55,6 +55,12 @@ Se compara la política que vio el usuario con la lectura fresca. Una mutación 
 
 El propietario confirmó las 20 pruebas físicas de 2C.3. El lanzamiento ordinario admite escritura experimental explícita para Chrome Win32 validado en 26300.10248 x64. La desactivación local tiene prioridad. Las lecturas de Win32 adicionales requieren prueba de identidad. La escritura de otro producto necesita evidencia física independiente. La política persistente procede siempre de Windows, la preferencia se compara de nuevo antes de aplicar y el inventario de salida se usa para mostrar disponibilidad sin modificar una asignación ausente.
 
+## Motor de duplicación en 3A
+
+Se usa loopback de endpoint y un render compartido. Cada flujo conserva su formato nativo verificado y el motor adapta PCM a las frecuencias y canales admitidos. Se limita la cola a 200 ms, se aplica una ganancia interna fija de 0,10 y se genera silencio ante falta de muestras. Ante desbordamiento se descartan los cuadros más antiguos. La compensación adaptativa de deriva queda para 3D.
+
+Se exige `--validate-duplication` y una acción explícita. Las pruebas usan el mismo motor sobre una fuente y un destino simulados. Al cerrar o perder un endpoint, se detiene el trabajador y se liberan los flujos. [Diseño de 3A y validación física](AUDIO_DUPLICATION_ENGINE.md)
+
 ## Compatibilidad de hardware
 
 | Tipo | Aspectos por validar |

@@ -1,6 +1,6 @@
 # Investigación preparatoria de duplicación de audio
 
-La fase 2C.3 se limita a contrastar interfaces y estimar infraestructura para una fase 3 autorizada. En esta investigación no se abrieron flujos de captura ni de reproducción. La preferencia de salida por aplicación de 2C asigna una ruta. La duplicación requeriría su propio flujo de trabajo de audio y seguiría funcionando de forma independiente de la interfaz privada de política.
+La investigación de 2C.3 contrastó interfaces y estimó la infraestructura. El [motor 3A](AUDIO_DUPLICATION_ENGINE.md) implementa el primer caso, con una sola salida secundaria, interfaces públicas y validación física pendiente. En esta investigación no se abrieron flujos de captura ni de reproducción. La preferencia de salida por aplicación de 2C asigna una ruta. La duplicación requeriría su propio flujo de trabajo de audio y seguiría funcionando de forma independiente de la interfaz privada de política.
 
 ## Alternativas sin controladores virtuales
 
@@ -38,4 +38,4 @@ La ruta inicial puede usar COM de Windows y el runtime de .NET sin agregar compo
 
 La validación futura empieza con datos sintéticos, colas simuladas y relojes que difieran de forma reproducible. Una prueba física autorizada deberá usar una señal local conocida y dos dispositivos cableados a bajo nivel. Medir tasa de underruns, deriva durante al menos 30 minutos, latencia por ruta, consumo marginal de CPU y memoria por destino, y liberación tras cerrar y desconectar. Añadir Bluetooth y HDMI después de establecer una línea base. En etapa física, usar medición acústica separada si se quiere afirmar sincronización audible.
 
-**Conclusión.** Es viable ensayar duplicación PCM en modo compartido con dos salidas y sin un controlador nuevo. La selección por proceso exige además atribución robusta, y la sincronización sostenida con relojes independientes exige colas, medición y remuestreo adaptativo. La evidencia disponible no permite prometer la misma latencia acústica en todos los dispositivos, capturar todos los contenidos ni afirmar compatibilidad con modo exclusivo. La fase 3 queda pendiente de autorización.
+**Conclusión.** Es viable ensayar duplicación PCM en modo compartido con dos salidas y sin un controlador nuevo. La selección por proceso exige además atribución robusta, y la sincronización sostenida con relojes independientes exige colas, medición y remuestreo adaptativo. La evidencia disponible no permite prometer la misma latencia acústica en todos los dispositivos, capturar todos los contenidos ni afirmar compatibilidad con modo exclusivo. El propietario confirmó seis comprobaciones físicas mínimas de 3A. Las pruebas exhaustivas se agrupan en 3G. [Registro del bloque 3](BLOCK_3_VALIDATION.md)

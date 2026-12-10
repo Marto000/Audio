@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## Fase 3A
+
+- Pantalla experimental Duplicación y motor WASAPI compartido para una salida de origen y una secundaria. Captura deshabilitada en el arranque ordinario. El propietario confirmó seis comprobaciones físicas mínimas. La validación exhaustiva se trasladó a 3G.
+- Conversión PCM nominal, ganancia fija del 10 %, cola acotada, métricas y parada segura. Las 216 pruebas pasaron y el ensayo de audio usó PCM sintético. La auditoría de NuGet terminó sin vulnerabilidades detectadas.
+
 ## Fase 2C.3
 
 - Consolidación del selector, consulta de Win32 con identidad comprobada y habilitación ordinaria experimental de Chrome tras las 20 verificaciones físicas confirmadas por el propietario. La auditoría externa de NuGet no informó vulnerabilidades en los seis proyectos. La escritura de prueba sigue limitada a Chrome en la compilación validada. Desactivación local y salida oficial disponibles.

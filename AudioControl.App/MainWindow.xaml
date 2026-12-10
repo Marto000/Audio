@@ -1,4 +1,4 @@
-﻿<Window x:Class="AudioControl.App.MainWindow"
+<Window x:Class="AudioControl.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:AudioControl.App"
@@ -125,6 +125,7 @@
                            Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,32" />
                 <Button Content="{Binding Home}" Command="{Binding OpenHome}" />
                 <Button Content="{Binding MixerLabel}" Command="{Binding OpenMixer}" />
+                <Button Content="{Binding DuplicationLabel}" Command="{Binding OpenDuplication}" />
                 <Button Content="{Binding Settings}" Command="{Binding OpenSettings}" />
             </StackPanel>
         </Border>
@@ -218,6 +219,8 @@
                 <ContentControl Visibility="{Binding ShowMixer, Converter={StaticResource BooleanVisibility}}">
                     <local:MixerView x:Name="MixerScreen" DataContext="{Binding Mixer}" />
                 </ContentControl>
+                <local:DuplicationView DataContext="{Binding Duplication}"
+                    Visibility="{Binding DataContext.ShowDuplication, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanVisibility}}" />
                 <Border Visibility="{Binding ShowSettings, Converter={StaticResource BooleanVisibility}}"
                         Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
                         BorderThickness="1" CornerRadius="10" Padding="20">

@@ -74,6 +74,12 @@ La escritura experimental ordinaria está autorizada para el único producto y e
 
 El inventario MMDevice de todos los estados alimenta la presentación de una preferencia que Windows devuelva. Sólo los endpoints activos son destinos seleccionables. Las opciones de enrutamiento se construyen únicamente cuando el auxiliar confirma capacidad en modo de prueba. El estado de política confirmado no lo sobrescribe una instantánea del monitor. Las observaciones de salida efectiva posteriores usan la revisión de inventario y se muestran separadas. Windows mantiene las asignaciones entre ejecuciones. La aplicación vuelve a determinar la identidad al consultar y compara la política fresca antes de cada intento de escritura.
 
+### Duplicación de audio en 3A
+
+Core expone la operación, la configuración, los estados y las métricas sin referencias a Windows. Audio separa el ciclo de vida, la interfaz WASAPI y la conversión PCM con cola fija. Un trabajador se encarga de abrir, usar y liberar COM. Captura en loopback compartido desde una salida y renderiza en modo compartido hacia una salida distinta, con ganancia interna de 0,10. El mutex de sesión limita la operación a un par de endpoints.
+
+App mantiene la selección y estado en un ViewModel independiente. Reutiliza el inventario de salidas y sólo consulta las instantáneas agregadas del motor. El modo ordinario muestra la sección deshabilitada, y el argumento de validación requiere además un inicio explícito. El cierre de App espera la parada del motor. No se conectan preferencias, enrutamiento privado ni mandos de volumen a este flujo. [Motor y protocolo de validación](AUDIO_DUPLICATION_ENGINE.md)
+
 ### Preferencias
 
 El almacén escribe un temporal en el mismo directorio, vacía el flujo y reemplaza el JSON. Las instancias concurrentes guardan instantáneas completas y prevalece la última escritura que tenga éxito. Un fallo de guardado deja la selección anterior activa y muestra un mensaje. Un fallo de lectura usa valores por defecto y conserva el archivo para diagnóstico.

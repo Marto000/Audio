@@ -1,0 +1,40 @@
+<UserControl x:Class="AudioControl.App.DuplicationView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style TargetType="ComboBox">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        </Style>
+    </UserControl.Resources>
+    <Border Padding="20" CornerRadius="10" Background="{DynamicResource SurfaceBrush}"
+            BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
+        <StackPanel>
+            <TextBlock Text="{Binding Guidance}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
+                       Margin="0,0,0,12" />
+            <Label Content="{Binding SourceLabel}" Target="{Binding ElementName=Source}" Padding="0,0,0,4"
+                   Foreground="{DynamicResource TextBrush}" />
+            <ComboBox x:Name="Source" ItemsSource="{Binding Endpoints}" DisplayMemberPath="Name" SelectedValuePath="Id"
+                      SelectedValue="{Binding SourceId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanSelect}"
+                      AutomationProperties.Name="{Binding SourceLabel}" Margin="0,0,0,12" />
+            <Label Content="{Binding DestinationLabel}" Target="{Binding ElementName=Destination}" Padding="0,0,0,4"
+                   Foreground="{DynamicResource TextBrush}" />
+            <ComboBox x:Name="Destination" ItemsSource="{Binding Endpoints}" DisplayMemberPath="Name" SelectedValuePath="Id"
+                      SelectedValue="{Binding DestinationId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanSelect}"
+                      AutomationProperties.Name="{Binding DestinationLabel}" Margin="0,0,0,12" />
+            <TextBlock Text="{Binding SelectionHint}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}"
+                       AutomationProperties.LiveSetting="Polite" />
+            <WrapPanel>
+                <Button Content="{Binding StartLabel}" Command="{Binding Start}" />
+                <Button Content="{Binding StopLabel}" Command="{Binding Stop}" />
+            </WrapPanel>
+            <TextBlock Text="{Binding Status}" FontWeight="SemiBold" Margin="0,8,0,4"
+                       AutomationProperties.LiveSetting="Polite" />
+            <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}"
+                       AutomationProperties.LiveSetting="Polite" />
+            <TextBlock Text="{Binding Formats}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+            <TextBlock Text="{Binding Metrics}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -153,4 +153,34 @@
   <data name="RoutingEndpointDisabled" xml:space="preserve"><value>disabled</value></data>
   <data name="RoutingEndpointNotFound" xml:space="preserve"><value>device not found</value></data>
   <data name="RoutingEndpointUnknown" xml:space="preserve"><value>availability unknown</value></data>
+  <data name="Duplication" xml:space="preserve"><value>Duplication</value></data>
+  <data name="DuplicationDescription" xml:space="preserve"><value>Experimental copy from one playback output to another.</value></data>
+  <data name="DuplicationSource" xml:space="preserve"><value>Source output</value></data>
+  <data name="DuplicationDestination" xml:space="preserve"><value>Secondary output</value></data>
+  <data name="DuplicationStart" xml:space="preserve"><value>Start duplication</value></data>
+  <data name="DuplicationStop" xml:space="preserve"><value>Stop duplication</value></data>
+  <data name="DuplicationGuidance" xml:space="preserve"><value>Choose two different outputs. Start duplication copies the source output’s full mix at 10% internal gain.</value></data>
+  <data name="DuplicationDisabled" xml:space="preserve"><value>Capture is disabled. Open experimental mode with --validate-duplication.</value></data>
+  <data name="DuplicationStopped" xml:space="preserve"><value>Stopped</value></data>
+  <data name="DuplicationPreparing" xml:space="preserve"><value>Preparing</value></data>
+  <data name="DuplicationRunning" xml:space="preserve"><value>Running</value></data>
+  <data name="DuplicationStopping" xml:space="preserve"><value>Stopping</value></data>
+  <data name="DuplicationError" xml:space="preserve"><value>Duplication error</value></data>
+  <data name="DuplicationFailureDisabled" xml:space="preserve"><value>The engine is disabled.</value></data>
+  <data name="DuplicationFailureInvalidEndpoints" xml:space="preserve"><value>Select two active outputs.</value></data>
+  <data name="DuplicationFailureSameEndpoint" xml:space="preserve"><value>Choose different outputs to prevent feedback.</value></data>
+  <data name="DuplicationFailureBusy" xml:space="preserve"><value>Duplication is already running.</value></data>
+  <data name="DuplicationFailureUnsupportedEndpoint" xml:space="preserve"><value>The device is not a supported playback output.</value></data>
+  <data name="DuplicationFailureUnsupportedFormat" xml:space="preserve"><value>Unsupported format. Mono or stereo PCM at 44.1 or 48 kHz is supported.</value></data>
+  <data name="DuplicationFailureSourceDisconnected" xml:space="preserve"><value>The source output disconnected or became unavailable.</value></data>
+  <data name="DuplicationFailureDestinationDisconnected" xml:space="preserve"><value>The secondary output disconnected or became unavailable.</value></data>
+  <data name="DuplicationFailureCaptureFailed" xml:space="preserve"><value>Capture failed on the source output.</value></data>
+  <data name="DuplicationFailurePlaybackFailed" xml:space="preserve"><value>Playback failed on the secondary output.</value></data>
+  <data name="DuplicationFailureInitializationFailed" xml:space="preserve"><value>Duplication could not be prepared. Check the devices and start again manually.</value></data>
+  <data name="DuplicationFailureCancelled" xml:space="preserve"><value>Startup was cancelled.</value></data>
+  <data name="DuplicationMetrics" xml:space="preserve"><value>Buffer {0} of {1} frames · Overflows {2} · Underruns {3} · Dropped frames {4} · Silence frames added {5} · Time {6:hh\:mm\:ss} · Capture/playback errors {7}/{8}</value></data>
+  <data name="DuplicationFormats" xml:space="preserve"><value>Source {0} · Destination {1}</value></data>
+  <data name="DuplicationPcm" xml:space="preserve"><value>{0:N0} Hz, {1} channel(s), {2} bit, {3}</value></data>
+  <data name="DuplicationFloat" xml:space="preserve"><value>float</value></data>
+  <data name="DuplicationInteger" xml:space="preserve"><value>integer</value></data>
 </root>

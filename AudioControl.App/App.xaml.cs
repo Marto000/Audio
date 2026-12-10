@@ -32,8 +32,9 @@ public partial class App : Application
             e.Args.Contains("--validate-routing", StringComparer.Ordinal), RoutingEnrollment.NormalWritesApproved);
         var routing = routingAccess == RoutingAccess.Disabled ? null :
             new RoutingProcessClient(routingAccess == RoutingAccess.Experimental);
+        var duplication = new DuplicationEngine(e.Args.Contains("--validate-duplication", StringComparer.Ordinal));
         var shell = new ShellViewModel(store, ApplyTheme, monitor, control, defaultControl, sessionMonitor, log.Write,
-            Dispatcher, routing);
+            Dispatcher, routing, duplication);
         var window = new MainWindow { DataContext = shell };
         MainWindow = window;
 
@@ -48,7 +49,7 @@ public partial class App : Application
             // Let WPF finish dispatching Closing before calling Close again.
             await System.Windows.Threading.Dispatcher.Yield();
             window.IsEnabled = false;
-            try { await Task.WhenAll(shell.AudioDevices.StopAsync(), shell.Mixer.StopAsync()); }
+            try { await Task.WhenAll(shell.AudioDevices.StopAsync(), shell.Mixer.StopAsync(), shell.Duplication.CloseAsync()); }
             catch (Exception error) { log.Write("audio.close", error); }
             finally
             {

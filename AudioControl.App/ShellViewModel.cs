@@ -21,7 +21,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
 
     public ShellViewModel(IPreferencesStore store, Action<AppTheme> applyTheme, IAudioDeviceMonitor monitor,
         IAudioEndpointControl control, IDefaultAudioDeviceControl defaultControl, IAudioSessionMonitor sessionMonitor,
-        Action<string, Exception> report, Dispatcher dispatcher, IApplicationRouting? routing = null)
+        Action<string, Exception> report, Dispatcher dispatcher, IApplicationRouting? routing = null, IAudioDuplication? duplication = null)
     {
         this.store = store;
         this.applyTheme = applyTheme;
@@ -32,8 +32,11 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
 
         Mixer = new MixerViewModel(sessionMonitor, Translate, report, dispatcher, routing);
         AudioDevices.SnapshotChanged += Mixer.SetEndpoints;
+        Duplication = new DuplicationViewModel(duplication, Translate, dispatcher);
+        AudioDevices.SnapshotChanged += Duplication.SetEndpoints;
         OpenHome = new UiCommand(() => Navigate(Screen.Home));
         OpenMixer = new UiCommand(() => Navigate(Screen.Mixer));
+        OpenDuplication = new UiCommand(() => Navigate(Screen.Duplication));
         OpenSettings = new UiCommand(() => Navigate(Screen.Settings));
         UseSpanish = new UiCommand(() => Save(preferences with { Language = AppLanguage.Spanish }));
         UseEnglish = new UiCommand(() => Save(preferences with { Language = AppLanguage.English }));
@@ -45,7 +48,9 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
 
     public AudioDevicesViewModel AudioDevices { get; }
     public MixerViewModel Mixer { get; }
+    public DuplicationViewModel Duplication { get; }
     public ICommand OpenHome { get; }
+    public ICommand OpenDuplication { get; }
     public ICommand OpenMixer { get; }
     public ICommand OpenSettings { get; }
     public ICommand UseSpanish { get; }
@@ -54,12 +59,20 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public ICommand UseDark { get; }
     public bool ShowHome => currentScreen == Screen.Home;
     public bool ShowMixer => currentScreen == Screen.Mixer;
+    public bool ShowDuplication => currentScreen == Screen.Duplication;
     public bool ShowSettings => currentScreen == Screen.Settings;
     public string Home => Translate("Home");
     public string MixerLabel => Translate("Mixer");
     public string Settings => Translate("Settings");
-    public string Heading => ShowMixer ? MixerLabel : ShowSettings ? Settings : Home;
-    public string Description => Translate(ShowMixer ? "MixerDescription" : ShowSettings ? "SettingsDescription" : "HomeDescription");
+    public string DuplicationLabel => Translate("Duplication");
+    public string Heading => ShowMixer ? MixerLabel : ShowDuplication ? DuplicationLabel : ShowSettings ? Settings : Home;
+    public string Description => Translate(currentScreen switch
+    {
+        Screen.Mixer => "MixerDescription",
+        Screen.Duplication => "DuplicationDescription",
+        Screen.Settings => "SettingsDescription",
+        _ => "HomeDescription"
+    });
     public string Language => Translate("Language");
     public string Theme => Translate("Theme");
     public string Light => Translate("Light");
@@ -99,6 +112,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
                 AudioDevices.UpdateLanguage();
                 AudioDevices.Defaults?.UpdateLanguage();
                 Mixer.UpdateLanguage();
+                Duplication.UpdateLanguage();
             }
             saveFailed = false;
         }
@@ -112,5 +126,5 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
 
     private void Refresh() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
 
-    private enum Screen { Home, Mixer, Settings }
+    private enum Screen { Home, Mixer, Duplication, Settings }
 }
