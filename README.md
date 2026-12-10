@@ -186,9 +186,9 @@ En cuatro muestras breves de Mezclador con señal, la memoria privada osciló en
 
 El ensayo de 2.000 cambios y restauraciones simulados registró 76,80 → 80,95 MiB residentes, 34,97 → 39,11 MiB privados, 15,6 ms de CPU y 375 manejadores antes y después en el proceso de pruebas. Se verificó la liberación de cada adaptador simulado.
 
-## Duplicación experimental (3A)
+## Duplicación experimental (3B)
 
-**Duplicación** copia la mezcla completa de una salida de reproducción activa a una segunda salida distinta en modo compartido. El original conserva su ruta. Admite PCM entero e IEEE Float mono o estéreo a 44,1 o 48 kHz. La copia usa una ganancia interna inicial del 10 % y un búfer acotado. La interfaz muestra el estado, el formato negociado y las métricas de cola.
+**Duplicación** copia la mezcla completa de una salida activa a hasta cuatro salidas secundarias mediante una única captura compartida. El original conserva su ruta. Añade o retira destinos con el motor detenido. Durante la reproducción puedes detener una copia desde su fila. Cada destino muestra estado, formato y métricas de su cola de hasta 200 ms. Un fallo individual deja activas las demás copias. Se admiten PCM entero e IEEE Float mono o estéreo a 44,1 o 48 kHz. Cada copia conserva una ganancia interna del 10 %.
 
 El arranque ordinario permite visitar la sección con la captura deshabilitada. El siguiente comando se reserva para la validación física posterior del propietario. El motor permanece detenido hasta pulsar **Iniciar duplicación**.
 
@@ -196,7 +196,7 @@ El arranque ordinario permite visitar la sección con la captura deshabilitada. 
 dotnet run --project AudioControl.App/AudioControl.App.csproj -c Release --no-build --no-restore -- --validate-duplication
 ```
 
-La restauración bloqueada y Release terminaron correctamente, con 0 errores y 0 advertencias. Pasaron 216 pruebas y la auditoría de NuGet no informó vulnerabilidades directas ni transitivas en los seis proyectos. La verificación automatizada usa PCM sintético y no abre flujos reales. El propietario confirmó las seis comprobaciones físicas mínimas. La evaluación de retardo, la prueba sostenida de 30 minutos y las demás comprobaciones exhaustivas quedan en 3G. [Registro de validación del bloque 3](docs/BLOCK_3_VALIDATION.md)
+Pasaron las 231 pruebas del cierre de 3B con PCM sintético. El propietario confirmó una auditoría externa de NuGet sin vulnerabilidades detectadas en los seis proyectos. El propietario confirmó las seis comprobaciones físicas mínimas de 3A. La evaluación de retardo, la prueba sostenida de 30 minutos y las comprobaciones físicas multidispositivo se agrupan en 3G. [Registro de validación del bloque 3](docs/BLOCK_3_VALIDATION.md)
 
 ## Documentación
 
@@ -208,4 +208,5 @@ La restauración bloqueada y Release terminaron correctamente, con 0 errores y 0
 - [Historial](docs/CHANGELOG.md)
 - [Investigación de salida por aplicación](docs/AUDIO_ROUTING_RESEARCH.md)
 - [Investigación preparatoria de duplicación de audio](docs/AUDIO_DUPLICATION_RESEARCH.md)
-- [Motor de duplicación experimental 3A](docs/AUDIO_DUPLICATION_ENGINE.md)
+- [Motor de duplicación experimental](docs/AUDIO_DUPLICATION_ENGINE.md)
+- [Validación física del bloque 3](docs/BLOCK_3_VALIDATION.md)

@@ -156,10 +156,10 @@
   <data name="Duplication" xml:space="preserve"><value>Duplication</value></data>
   <data name="DuplicationDescription" xml:space="preserve"><value>Experimental copy from one playback output to another.</value></data>
   <data name="DuplicationSource" xml:space="preserve"><value>Source output</value></data>
-  <data name="DuplicationDestination" xml:space="preserve"><value>Secondary output</value></data>
+  <data name="DuplicationDestination" xml:space="preserve"><value>Secondary output to add</value></data>
   <data name="DuplicationStart" xml:space="preserve"><value>Start duplication</value></data>
   <data name="DuplicationStop" xml:space="preserve"><value>Stop duplication</value></data>
-  <data name="DuplicationGuidance" xml:space="preserve"><value>Choose two different outputs. Start duplication copies the source output’s full mix at 10% internal gain.</value></data>
+  <data name="DuplicationGuidance" xml:space="preserve"><value>Choose a source and up to {0} secondary outputs. Starting copies the full mix at 10% internal gain.</value></data>
   <data name="DuplicationDisabled" xml:space="preserve"><value>Capture is disabled. Open experimental mode with --validate-duplication.</value></data>
   <data name="DuplicationStopped" xml:space="preserve"><value>Stopped</value></data>
   <data name="DuplicationPreparing" xml:space="preserve"><value>Preparing</value></data>
@@ -178,9 +178,20 @@
   <data name="DuplicationFailurePlaybackFailed" xml:space="preserve"><value>Playback failed on the secondary output.</value></data>
   <data name="DuplicationFailureInitializationFailed" xml:space="preserve"><value>Duplication could not be prepared. Check the devices and start again manually.</value></data>
   <data name="DuplicationFailureCancelled" xml:space="preserve"><value>Startup was cancelled.</value></data>
-  <data name="DuplicationMetrics" xml:space="preserve"><value>Buffer {0} of {1} frames · Overflows {2} · Underruns {3} · Dropped frames {4} · Silence frames added {5} · Time {6:hh\:mm\:ss} · Capture/playback errors {7}/{8}</value></data>
-  <data name="DuplicationFormats" xml:space="preserve"><value>Source {0} · Destination {1}</value></data>
+
+
   <data name="DuplicationPcm" xml:space="preserve"><value>{0:N0} Hz, {1} channel(s), {2} bit, {3}</value></data>
   <data name="DuplicationFloat" xml:space="preserve"><value>float</value></data>
   <data name="DuplicationInteger" xml:space="preserve"><value>integer</value></data>
+  <data name="DuplicationAddDestination" xml:space="preserve"><value>Add destination</value></data>
+  <data name="DuplicationRemoveDestination" xml:space="preserve"><value>Remove</value></data>
+  <data name="DuplicationStopDestination" xml:space="preserve"><value>Stop copy</value></data>
+  <data name="DuplicationLimit" xml:space="preserve"><value>The limit of {0} secondary outputs has been reached.</value></data>
+  <data name="DuplicationFailureDuplicateDestination" xml:space="preserve"><value>This destination is already selected.</value></data>
+  <data name="DuplicationFailureTooManyDestinations" xml:space="preserve"><value>The selection exceeds the secondary output limit.</value></data>
+  <data name="DuplicationFailureNoActiveDestinations" xml:space="preserve"><value>All copies ended. Check each destination’s status.</value></data>
+  <data name="DuplicationDestinationUnavailable" xml:space="preserve"><value>This output is currently unavailable.</value></data>
+  <data name="DuplicationSourceFormat" xml:space="preserve"><value>Source · {0}</value></data>
+  <data name="DuplicationRuntime" xml:space="preserve"><value>Time {0:hh\:mm\:ss} · Capture errors {1}</value></data>
+  <data name="DuplicationDestinationMetrics" xml:space="preserve"><value>Buffer {0} / {1} frames · Overflows {2} · Underruns {3} · Dropped {4} · Silence added {5} · Errors {6}</value></data>
 </root>

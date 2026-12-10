@@ -80,6 +80,12 @@ Core expone la operación, la configuración, los estados y las métricas sin re
 
 App mantiene la selección y estado en un ViewModel independiente. Reutiliza el inventario de salidas y sólo consulta las instantáneas agregadas del motor. El modo ordinario muestra la sección deshabilitada, y el argumento de validación requiere además un inicio explícito. El cierre de App espera la parada del motor. No se conectan preferencias, enrutamiento privado ni mandos de volumen a este flujo. [Motor y protocolo de validación](AUDIO_DUPLICATION_ENGINE.md)
 
+### Duplicación multidispositivo en 3B
+
+Una captura WASAPI Loopback distribuye cada paquete PCM a la conversión y cola acotada de hasta cuatro destinos. Cada render dispone de un trabajador COM independiente. El productor y cada consumidor coordinan exclusivamente el acceso a su cola en memoria. Las operaciones WASAPI quedan fuera de ese bloqueo. El contrato publica estados, errores y métricas por destino y admite parada individual.
+
+El fallo de un destino se aísla. El fallo del origen o la terminación de todas las copias detiene la captura y libera los trabajadores. El mutex se mantiene durante todo el desmontaje. La interfaz prepara la selección con el motor detenido y conserva el modo explícito de validación. [Arquitectura de duplicación](AUDIO_DUPLICATION_ENGINE.md)
+
 ### Preferencias
 
 El almacén escribe un temporal en el mismo directorio, vacía el flujo y reemplaza el JSON. Las instancias concurrentes guardan instantáneas completas y prevalece la última escritura que tenga éxito. Un fallo de guardado deja la selección anterior activa y muestra un mensaje. Un fallo de lectura usa valores por defecto y conserva el archivo para diagnóstico.

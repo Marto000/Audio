@@ -1,23 +1,22 @@
-# Motor experimental de duplicación 3A
+# Motor experimental de duplicación
 
-AudioControl puede copiar en memoria la mezcla completa de una salida de reproducción a una segunda salida distinta. El flujo original conserva su ruta. La implementación requiere Windows y dos endpoints render activos con formatos admitidos. La sección **Duplicación** está presente en el arranque ordinario con la captura deshabilitada. El argumento `--validate-duplication` permite iniciar manualmente una prueba física después de la autorización del propietario.
+AudioControl copia en memoria la mezcla completa de una salida de reproducción a entre una y cuatro salidas secundarias activas. La reproducción original conserva su ruta. La sección **Duplicación** está presente en el arranque ordinario con la captura deshabilitada. El argumento `--validate-duplication` permite iniciar manualmente una prueba física después de la autorización del propietario.
 
-## Arquitectura y flujo de datos
+## Arquitectura
 
 ```mermaid
 flowchart LR
-    A["Salida de origen activa"] --> B["Captura WASAPI Loopback compartida"]
-    B --> C["Conversión PCM y ganancia 0,10"]
-    C --> D["Búfer circular de hasta 200 ms"]
-    D --> E["Render WASAPI compartido"]
-    E --> F["Salida secundaria activa"]
+    A["Salida de origen"] --> B["Una captura WASAPI Loopback"]
+    B --> C1["Conversión y búfer 1"] --> D1["Render WASAPI 1"]
+    B --> C2["Conversión y búfer 2"] --> D2["Render WASAPI 2"]
+    B --> CN["Conversión y búfer hasta 4"] --> DN["Render WASAPI hasta 4"]
 ```
 
-- **Core** expone `IAudioDuplication`, el par de endpoints, el estado, los errores, las métricas y los formatos. Sus tipos son independientes de Windows.
-- **Audio** separa `DuplicationEngine` de `WindowsDuplicationBackend` y de `DuplicationPcmBuffer`. El motor acepta un adaptador simulado para las pruebas. El adaptador nativo utiliza los contratos públicos de `IMMDevice`, `IAudioClient`, `IAudioCaptureClient` y `IAudioRenderClient`. Reutiliza las enumeraciones de NAudio 2.2.1 y conserva el puntero exacto de `GetMixFormat` de cada salida al inicializar su flujo. La apertura compartida con este formato es la comprobación efectiva que hace el motor de Windows.
-- **App** reutiliza la instantánea del monitor de dispositivos y mantiene selección, comandos y textos en `DuplicationViewModel`. El Dispatcher recibe instantáneas de estado y métricas a 4 Hz mientras el motor está activo. El trabajador es dueño de las referencias COM, las muestras y el procesamiento PCM.
+- **Core** expone la selección, la parada general e individual y una instantánea con estado, formato, error y métricas de cada endpoint. Sus tipos son independientes de Windows.
+- **Audio** abre una captura compartida. Su trabajador distribuye cada paquete a la conversión y cola de cada destino. Cada render tiene su propio trabajador, formato y reloj de salida. Los bloqueos de cola son individuales y cubren sólo el trabajo PCM en memoria. Las llamadas nativas de apertura, escritura y cierre se ejecutan fuera de los bloqueos de cola.
+- **App** reutiliza la instantánea del monitor de dispositivos. Permite añadir y retirar destinos con el motor detenido y detener cada copia durante la ejecución. El Dispatcher actualiza los estados y las métricas y no procesa PCM.
 
-El backend valida ambos IDs con MMDevice y vuelve a comprobar estado activo y dirección render antes de arrancar. La comparación de IDs usa igualdad ordinal sin distinción de mayúsculas y verifica la identidad devuelta por Windows. Un mutex local limita las instancias de AudioControl en la sesión de Windows a un único par de salidas en funcionamiento. El módulo vive separado del enrutamiento privado y de las operaciones de volumen, silencio y roles. [Captura loopback de endpoint](https://learn.microsoft.com/windows/win32/coreaudio/loopback-recording) · [Inicialización de WASAPI](https://learn.microsoft.com/windows/win32/api/audioclient/nf-audioclient-iaudioclient-initialize) · [Formato de mezcla](https://learn.microsoft.com/windows/win32/api/audioclient/nf-audioclient-iaudioclient-getmixformat)
+Los trabajadores adquieren y liberan sus referencias COM en el mismo hilo. El mutex local conserva exclusión entre instancias de AudioControl en la sesión de Windows, también durante el cierre. La enumeración MMDevice verifica identidad canónica, estado activo y dirección render. La selección rechaza IDs repetidos y el origen como destino. La apertura conserva el formato exacto de `GetMixFormat` de cada salida y usa interfaces públicas. [Captura loopback](https://learn.microsoft.com/windows/win32/coreaudio/loopback-recording) · [IAudioRenderClient](https://learn.microsoft.com/windows/win32/api/audioclient/nn-audioclient-iaudiorenderclient) · [Formato de mezcla](https://learn.microsoft.com/windows/win32/api/audioclient/nf-audioclient-iaudioclient-getmixformat)
 
 ## Formatos
 
@@ -29,50 +28,54 @@ El backend valida ambos IDs con MMDevice y vuelve a comprobar estado activo y di
 | IEEE Float | 32 bits. Las muestras no finitas se tratan como cero y los valores finitos se limitan antes de aplicar la ganancia. |
 | WAVEFORMATEXTENSIBLE | Subtipo PCM o IEEE Float. Máscara sin especificar, canal central mono o L/R estéreo. Se comprueban los bits válidos y la alineación de trama. |
 
-El formato de mezcla de cualquiera de las salidas puede impedir el inicio. En particular, 96 kHz, multicanal, máscaras distintas, codificación comprimida y passthrough quedan fuera del soporte de 3A. La interpolación lineal no incluye un filtro antialias dedicado. La validación física evaluará artefactos y continuidad. El motor pide un búfer nativo de 40 ms por flujo y usa la capacidad real informada por WASAPI. [WAVEFORMATEXTENSIBLE](https://learn.microsoft.com/windows-hardware/drivers/ddi/ksmedia/ns-ksmedia-waveformatextensible) · [IAudioCaptureClient::GetBuffer](https://learn.microsoft.com/windows/win32/api/audioclient/nf-audioclient-iaudiocaptureclient-getbuffer)
+El formato de mezcla de cualquiera de las salidas puede impedir el inicio del origen o únicamente de ese destino. En particular, 96 kHz, multicanal, máscaras distintas, codificación comprimida y passthrough quedan fuera de los formatos admitidos. La interpolación lineal no incluye un filtro antialias dedicado. La validación física evaluará artefactos y continuidad. El motor pide un búfer nativo de 40 ms por flujo y usa la capacidad real informada por WASAPI. [WAVEFORMATEXTENSIBLE](https://learn.microsoft.com/windows-hardware/drivers/ddi/ksmedia/ns-ksmedia-waveformatextensible) · [IAudioCaptureClient::GetBuffer](https://learn.microsoft.com/windows/win32/api/audioclient/nf-audioclient-iaudiocaptureclient-getbuffer)
 
-## Búfer, métricas y ciclo de vida
+## Límites, métricas y ciclo de vida
 
-- La cola circular está acotada a 200 ms en el formato de destino, con un máximo de 9.600 cuadros o 75 KiB de PCM flotante estéreo. Los dos bloques temporales se reservan al inicio y cada capacidad nativa debe caber en un segundo de su formato. La ruta de conversión no asigna por muestra ni por paquete.
-- El render se prepara con silencio. La cola reúne 20 ms de cuadros antes de emitir muestras de la copia y vuelve a hacerlo después de una falta de muestras. El trabajador intenta procesar paquetes cada 5 ms, condicionado por el planificador. Cuando faltan datos genera silencio y, si la cola se llena, descarta los cuadros más antiguos. Una discontinuidad de captura vacía la cola y reinicia la interpolación.
-- Las métricas miden cuadros en cola, capacidad, eventos de desbordamiento y falta de muestras, cuadros descartados, cuadros de silencio añadidos, tiempo y errores de ambos flujos. El comienzo en silencio y una fuente pausada pueden incrementar las faltas. La ocupación describe la cola interna. La latencia acústica incluye también Windows, controladores, DSP y cada dispositivo.
-- **Detenido → Preparando → En funcionamiento → Deteniendo → Detenido** es el recorrido normal. Al perder una salida o fallar un flujo, el trabajador libera los servicios, clientes, endpoints, enumerador y mutex antes de publicar el estado final. La comprobación de endpoints se repite aproximadamente cada 250 ms y una invalidación WASAPI puede detectarse antes. La cancelación de inicio y el cierre de ventana esperan el desmontaje. La reconexión permite un nuevo inicio manual.
-- La ganancia aplicada sólo a la copia es **0,10 en amplitud**, equivalente a **−20 dB**. Los niveles efectivos dependen también del dispositivo y de la ganancia externa. Usa un nivel físico bajo al validar la copia.
+- Cada cola conserva hasta **200 ms**, como máximo **9.600 cuadros o 75 KiB** en flotante estéreo. Cuatro colas suman **38.400 cuadros y 300 KiB** en ese formato. Los bloques temporales se validan frente a un segundo de su formato. Con un origen y cuatro destinos, el límite de colas y bloques PCM administrados es **2.227.200 bytes**, aproximadamente **2,12 MiB**. Los búferes nativos de Windows, las pilas de hilos y las estructuras de control tienen su propio coste.
+- El máximo de cuatro acota la memoria, el número de trabajadores y el coste de convertir cada paquete en el hilo de captura. El límite se gobierna en `DuplicationEngine` y la interfaz lee el límite del contrato. Antes de aumentarlo, volver a calcular el presupuesto de PCM y medir carga, pérdida de cuadros, latencia, recuperación y cierre con el nuevo número de salidas físicas.
+- Cada destino reúne 20 ms de cuadros antes de emitir muestras de la copia. Si faltan cuadros, completa con silencio y vuelve a llenar la cola. Si se llena, descarta sus cuadros más antiguos. Una discontinuidad de captura vacía las colas y reinicia sus interpoladores. Todos los destinos conservan la ganancia interna **0,10** en amplitud, equivalente a **−20 dB**.
+- Una copia lenta puede acumular faltas o descartes propios. Un fallo de render o desconexión detiene esa copia, muestra su error y mantiene las demás. Si falla el origen o terminan todas las copias, se cierra la captura. La parada general y el cierre de ventana esperan el desmontaje de los trabajadores. Un controlador atascado en una llamada nativa puede retrasar el cierre general.
+- Las métricas por salida muestran ocupación y capacidad, faltas, desbordamientos, cuadros descartados, cuadros de silencio añadidos y errores. La vista general muestra el formato del origen, el tiempo y los errores de captura. La ocupación describe la cola interna. El retardo audible incluye también Windows, los controladores y los dispositivos.
 
-## Seguridad y recuperación
+## Seguridad y validación física
 
-El arranque nunca abre flujos. El módulo sólo acepta endpoints de reproducción, descarta pares con la misma identidad y no permite crear cadenas internas. Un grafo de audio externo, un dispositivo virtual configurado por otra aplicación o el retorno acústico a una entrada monitorizada pueden crear rutas fuera de la vista del motor. Elige dos salidas físicas independientes para el ensayo inicial.
+El arranque nunca abre flujos. Para una prueba autorizada, inicia con `--validate-duplication` y pulsa **Iniciar duplicación** al terminar la selección. Los destinos se eligen con el motor detenido. La desconexión deja el error visible y la reconexión exige un inicio manual. Usa salidas físicas independientes, ya que las rutas virtuales externas o una entrada monitorizada pueden crear realimentación fuera del control de AudioControl.
 
-La copia sólo se procesa en memoria volátil. No hay ficheros, transmisión, telemetría ni volcado de PCM. El render usa `NoPersist` y este motor no escribe dispositivos predeterminados, volumen, silencio ni políticas. El loopback comparte las restricciones de captura del contenido protegido y se puede observar silencio o un error. [Límites de WASAPI loopback](https://learn.microsoft.com/windows/win32/coreaudio/loopback-recording) · [Banderas de sesión](https://learn.microsoft.com/windows/win32/coreaudio/audclnt-sessionflags-xxx-constants)
+La copia sólo se procesa en memoria volátil. El render usa `NoPersist`. La duplicación carece de acceso a micrófonos, telemetría y red, y no escribe roles ni niveles de dispositivos. Se aplican las restricciones de captura del contenido protegido de Windows. [Límites de WASAPI loopback](https://learn.microsoft.com/windows/win32/coreaudio/loopback-recording) · [Banderas de sesión](https://learn.microsoft.com/windows/win32/coreaudio/audclnt-sessionflags-xxx-constants)
 
-Si aparece distorsión, un eco inesperado o una pérdida de dispositivo, pulsa **Detener duplicación** y comprueba la salida original. Si es necesario, cierra AudioControl. Confirma los dos formatos y el estado de las salidas en Configuración de Windows. La reconexión deja el motor detenido con el último error visible hasta que se solicite un nuevo inicio. Para volver al modo ordinario, inicia la aplicación sin el argumento de validación.
-
-## Procedimiento físico para 3G
-
-El propietario confirmó seis comprobaciones físicas mínimas. Las pruebas exhaustivas, incluida la sesión de 30 minutos, se trasladaron a 3G. El [registro del bloque 3](BLOCK_3_VALIDATION.md) indica cuáles siguen pendientes. Ejecutar sólo tras autorización del propietario. Usar una señal local conocida y de bajo nivel, con permiso para duplicarla. Probar primero **LG ULTRAGEAR+** como salida de origen y **CORSAIR VIRTUOSO XT** como salida secundaria. Si un perfil, formato o ruta compartida impide una primera medición fiable, usar dos endpoints cableados independientes, por ejemplo una salida HDMI estéreo y un DAC USB estéreo, a 48 kHz al inicio.
-
-1. Anotar la salida general, la salida de la aplicación de prueba, el volumen y silencio de ambos endpoints y sus formatos. Confirmar que la señal suena por LG ULTRAGEAR+ antes de abrir AudioControl. En el arranque ordinario, verificar que **Iniciar duplicación** permanece deshabilitado y que la secundaria sigue sin recibir la copia.
-2. Cerrar la instancia ordinaria. Iniciar con `--validate-duplication` y comprobar que el motor sigue detenido hasta pulsar el botón. Probar que elegir el origen también como destino bloquea el inicio. Seleccionar CORSAIR VIRTUOSO XT y pulsar **Iniciar duplicación** una vez.
-3. Confirmar el original audible por LG y la copia simultánea por CORSAIR. Verificar nivel inicial seguro, ausencia de realimentación, controles generales intactos y nivel original estable. Pausar y reanudar la fuente, comprobar silencio y continuidad. Pulsar **Detener duplicación** y verificar que sólo cesa la copia.
-4. Probar por separado la desconexión de la secundaria y del origen. Confirmar el error correspondiente, la parada y la ausencia de reanudación tras reconectar. Seleccionar de nuevo el par y reiniciar manualmente. Cerrar con el motor activo y comprobar la salida del proceso y el cese de la copia.
-5. Con el motor detenido, probar un par de formatos 44,1/48 kHz y un formato incompatible disponible. Verificar el mensaje de rechazo. Restablecer los valores de formato que el propietario haya cambiado para el ensayo.
-6. Ejecutar al menos 30 minutos con los dos endpoints cableados y recoger cada cinco minutos CPU, RAM, hilos, manejadores y métricas de la cola. Escuchar cortes y retardo perceptible y distinguirlo de los cuadros en búfer. Repetir varios ciclos y confirmar **Inicio**, **Mezclador** y **Configuración**. Restituir la configuración y niveles originales del equipo.
+El propietario confirmó las seis comprobaciones mínimas de 3A. Las pruebas exhaustivas de 3A y la validación multidispositivo de 3B se agrupan en el [registro físico de 3G](BLOCK_3_VALIDATION.md).
 
 ## Verificación automatizada
 
-La restauración bloqueada y Release terminaron con 0 errores y 0 advertencias. Las 216 pruebas se completaron sin fallos ni omisiones. Se usaron dos flujos simulados y PCM sintético. El ensayo prolongado de la cola procesó el equivalente a 300 segundos de entrada con un consumidor deliberadamente más lento, sin aumentar la capacidad ni asignar memoria administrada en el bucle de conversión. Otro ensayo hizo 40 ciclos de inicio y parada y comprobó una liberación por flujo.
+La restauración bloqueada y la compilación Release terminaron con cero errores y advertencias. Pasaron 231 pruebas sin fallos ni omisiones. Las pruebas ejecutan el motor con PCM sintético y adaptadores simulados. Comprueban una sola captura, hasta cuatro destinos, formatos distintos, conversiones y colas independientes, desbordamiento aislado, captura activa mientras un render queda bloqueado, parada por destino, cancelación, fallos y liberación de recursos.
 
-Para repetir la medición adicional de 12 segundos de estabilización y 10 segundos de muestreo en el proceso de pruebas, ejecuta después de compilar Release:
+Para repetir la medición por número de destinos tras compilar Release:
 
 ```powershell
 $env:AUDIOCONTROL_MEASURE_DUPLICATION_TEST = '1'
-dotnet test AudioControl.Tests -c Release --no-build --no-restore --filter RepeatedCyclesReleaseWorkersAndPermitFreshStarts --logger 'console;verbosity=detailed'
+foreach ($count in 1..4) {
+    dotnet test AudioControl.Tests -c Release --no-build --no-restore --filter "FullyQualifiedName~RepeatedCyclesAndOptionalSyntheticMeasurement&DisplayName~count: $count" --logger 'console;verbosity=detailed'
+}
 Remove-Item Env:AUDIOCONTROL_MEASURE_DUPLICATION_TEST
 ```
 
-La muestra del motor activo simulado terminó con 720 de 9.600 cuadros en cola, 4 faltas durante el arranque, 960 cuadros de silencio, 0 desbordamientos y 0 descartes. Los relojes del ensayo sintético comparten el trabajador. Siguen pendientes la medición prolongada con relojes reales y la comprobación de liberación de recursos nativos bajo carga.
+## Rendimiento simulado de 3B
 
-## Rendimiento observado
+Una instancia nueva del proceso de pruebas por fila. Se hicieron 20 ciclos de inicio y parada por configuración y luego se midió una copia activa durante 10 segundos, tras 12 segundos de estabilización. La señal y los adaptadores son simulados. RAM, CPU, hilos y manejadores corresponden al proceso de pruebas completo.
+
+| Destinos | RAM residente | Memoria privada | CPU | Hilos | Manejadores activos | Capacidad total en cuadros | Desbordamientos / descartes |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 82,62 MiB | 37,37 MiB | 93,75 ms | 23 | 392 | 9.600 | 0 / 0 |
+| 2 | 83,07 MiB | 37,60 MiB | 62,50 ms | 24 | 397 | 19.200 | 0 / 0 |
+| 3 | 83,18 MiB | 37,93 MiB | 93,75 ms | 24–25 | 402 | 28.800 | 0 / 0 |
+| 4 | 82,84 MiB | 37,43 MiB | 140,62 ms | 25–26 | 407–408 | 38.400 | 0 / 0 |
+
+La primera ejecución conjunta acumuló manejadores entre escenarios y motivó la repetición en procesos separados. Tras recolección administrada, los procesos separados registraron 372–374 manejadores antes de los ciclos, 381–383 después de 20 ciclos y 380–383 al cerrar el último ensayo. Los adaptadores confirmaron una liberación por flujo en cada ciclo. Las muestras muestran el calentamiento inicial del proceso de pruebas y no certifican la liberación de recursos nativos durante una sesión prolongada.
+
+La referencia de 3A con un destino fue de 80,72 MiB residentes, 36,44 MiB privados, 78,12 ms de CPU y 391 manejadores. El coste adicional de un único destino es pequeño en estas muestras y cada salida añade un trabajador y su cola. Los tiempos de CPU pueden variar por planificación. La prueba de destino lento provocó desbordamientos aislados de forma deliberada por separado de esta medición.
+
+## Referencia histórica de 3A
 
 Se estabilizó cada pantalla durante 12 segundos y se midió algo más de 10 segundos. Inicio, Mezclador y Duplicación detenida se visitaron en ese orden en la misma instancia en modo ordinario. Se observó señal preexistente en los medidores antes y después de Mezclador, sin modificarla. El motor activo simulado se midió por separado en el proceso de pruebas, que incluye el host y los adaptadores simulados.
 
@@ -85,6 +88,6 @@ Se estabilizó cada pantalla durante 12 segundos y se midió algo más de 10 seg
 
 La muestra de referencia de 2C.3 registró 168,78 MiB residentes, 131,58 MiB privados y 0 ms de CPU en Inicio. En Mezclador con señal registró 199,21 MiB residentes, 155,66 MiB privados y 140,6 ms de CPU. En esta ejecución se observó menos memoria y más CPU de Mezclador con señal. Las muestras de señal y la carga del equipo no se controlaron. La medición de Duplicación detenida abarca la aplicación completa y conserva el historial de navegación de esa instancia. Sigue pendiente medir un Mezclador sin actividad sonora confirmada y medir la copia real, su coste sostenido y la liberación de recursos nativos. El cierre ordinario observado tardó 164 ms.
 
-## Limitaciones de 3A
+## Trabajo posterior
 
-Validar con hardware el ABI público, el arranque y cierre, los formatos reales del par previsto y la estabilidad bajo carga. La comprobación física de discontinuidades y latencia perceptible queda en 3G. Una eventual ampliación requiere aislar el fallo y presupuesto de búfer de cada salida secundaria. La corrección adaptativa de deriva corresponde a 3D. 3A sólo convierte la frecuencia nominal, así que los relojes independientes pueden generar faltas y descartes durante una ejecución prolongada.
+3C puede incorporar ganancia independiente en el procesamiento de cada destino, conservando el ajuste seguro de arranque y su aplicación sólo a la copia. La interpolación actual convierte frecuencias nominales. La compensación adaptativa de deriva y latencia corresponde a 3D.

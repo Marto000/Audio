@@ -3,8 +3,9 @@ namespace AudioControl.Core;
 public enum DuplicationState { Stopped, Preparing, Running, Stopping, Error }
 public enum DuplicationError
 {
-    None, Disabled, InvalidEndpoints, SameEndpoint, Busy, UnsupportedEndpoint, UnsupportedFormat,
-    SourceDisconnected, DestinationDisconnected, CaptureFailed, PlaybackFailed, InitializationFailed, Cancelled
+    None, Disabled, InvalidEndpoints, SameEndpoint, DuplicateDestination, TooManyDestinations, Busy,
+    UnsupportedEndpoint, UnsupportedFormat, SourceDisconnected, DestinationDisconnected, CaptureFailed,
+    PlaybackFailed, InitializationFailed, NoActiveDestinations, Cancelled
 }
 public enum PcmEncoding { Integer, Float }
 
@@ -19,18 +20,23 @@ public readonly record struct DuplicationFormat(int SampleRate, int Channels, in
               (ValidBits == Bits || Bits == 32 && ValidBits == 24));
 }
 
-public sealed record DuplicationRequest(string SourceId, string DestinationId);
+public sealed record DuplicationRequest(string SourceId, IReadOnlyList<string> DestinationIds);
 public readonly record struct DuplicationResult(bool Started, DuplicationError Error = DuplicationError.None);
 public readonly record struct DuplicationMetrics(
     int BufferedFrames, int CapacityFrames, long OverflowEvents, long UnderflowEvents,
-    long DroppedFrames, long MissingFrames, TimeSpan RunningTime, int CaptureErrors, int PlaybackErrors);
-public sealed record DuplicationSnapshot(DuplicationState State, DuplicationError Error = DuplicationError.None,
-    DuplicationMetrics Metrics = default, DuplicationFormat? SourceFormat = null, DuplicationFormat? DestinationFormat = null);
+    long DroppedFrames, long MissingFrames, int PlaybackErrors);
+public sealed record DuplicationDestinationSnapshot(string EndpointId, DuplicationState State,
+    DuplicationError Error = DuplicationError.None, DuplicationFormat? Format = null, DuplicationMetrics Metrics = default);
+public sealed record DuplicationSnapshot(DuplicationState State, IReadOnlyList<DuplicationDestinationSnapshot> Destinations,
+    DuplicationError Error = DuplicationError.None, DuplicationFormat? SourceFormat = null,
+    TimeSpan RunningTime = default, int CaptureErrors = 0);
 
 public interface IAudioDuplication
 {
     bool IsEnabled { get; }
+    int MaxDestinations { get; }
     DuplicationSnapshot Snapshot { get; }
     Task<DuplicationResult> StartAsync(DuplicationRequest request, CancellationToken token = default);
     Task StopAsync();
+    Task StopDestinationAsync(string endpointId);
 }

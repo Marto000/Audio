@@ -27,6 +27,8 @@ En 2C.2 App incluye el ejecutable de RoutingProbe como auxiliar sin referenciar 
 
 3A reutiliza las enumeraciones de NAudio.Wasapi 2.2.1. El adaptador propio usa declaraciones de COM del SDK público para conservar íntegro `WAVEFORMATEXTENSIBLE` y controlar la liberación de cada referencia. La conversión PCM se implementa en C# con la biblioteca estándar. Se conservaron los paquetes y archivos de bloqueo. La auditoría ejecutada en el cierre de 3A con `dotnet list AudioControl.slnx package --vulnerable --include-transitive --no-restore` no informó vulnerabilidades directas ni transitivas en los seis proyectos según NuGet. [Motor y fuentes](AUDIO_DUPLICATION_ENGINE.md)
 
+3B conserva las versiones y los archivos de bloqueo. Cada render usa los mismos contratos públicos de WASAPI y su propio trabajador administrado. La auditoría local se intentó y el entorno denegó el socket a `api.nuget.org:443`. El propietario completó después la auditoría externa de 3B y NuGet no informó vulnerabilidades en los seis proyectos. [Arquitectura de duplicación](AUDIO_DUPLICATION_ENGINE.md)
+
 MIT y Apache-2.0 permiten el uso en software propietario. Conserva los textos de licencia y avisos aplicables en cualquier distribución. Los paquetes de prueba quedan en el proyecto Tests. xUnit v2 está deprecado en NuGet. Su sustitución puede evaluarse como mantenimiento del entorno de pruebas.
 
 La primera restauración dentro del entorno restringido falló con NU1301 por el acceso de red a NuGet. La restauración autorizada completó la descarga con una caché local en `artifacts/nuget`. Los archivos `packages.lock.json` registran versiones y hashes.

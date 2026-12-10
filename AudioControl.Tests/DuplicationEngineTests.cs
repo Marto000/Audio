@@ -1,5 +1,8 @@
 using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Windows.Controls;
+using System.Windows.Threading;
 using AudioControl.App;
 using AudioControl.Audio;
 using AudioControl.Core;
@@ -9,8 +12,9 @@ namespace AudioControl.Tests;
 
 public sealed class DuplicationEngineTests(ITestOutputHelper output)
 {
-    private static readonly DuplicationRequest Request = new("render-source", "render-destination");
+    private const string SourceId = "source";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
+    private static readonly DuplicationFormat MonoFloat = new(48000, 1, 32, 32, PcmEncoding.Float);
 
     [Fact]
     public async Task DisabledEngineNeverStarts()
@@ -18,33 +22,56 @@ public sealed class DuplicationEngineTests(ITestOutputHelper output)
         var engine = new DuplicationEngine(false);
         Assert.False(engine.IsEnabled);
         Assert.Equal(DuplicationState.Stopped, engine.Snapshot.State);
-        Assert.Equal(DuplicationError.Disabled, (await engine.StartAsync(Request)).Error);
+        Assert.Equal(DuplicationError.Disabled, (await engine.StartAsync(Request(2))).Error);
         await engine.StopAsync();
     }
 
-    [Fact]
-    public async Task RejectsSameEndpointAndIncompleteSelectionBeforeOpeningDevices()
+    [Theory]
+    [InlineData(DuplicationError.SameEndpoint, "SOURCE", "target")]
+    [InlineData(DuplicationError.DuplicateDestination, "target", "TARGET")]
+    [InlineData(DuplicationError.InvalidEndpoints, "target", " ")]
+    public async Task RejectsInvalidCombinationsBeforeOpeningAnyDevices(DuplicationError error, string first, string second)
     {
         var backend = new FakeBackend();
         var engine = new DuplicationEngine(backend);
-        Assert.Equal(DuplicationError.SameEndpoint, (await engine.StartAsync(new("test", "TEST"))).Error);
-        Assert.Equal(DuplicationError.InvalidEndpoints, (await engine.StartAsync(new("test", " "))).Error);
-        Assert.Equal(0, backend.Opens);
+        Assert.Equal(error, (await engine.StartAsync(new(SourceId, [first, second]))).Error);
+        Assert.Equal(0, backend.Leases);
+        Assert.Equal(0, backend.Captures);
     }
 
     [Fact]
-    public async Task StartsOnlyExplicitlyAndRepeatedStartDoesNotOpenAnotherStream()
+    public async Task EnforcesMaximumAndRejectsAnEmptySelection()
     {
         var backend = new FakeBackend();
         var engine = new DuplicationEngine(backend);
-        Assert.Equal(DuplicationState.Stopped, engine.Snapshot.State);
-        Assert.Equal(0, backend.Opens);
+        Assert.Equal(4, engine.MaxDestinations);
+        Assert.Equal(DuplicationError.InvalidEndpoints, (await engine.StartAsync(Request(0))).Error);
+        Assert.Equal(DuplicationError.TooManyDestinations, (await engine.StartAsync(Request(5))).Error);
+        var restricted = new DuplicationEngine(backend, 2);
+        Assert.Equal(DuplicationError.TooManyDestinations, (await restricted.StartAsync(Request(3))).Error);
+        Assert.Equal(0, backend.Leases);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public async Task OneCaptureFeedsEveryEndpointAndClosesEachOwnedStream(int count)
+    {
+        var backend = new FakeBackend();
+        var engine = new DuplicationEngine(backend);
+        Assert.Equal(0, backend.Captures);
         try
         {
-            Assert.True((await engine.StartAsync(Request).WaitAsync(Timeout)).Started);
-            Assert.Equal(DuplicationState.Running, engine.Snapshot.State);
-            Assert.Equal(DuplicationError.Busy, (await engine.StartAsync(new(Request.DestinationId, Request.SourceId))).Error);
-            Assert.Equal(1, backend.Opens);
+            await StartAll(engine, count);
+            Assert.Equal(1, backend.Captures);
+            Assert.Equal(1, backend.Leases);
+            Assert.Equal(count, backend.Renders.Count);
+            Assert.Equal(DuplicationError.Busy, (await engine.StartAsync(new("output-1", [SourceId]))).Error);
+            foreach (var render in backend.Renders.Values)
+                Assert.Equal(0.1f, await render.Signal.Task.WaitAsync(Timeout), 6);
+            Assert.Equal(count * 9600, engine.Snapshot.Destinations.Sum(item => item.Metrics.CapacityFrames));
         }
         finally
         {
@@ -52,175 +79,361 @@ public sealed class DuplicationEngineTests(ITestOutputHelper output)
             await engine.StopAsync();
         }
         Assert.Equal(DuplicationState.Stopped, engine.Snapshot.State);
-        Assert.Equal(1, backend.Stream.Disposals);
+        AssertReleased(backend, count);
     }
 
     [Fact]
-    public async Task StopCancelsPendingStartAndDisposesTheStream()
+    public async Task SourcePacketsAreConvertedIndependentlyToEachFormat()
     {
-        var backend = new FakeBackend();
-        backend.Stream.WaitForCancellationOnStart = true;
+        var backend = new FakeBackend
+        {
+            RenderFactory = id => new(id == "output-1"
+                ? new(44100, 2, 24, 24, PcmEncoding.Integer) : MonoFloat)
+        };
         var engine = new DuplicationEngine(backend);
-        var start = engine.StartAsync(Request);
-        await backend.Stream.EnteredStart.Task.WaitAsync(Timeout);
-        Assert.Equal(DuplicationState.Preparing, engine.Snapshot.State);
-        await engine.StopAsync().WaitAsync(Timeout);
-        Assert.Equal(DuplicationError.Cancelled, (await start).Error);
-        Assert.Equal(1, backend.Stream.Disposals);
-        Assert.Equal(DuplicationState.Stopped, engine.Snapshot.State);
+        try
+        {
+            await StartAll(engine, 2);
+            var first = backend.Renders["output-1"];
+            var second = backend.Renders["output-2"];
+            Assert.Equal(0.1f, await first.Signal.Task.WaitAsync(Timeout), 6);
+            Assert.Equal(0.1f, await first.RightSignal.Task.WaitAsync(Timeout), 6);
+            Assert.Equal(0.1f, await second.Signal.Task.WaitAsync(Timeout), 6);
+            Assert.Equal(8820, Destination(engine, 1).Metrics.CapacityFrames);
+            Assert.Equal(9600, Destination(engine, 2).Metrics.CapacityFrames);
+            Assert.Equal(first.Format, Destination(engine, 1).Format);
+            Assert.Equal(second.Format, Destination(engine, 2).Format);
+        }
+        finally { await engine.StopAsync().WaitAsync(Timeout); }
+        AssertReleased(backend, 2);
     }
 
     [Fact]
-    public async Task CancelledRequestDoesNotOpenDevices()
+    public async Task SlowDestinationOverflowsIndependentlyWhileAnotherRenders()
     {
-        var backend = new FakeBackend();
+        var backend = new FakeBackend { RenderFactory = id => new(MonoFloat) { Slow = id == "output-1" } };
         var engine = new DuplicationEngine(backend);
-        var result = await engine.StartAsync(Request, new CancellationToken(true));
-        Assert.Equal(DuplicationError.Cancelled, result.Error);
-        Assert.Equal(0, backend.Opens);
+        try
+        {
+            await StartAll(engine, 2);
+            await backend.Renders["output-2"].Signal.Task.WaitAsync(Timeout);
+            await Eventually(() => Destination(engine, 1).Metrics.OverflowEvents > 0);
+            Assert.Equal(9600, Destination(engine, 1).Metrics.BufferedFrames);
+            Assert.True(Destination(engine, 1).Metrics.DroppedFrames > 0);
+            Assert.Equal(0, Destination(engine, 2).Metrics.OverflowEvents);
+            Assert.Equal(0, Destination(engine, 2).Metrics.DroppedFrames);
+            Assert.Equal(0, backend.Renders["output-1"].Rendered);
+        }
+        finally { await engine.StopAsync().WaitAsync(Timeout); }
+    }
+
+    [Fact]
+    public async Task BlockingRenderCallCannotHoldTheCaptureOrAnotherRenderWorker()
+    {
+        using var release = new ManualResetEventSlim();
+        var backend = new FakeBackend { RenderFactory = id => new(MonoFloat) { BlockRender = id == "output-1" ? release : null } };
+        var engine = new DuplicationEngine(backend);
+        try
+        {
+            await StartAll(engine, 2);
+            var blocked = backend.Renders["output-1"];
+            await blocked.RenderEntered.Task.WaitAsync(Timeout);
+            var healthy = backend.Renders["output-2"];
+            var previousWrites = healthy.Rendered;
+            await Eventually(() => healthy.Rendered > previousWrites + 10);
+            Assert.Equal(0, blocked.Rendered);
+        }
+        finally
+        {
+            release.Set();
+            await engine.StopAsync().WaitAsync(Timeout);
+        }
+        AssertReleased(backend, 2);
     }
 
     [Theory]
-    [InlineData(DuplicationError.UnsupportedEndpoint)]
-    [InlineData(DuplicationError.SourceDisconnected)]
     [InlineData(DuplicationError.DestinationDisconnected)]
-    public async Task ReportsDeviceValidationFailures(DuplicationError failure)
-    {
-        var backend = new FakeBackend { OpenError = failure };
-        var engine = new DuplicationEngine(backend);
-        Assert.Equal(failure, (await engine.StartAsync(Request).WaitAsync(Timeout)).Error);
-        Assert.Equal(DuplicationState.Error, engine.Snapshot.State);
-    }
-
-    [Fact]
-    public async Task IncompatibleFormatDisposesBeforeStarting()
-    {
-        var backend = new FakeBackend();
-        backend.Stream.SourceFormat = new(96000, 6, 32, 32, PcmEncoding.Float);
-        var engine = new DuplicationEngine(backend);
-        Assert.Equal(DuplicationError.UnsupportedFormat, (await engine.StartAsync(Request).WaitAsync(Timeout)).Error);
-        Assert.Equal(1, backend.Stream.Disposals);
-        Assert.False(backend.Stream.EnteredStart.Task.IsCompleted);
-    }
-
-    [Theory]
-    [InlineData(DuplicationError.CaptureFailed)]
     [InlineData(DuplicationError.PlaybackFailed)]
-    [InlineData(DuplicationError.SourceDisconnected)]
-    [InlineData(DuplicationError.DestinationDisconnected)]
-    public async Task RuntimeFailureStopsOnceAndNeverResumesAutomatically(DuplicationError failure)
+    public async Task RuntimeFailureOnlyReleasesItsDestination(DuplicationError failure)
     {
         var backend = new FakeBackend();
         var engine = new DuplicationEngine(backend);
         try
         {
-            Assert.True((await engine.StartAsync(Request).WaitAsync(Timeout)).Started);
-            backend.Stream.RuntimeError = failure;
-            await WaitForState(engine, DuplicationState.Error);
-            Assert.Equal(failure, engine.Snapshot.Error);
-            Assert.Equal(1, backend.Stream.Disposals);
-            Assert.Equal(failure == DuplicationError.CaptureFailed ? 1 : 0, engine.Snapshot.Metrics.CaptureErrors);
-            Assert.Equal(failure == DuplicationError.PlaybackFailed ? 1 : 0, engine.Snapshot.Metrics.PlaybackErrors);
-            backend.Stream.RuntimeError = DuplicationError.None;
-            Assert.Equal(1, backend.Opens);
-        }
-        finally { await engine.StopAsync().WaitAsync(Timeout); }
-    }
-
-    [Fact]
-    public async Task PacketsCanResumeAfterTemporarySilenceAndGainIsInternal()
-    {
-        var backend = new FakeBackend();
-        var engine = new DuplicationEngine(backend);
-        try
-        {
-            Assert.True((await engine.StartAsync(Request).WaitAsync(Timeout)).Started);
-            await backend.Stream.RenderedSilence.Task.WaitAsync(Timeout);
-            backend.Stream.SupplySignal = true;
-            var rendered = await backend.Stream.RenderedSignal.Task.WaitAsync(Timeout);
-            Assert.Equal(0.1f, rendered, 6);
+            await StartAll(engine, 2);
+            var failing = backend.Renders["output-1"];
+            var healthy = backend.Renders["output-2"];
+            failing.Failure = failure;
+            await Eventually(() => Destination(engine, 1).Error == failure);
             Assert.Equal(DuplicationState.Running, engine.Snapshot.State);
+            Assert.Equal(1, failing.Disposed);
+            Assert.Equal(0, backend.Capture.Disposed);
+            Assert.Equal(failure == DuplicationError.PlaybackFailed ? 1 : 0, Destination(engine, 1).Metrics.PlaybackErrors);
+            var writes = healthy.Rendered;
+            await Eventually(() => healthy.Rendered > writes);
+            failing.Failure = DuplicationError.None;
+            Assert.Equal(DuplicationState.Error, Destination(engine, 1).State);
+            Assert.Equal(2, backend.Renders.Count);
         }
         finally { await engine.StopAsync().WaitAsync(Timeout); }
     }
 
     [Fact]
-    public Task DispatcherNavigationAndClosingUseOnlyExplicitCommands() => AudioEndpointViewModelTests.OnDispatcher(async dispatcher =>
+    public async Task FailedPreparationOfOneEndpointDoesNotStopACompatibleCopy()
+    {
+        var backend = new FakeBackend
+        {
+            RenderFactory = id => new(id == "output-1" ? MonoFloat with { SampleRate = 96000 } : MonoFloat)
+        };
+        var engine = new DuplicationEngine(backend);
+        try
+        {
+            Assert.True((await engine.StartAsync(Request(2)).WaitAsync(Timeout)).Started);
+            await Eventually(() => Destination(engine, 1).State == DuplicationState.Error);
+            Assert.Equal(DuplicationError.UnsupportedFormat, Destination(engine, 1).Error);
+            Assert.False(backend.Renders["output-1"].Started);
+            Assert.Equal(1, backend.Renders["output-1"].Disposed);
+            Assert.Equal(DuplicationState.Running, Destination(engine, 2).State);
+        }
+        finally { await engine.StopAsync().WaitAsync(Timeout); }
+    }
+
+    [Fact]
+    public async Task WhenNoDestinationCanStartTheSourceIsReleasedAndStartReportsFailure()
+    {
+        var backend = new FakeBackend { RenderFactory = _ => new(MonoFloat with { SampleRate = 96000 }) };
+        var engine = new DuplicationEngine(backend);
+        var result = await engine.StartAsync(Request(2)).WaitAsync(Timeout);
+        Assert.False(result.Started);
+        Assert.Equal(DuplicationError.NoActiveDestinations, result.Error);
+        Assert.All(engine.Snapshot.Destinations, item => Assert.Equal(DuplicationError.UnsupportedFormat, item.Error));
+        AssertReleased(backend, 2);
+    }
+
+    [Fact]
+    public async Task ADisconnectedOnlyDestinationRetainsThe3ASafetyBehavior()
+    {
+        var backend = new FakeBackend();
+        var engine = new DuplicationEngine(backend);
+        try
+        {
+            await StartAll(engine, 1);
+            backend.Renders["output-1"].Failure = DuplicationError.DestinationDisconnected;
+            await Eventually(() => engine.Snapshot.State == DuplicationState.Error);
+            Assert.Equal(DuplicationError.DestinationDisconnected, engine.Snapshot.Error);
+            AssertReleased(backend, 1);
+        }
+        finally { await engine.StopAsync().WaitAsync(Timeout); }
+    }
+
+    [Fact]
+    public async Task AllDestinationFailuresStopCaptureAndPreserveIndividualErrors()
+    {
+        var backend = new FakeBackend();
+        var engine = new DuplicationEngine(backend);
+        try
+        {
+            await StartAll(engine, 2);
+            backend.Renders["output-1"].Failure = DuplicationError.DestinationDisconnected;
+            backend.Renders["output-2"].Failure = DuplicationError.PlaybackFailed;
+            await Eventually(() => engine.Snapshot.State == DuplicationState.Error);
+            Assert.Equal(DuplicationError.NoActiveDestinations, engine.Snapshot.Error);
+            Assert.Equal(DuplicationError.DestinationDisconnected, Destination(engine, 1).Error);
+            Assert.Equal(DuplicationError.PlaybackFailed, Destination(engine, 2).Error);
+            AssertReleased(backend, 2);
+        }
+        finally { await engine.StopAsync().WaitAsync(Timeout); }
+    }
+
+    [Theory]
+    [InlineData(DuplicationError.SourceDisconnected)]
+    [InlineData(DuplicationError.CaptureFailed)]
+    public async Task LosingTheSourceReleasesEveryDestination(DuplicationError failure)
+    {
+        var backend = new FakeBackend();
+        var engine = new DuplicationEngine(backend);
+        try
+        {
+            await StartAll(engine, 3);
+            backend.Capture.Failure = failure;
+            await Eventually(() => engine.Snapshot.State == DuplicationState.Error);
+            Assert.Equal(failure, engine.Snapshot.Error);
+            Assert.Equal(failure == DuplicationError.CaptureFailed ? 1 : 0, engine.Snapshot.CaptureErrors);
+            Assert.All(engine.Snapshot.Destinations, item => Assert.Equal(DuplicationState.Stopped, item.State));
+            AssertReleased(backend, 3);
+        }
+        finally { await engine.StopAsync().WaitAsync(Timeout); }
+    }
+
+    [Theory]
+    [InlineData(DuplicationError.SourceDisconnected)]
+    [InlineData(DuplicationError.UnsupportedEndpoint)]
+    public async Task SourceValidationFailuresDoNotOpenAnyDestination(DuplicationError failure)
+    {
+        var backend = new FakeBackend { CaptureOpenError = failure };
+        var engine = new DuplicationEngine(backend);
+        Assert.Equal(failure, (await engine.StartAsync(Request(2)).WaitAsync(Timeout)).Error);
+        Assert.Equal(0, backend.ActiveLeases);
+        Assert.Empty(backend.Renders);
+    }
+
+    [Fact]
+    public async Task CancellingDuringSourceStartPreventsDestinationOpens()
+    {
+        using var resumeSource = new ManualResetEventSlim();
+        var backend = new FakeBackend { CaptureStartGate = resumeSource };
+        var engine = new DuplicationEngine(backend);
+        var result = engine.StartAsync(Request(2));
+        await backend.CaptureEntered.Task.WaitAsync(Timeout);
+        var stopping = engine.StopAsync();
+        resumeSource.Set();
+        await stopping.WaitAsync(Timeout);
+        Assert.Equal(DuplicationError.Cancelled, (await result).Error);
+        Assert.Empty(backend.Renders);
+        Assert.Equal(1, backend.Capture.Disposed);
+        Assert.Equal(0, backend.ActiveLeases);
+    }
+
+    [Fact]
+    public async Task CancellingBeforeCallingStartLeavesAllDevicesUntouched()
+    {
+        var backend = new FakeBackend();
+        var engine = new DuplicationEngine(backend);
+        Assert.Equal(DuplicationError.Cancelled, (await engine.StartAsync(Request(2), new CancellationToken(true))).Error);
+        Assert.Equal(0, backend.Leases);
+    }
+
+    [Fact]
+    public async Task IndividualStopReleasesOnlyOneEndpointAndLastStopClosesCapture()
+    {
+        var backend = new FakeBackend();
+        var engine = new DuplicationEngine(backend);
+        try
+        {
+            await StartAll(engine, 2);
+            await engine.StopDestinationAsync("OUTPUT-1").WaitAsync(Timeout);
+            await engine.StopDestinationAsync("output-1");
+            Assert.Equal(DuplicationState.Stopped, Destination(engine, 1).State);
+            Assert.Equal(1, backend.Renders["output-1"].Disposed);
+            Assert.Equal(DuplicationState.Running, Destination(engine, 2).State);
+            Assert.Equal(0, backend.Capture.Disposed);
+            await engine.StopDestinationAsync("output-2").WaitAsync(Timeout);
+            await Eventually(() => engine.Snapshot.State == DuplicationState.Stopped);
+            AssertReleased(backend, 2);
+        }
+        finally { await engine.StopAsync().WaitAsync(Timeout); }
+    }
+
+    [Fact]
+    public async Task TemporaryAbsenceOfPacketsProducesSilenceAndCanResume()
+    {
+        var backend = new FakeBackend { InitialSignal = false };
+        var engine = new DuplicationEngine(backend);
+        try
+        {
+            await StartAll(engine, 2);
+            foreach (var render in backend.Renders.Values)
+                await render.Silence.Task.WaitAsync(Timeout);
+            backend.Capture.SupplySignal = true;
+            foreach (var render in backend.Renders.Values)
+                Assert.Equal(0.1f, await render.Signal.Task.WaitAsync(Timeout), 6);
+        }
+        finally { await engine.StopAsync().WaitAsync(Timeout); }
+    }
+
+    [Fact]
+    public Task DispatcherSelectsAndRemovesTargetsAndClosesAllActiveStreams() => AudioEndpointViewModelTests.OnDispatcher(async dispatcher =>
     {
         var backend = new FakeBackend();
         var engine = new DuplicationEngine(backend);
         var vm = new DuplicationViewModel(engine, key => key, dispatcher);
         var view = new DuplicationView { DataContext = vm };
-        var source = Assert.IsType<System.Windows.Controls.ComboBox>(view.FindName("Source"));
-        var destination = Assert.IsType<System.Windows.Controls.ComboBox>(view.FindName("Destination"));
-        var sourceDevice = new AudioDevice(Request.SourceId, "Speakers", AudioDirection.Output, AudioDeviceState.Active, 0, null, null);
-        var targetDevice = sourceDevice with { Id = Request.DestinationId, Name = "Headset" };
-        vm.SetEndpoints(new([sourceDevice, targetDevice, sourceDevice with { Id = "mic", Direction = AudioDirection.Input }]));
-        Assert.Equal(2, vm.Endpoints.Count);
-        await dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        Assert.Equal(2, source.Items.Count);
-        source.SelectedIndex = 1;
-        destination.SelectedIndex = 1;
-        Assert.False(vm.Start.CanExecute(null));
-        Assert.Equal("DuplicationFailureSameEndpoint", vm.SelectionHint);
+        var source = Assert.IsType<ComboBox>(view.FindName("Source"));
+        var destination = Assert.IsType<ComboBox>(view.FindName("Destination"));
+        var input = new AudioDevice(SourceId, "A speakers", AudioDirection.Output, AudioDeviceState.Active, 0, null, null);
+        var first = input with { Id = "output-1", Name = "B headset" };
+        var second = input with { Id = "output-2", Name = "C speakers" };
+        vm.SetEndpoints(new([input, first, second, input with { Id = "mic", Direction = AudioDirection.Input }]));
+        await dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        Assert.Equal(3, source.Items.Count);
+        source.SelectedIndex = 0;
         destination.SelectedIndex = 0;
-        await dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.DataBind);
-        Assert.Equal(Request.SourceId, vm.SourceId);
-        Assert.Equal(Request.DestinationId, vm.DestinationId);
-        vm.SetEndpoints(new([sourceDevice with { Name = "Speakers renamed" }, targetDevice]));
-        Assert.Equal(Request.SourceId, source.SelectedValue);
-        Assert.Equal(Request.DestinationId, destination.SelectedValue);
+        Assert.False(vm.Add.CanExecute(null));
+        Assert.Equal("DuplicationFailureSameEndpoint", vm.SelectionHint);
+        destination.SelectedIndex = 1;
+        Assert.True(vm.Add.CanExecute(null));
+        vm.Add.Execute(null);
+        destination.SelectedIndex = 1;
+        Assert.False(vm.Add.CanExecute(null));
+        destination.SelectedIndex = 2;
+        vm.Add.Execute(null);
+        Assert.Equal(2, vm.Destinations.Count);
+        vm.Destinations[1].Remove.Execute(null);
+        Assert.Single(vm.Destinations);
+        destination.SelectedIndex = 2;
+        vm.Add.Execute(null);
+        vm.SetEndpoints(new([input with { Name = "A renamed" }, first, second]));
+        Assert.Equal(SourceId, source.SelectedValue);
         Assert.True(vm.Start.CanExecute(null));
-        Assert.Equal(0, backend.Opens);
-        Assert.False(vm.Stop.CanExecute(null));
+        Assert.Equal(0, backend.Captures);
         try
         {
             vm.Start.Execute(null);
-            await WaitForState(engine, DuplicationState.Running);
+            await Eventually(() => engine.Snapshot.Destinations.Count(item => item.State == DuplicationState.Running) == 2);
+            await Eventually(() => vm.Destinations.All(row => row.Stop.CanExecute(null)));
             Assert.False(vm.Start.CanExecute(null));
+            Assert.False(vm.Destinations[0].Remove.CanExecute(null));
+            vm.Destinations[0].Stop.Execute(null);
+            await Eventually(() => Destination(engine, 1).State == DuplicationState.Stopped);
+            Assert.Equal(DuplicationState.Running, Destination(engine, 2).State);
         }
         finally { await vm.CloseAsync().WaitAsync(Timeout); }
-        Assert.Equal(1, backend.Stream.Disposals);
-        Assert.Equal(DuplicationState.Stopped, engine.Snapshot.State);
-        Assert.Equal(1, backend.Opens);
+        AssertReleased(backend, 2);
     });
 
     [Fact]
-    public Task OrdinaryScreenCannotStartWithTwoAvailableOutputs() => AudioEndpointViewModelTests.OnDispatcher(async dispatcher =>
+    public Task OrdinaryScreenCannotStartWithAvailableOutputs() => AudioEndpointViewModelTests.OnDispatcher(async dispatcher =>
     {
         var engine = new DuplicationEngine(false);
         var vm = new DuplicationViewModel(engine, key => key, dispatcher);
-        var source = new AudioDevice(Request.SourceId, "Speakers", AudioDirection.Output, AudioDeviceState.Active, 0, null, null);
-        vm.SetEndpoints(new([source, source with { Id = Request.DestinationId }]));
-        vm.SourceId = Request.SourceId;
-        vm.DestinationId = Request.DestinationId;
+        var source = new AudioDevice(SourceId, "Speakers", AudioDirection.Output, AudioDeviceState.Active, 0, null, null);
+        vm.SetEndpoints(new([source, source with { Id = "output-1" }]));
+        vm.SourceId = source.Id;
+        vm.CandidateId = "output-1";
         Assert.False(vm.CanSelect);
+        Assert.False(vm.Add.CanExecute(null));
         Assert.False(vm.Start.CanExecute(null));
         vm.Start.Execute(null);
         Assert.Equal(DuplicationState.Stopped, engine.Snapshot.State);
         await vm.CloseAsync();
     });
 
-    [Fact]
-    public async Task RepeatedCyclesReleaseWorkersAndPermitFreshStarts()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public async Task RepeatedCyclesAndOptionalSyntheticMeasurement(int count)
     {
-        var backend = new FakeBackend { CreateStreamPerOpen = true };
+        var backend = new FakeBackend();
         var engine = new DuplicationEngine(backend);
-        for (var i = 0; i < 40; i++)
+        var measure = Environment.GetEnvironmentVariable("AUDIOCONTROL_MEASURE_DUPLICATION_TEST") == "1";
+        var handlesBefore = measure ? HandlesAfterCollection() : 0;
+        for (var i = 0; i < 20; i++)
         {
-            try { Assert.True((await engine.StartAsync(Request).WaitAsync(Timeout)).Started); }
+            try { await StartAll(engine, count); }
             finally { await engine.StopAsync().WaitAsync(Timeout); }
-            Assert.Equal(1, backend.Stream.Disposals);
+            AssertReleased(backend, count);
         }
-        Assert.Equal(40, backend.Opens);
+        Assert.Equal(20, backend.Captures);
+        Assert.Equal(20, backend.Leases);
 
-        // Optional comparable soak measurements. The backend generates synthetic PCM only.
-        if (Environment.GetEnvironmentVariable("AUDIOCONTROL_MEASURE_DUPLICATION_TEST") != "1")
+        if (!measure)
             return;
+        var handlesAfterCycles = HandlesAfterCollection();
         try
         {
-            Assert.True((await engine.StartAsync(Request).WaitAsync(Timeout)).Started);
-            backend.Stream.SupplySignal = true;
+            await StartAll(engine, count);
             await Task.Delay(TimeSpan.FromSeconds(12));
             using var process = Process.GetCurrentProcess();
             var cpu = process.TotalProcessorTime;
@@ -235,83 +448,171 @@ public sealed class DuplicationEngineTests(ITestOutputHelper output)
                 privateMemory += process.PrivateMemorySize64;
                 threads.Add(process.Threads.Count);
                 handles.Add(process.HandleCount);
-                var metrics = engine.Snapshot.Metrics;
-                Assert.InRange(metrics.BufferedFrames, 0, metrics.CapacityFrames);
+                var targets = engine.Snapshot.Destinations;
+                Assert.Equal(count * 9600, targets.Sum(item => item.Metrics.CapacityFrames));
+                Assert.All(targets, item => Assert.InRange(item.Metrics.BufferedFrames, 0, item.Metrics.CapacityFrames));
                 if (i != 10)
                     await Task.Delay(1000);
             }
-            output.WriteLine($"Synthetic testhost, resident {resident / (11 * 1048576):F2} MiB, private {privateMemory / (11 * 1048576):F2} MiB, " +
-                $"CPU {(process.TotalProcessorTime - cpu).TotalMilliseconds:F2} ms, threads {threads.Min()}–{threads.Max()}, " +
-                $"handles {handles.Min()}–{handles.Max()}");
-            var metricsAtExit = engine.Snapshot.Metrics;
-            output.WriteLine($"Buffer {metricsAtExit.BufferedFrames}/{metricsAtExit.CapacityFrames}, overflows {metricsAtExit.OverflowEvents}, " +
-                $"underflows {metricsAtExit.UnderflowEvents}, dropped {metricsAtExit.DroppedFrames}, missing {metricsAtExit.MissingFrames}");
+            var metrics = engine.Snapshot.Destinations;
+            output.WriteLine($"Synthetic testhost, {count} destinations, resident {resident / (11 * 1048576):F2} MiB, " +
+                $"private {privateMemory / (11 * 1048576):F2} MiB, CPU {(process.TotalProcessorTime - cpu).TotalMilliseconds:F2} ms, " +
+                $"threads {threads.Min()}–{threads.Max()}, handles {handles.Min()}–{handles.Max()}, " +
+                $"buffer capacity {metrics.Sum(item => item.Metrics.CapacityFrames)}, " +
+                $"overflows {metrics.Sum(item => item.Metrics.OverflowEvents)}, dropped {metrics.Sum(item => item.Metrics.DroppedFrames)}");
         }
         finally { await engine.StopAsync().WaitAsync(Timeout); }
-        Assert.Equal(1, backend.Stream.Disposals);
+        AssertReleased(backend, count);
+        output.WriteLine($"Handles after managed collection: before cycles {handlesBefore}, after 20 cycles {handlesAfterCycles}, " +
+            $"after measurement and shutdown {HandlesAfterCollection()}");
     }
 
-    private static async Task WaitForState(DuplicationEngine engine, DuplicationState state)
+    private static int HandlesAfterCollection()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        using var process = Process.GetCurrentProcess();
+        return process.HandleCount;
+    }
+
+    private static DuplicationRequest Request(int count) =>
+        new(SourceId, Enumerable.Range(1, count).Select(i => $"output-{i}").ToArray());
+
+    private static DuplicationDestinationSnapshot Destination(DuplicationEngine engine, int n) =>
+        engine.Snapshot.Destinations.Single(item => item.EndpointId == $"output-{n}");
+
+    private static async Task StartAll(DuplicationEngine engine, int count)
+    {
+        Assert.True((await engine.StartAsync(Request(count)).WaitAsync(Timeout)).Started);
+        await Eventually(() => engine.Snapshot.Destinations.Count(item => item.State == DuplicationState.Running) == count);
+    }
+
+    private static async Task Eventually(Func<bool> condition)
     {
         using var limit = new CancellationTokenSource(Timeout);
-        while (engine.Snapshot.State != state)
+        while (!condition())
             await Task.Delay(5, limit.Token);
+    }
+
+    private static void AssertReleased(FakeBackend backend, int count)
+    {
+        Assert.Equal(0, backend.ActiveLeases);
+        Assert.Equal(1, backend.Capture.Disposed);
+        Assert.Equal(0, backend.Capture.ThreadViolations);
+        Assert.Equal(count, backend.Renders.Count);
+        Assert.All(backend.Renders.Values, item =>
+        {
+            Assert.Equal(1, item.Disposed);
+            Assert.Equal(0, item.ThreadViolations);
+        });
     }
 
     private sealed class FakeBackend : IDuplicationBackend
     {
-        public FakeStream Stream { get; private set; } = new();
-        public bool CreateStreamPerOpen { get; init; }
-        public DuplicationError OpenError { get; init; }
-        public int Opens { get; private set; }
+        private int activeLeases;
+        public int ActiveLeases => Volatile.Read(ref activeLeases);
+        public int Leases { get; private set; }
+        public int Captures { get; private set; }
+        public FakeCapture Capture { get; private set; } = null!;
+        public ConcurrentDictionary<string, FakeRender> Renders { get; } = new();
+        public Func<string, FakeRender> RenderFactory { get; init; } = _ => new(MonoFloat);
+        public DuplicationError CaptureOpenError { get; init; }
+        public ManualResetEventSlim? CaptureStartGate { get; init; }
+        public bool InitialSignal { get; init; } = true;
+        public TaskCompletionSource CaptureEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public IDuplicationStream Open(DuplicationRequest request, CancellationToken token)
+        public IDisposable AcquireSession()
         {
-            Opens++;
-            if (OpenError != DuplicationError.None)
-                throw new DuplicationFailure(OpenError);
-            if (CreateStreamPerOpen)
-                Stream = new FakeStream();
-            return Stream;
+            if (Interlocked.Increment(ref activeLeases) != 1)
+                throw new InvalidOperationException("Unexpected simultaneous capture.");
+            Leases++;
+            Renders.Clear();
+            return new Lease(this);
+        }
+
+        public IDuplicationCapture OpenCapture(string endpointId)
+        {
+            Captures++;
+            if (CaptureOpenError != DuplicationError.None)
+                throw new DuplicationFailure(CaptureOpenError);
+            Capture = new FakeCapture(CaptureEntered, CaptureStartGate) { SupplySignal = InitialSignal };
+            return Capture;
+        }
+
+        public IDuplicationRender OpenRender(string endpointId)
+        {
+            var stream = RenderFactory(endpointId);
+            if (!Renders.TryAdd(endpointId, stream))
+                throw new InvalidOperationException("Duplicate render stream.");
+            return stream;
+        }
+
+        private sealed class Lease(FakeBackend owner) : IDisposable
+        {
+            private readonly int thread = Environment.CurrentManagedThreadId;
+            public void Dispose()
+            {
+                if (Environment.CurrentManagedThreadId != thread)
+                    throw new InvalidOperationException("Session lease changed worker.");
+                Interlocked.Decrement(ref owner.activeLeases);
+            }
         }
     }
 
-    private sealed class FakeStream : IDuplicationStream
+    private abstract class FakeStream(DuplicationFormat format) : IDuplicationStream
     {
-        private bool emittedPacket;
-        public volatile DuplicationError RuntimeError;
-        public volatile bool SupplySignal;
-        public bool WaitForCancellationOnStart { get; set; }
-        public TaskCompletionSource EnteredStart { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public TaskCompletionSource RenderedSilence { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public TaskCompletionSource<float> RenderedSignal { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public DuplicationFormat SourceFormat { get; set; } = new(48000, 1, 32, 32, PcmEncoding.Float);
-        public DuplicationFormat DestinationFormat => SourceFormat;
-        public int CaptureCapacity => 240;
-        public int RenderCapacity => 240;
-        public int WritableFrames => RenderCapacity;
-        public int Disposals { get; private set; }
+        private readonly int thread = Environment.CurrentManagedThreadId;
+        public DuplicationFormat Format { get; } = format;
+        public int Capacity => Format.SampleRate / 200;
+        public int Disposed { get; private set; }
+        public int ThreadViolations { get; private set; }
+        public bool Started { get; private set; }
+        public volatile DuplicationError Failure;
 
-        public void Start(CancellationToken token)
+        public virtual void Start()
         {
-            EnteredStart.TrySetResult();
-            if (WaitForCancellationOnStart)
-            {
-                if (!token.WaitHandle.WaitOne(Timeout))
-                    throw new TimeoutException();
-                token.ThrowIfCancellationRequested();
-            }
+            CheckThread();
+            Started = true;
         }
 
-        public void CheckEndpoints()
+        public void CheckEndpoint()
         {
-            if (RuntimeError is DuplicationError.SourceDisconnected or DuplicationError.DestinationDisconnected)
-                throw new DuplicationFailure(RuntimeError);
+            CheckThread();
+            if (Failure is DuplicationError.SourceDisconnected or DuplicationError.DestinationDisconnected)
+                throw new DuplicationFailure(Failure);
+        }
+
+        public void Dispose()
+        {
+            CheckThread();
+            Disposed++;
+        }
+
+        protected void CheckThread()
+        {
+            if (Environment.CurrentManagedThreadId != thread)
+                ThreadViolations++;
+        }
+    }
+
+    private sealed class FakeCapture(TaskCompletionSource entered, ManualResetEventSlim? startGate) : FakeStream(MonoFloat), IDuplicationCapture
+    {
+        private bool emittedPacket;
+        public volatile bool SupplySignal;
+
+        public override void Start()
+        {
+            entered.TrySetResult();
+            if (startGate is not null && !startGate.Wait(Timeout))
+                throw new TimeoutException();
+            base.Start();
         }
 
         public int Capture(byte[] buffer, out bool silent, out bool discontinuity)
         {
-            if (RuntimeError == DuplicationError.CaptureFailed)
+            CheckThread();
+            if (Failure == DuplicationError.CaptureFailed)
                 throw new InvalidOperationException();
             silent = discontinuity = false;
             if (!SupplySignal || emittedPacket)
@@ -320,22 +621,52 @@ public sealed class DuplicationEngineTests(ITestOutputHelper output)
                 return 0;
             }
             emittedPacket = true;
-            for (var i = 0; i < CaptureCapacity; i++)
+            for (var i = 0; i < Capacity; i++)
                 BinaryPrimitives.WriteSingleLittleEndian(buffer.AsSpan(i * sizeof(float)), 1f);
-            return CaptureCapacity;
+            return Capacity;
+        }
+    }
+
+    private sealed class FakeRender(DuplicationFormat format) : FakeStream(format), IDuplicationRender
+    {
+        private int rendered;
+        public bool Slow { get; init; }
+        public ManualResetEventSlim? BlockRender { get; init; }
+        public TaskCompletionSource RenderEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Silence { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource<float> Signal { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource<float> RightSignal { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int Rendered => Volatile.Read(ref rendered);
+        public int WritableFrames
+        {
+            get
+            {
+                CheckThread();
+                return Slow ? 0 : Capacity;
+            }
         }
 
         public void Render(byte[] buffer, int frames)
         {
-            if (RuntimeError == DuplicationError.PlaybackFailed)
+            CheckThread();
+            if (Failure == DuplicationError.PlaybackFailed)
                 throw new InvalidOperationException();
-            var sample = BinaryPrimitives.ReadSingleLittleEndian(buffer);
+            if (BlockRender is not null)
+            {
+                RenderEntered.TrySetResult();
+                if (!BlockRender.Wait(Timeout))
+                    throw new TimeoutException();
+            }
+            Interlocked.Increment(ref rendered);
+            var sample = DuplicationPcmBuffer.Decode(buffer, Format);
             if (sample == 0)
-                RenderedSilence.TrySetResult();
+                Silence.TrySetResult();
             else
-                RenderedSignal.TrySetResult(sample);
+            {
+                Signal.TrySetResult(sample);
+                if (Format.Channels == 2)
+                    RightSignal.TrySetResult(DuplicationPcmBuffer.Decode(buffer.AsSpan(Format.Bits / 8), Format));
+            }
         }
-
-        public void Dispose() => Disposals++;
     }
 }

@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## Fase 3B
+
+- Una sola captura WASAPI compartida alimenta hasta cuatro destinos con conversión, búfer, métricas y trabajador de render independientes.
+- Añadir y retirar destinos con el motor detenido, parada individual y aislamiento de fallos. El cierre pasó 231 pruebas. El propietario confirmó externamente que la auditoría de NuGet no detectó vulnerabilidades en los seis proyectos. Las pruebas físicas se agrupan en 3G.
+
 ## Fase 3A
 
 - Pantalla experimental Duplicación y motor WASAPI compartido para una salida de origen y una secundaria. Captura deshabilitada en el arranque ordinario. El propietario confirmó seis comprobaciones físicas mínimas. La validación exhaustiva se trasladó a 3G.

@@ -5,18 +5,27 @@ namespace AudioControl.Audio;
 
 internal interface IDuplicationBackend
 {
-    IDuplicationStream Open(DuplicationRequest request, CancellationToken token);
+    IDisposable AcquireSession();
+    IDuplicationCapture OpenCapture(string endpointId);
+    IDuplicationRender OpenRender(string endpointId);
 }
 
+// Each stream and all its native operations stay on the worker that opened it.
 internal interface IDuplicationStream : IDisposable
 {
-    DuplicationFormat SourceFormat { get; }
-    DuplicationFormat DestinationFormat { get; }
-    int CaptureCapacity { get; }
-    int RenderCapacity { get; }
-    void Start(CancellationToken token);
-    void CheckEndpoints();
+    DuplicationFormat Format { get; }
+    int Capacity { get; }
+    void Start();
+    void CheckEndpoint();
+}
+
+internal interface IDuplicationCapture : IDuplicationStream
+{
     int Capture(byte[] buffer, out bool silent, out bool discontinuity);
+}
+
+internal interface IDuplicationRender : IDuplicationStream
+{
     int WritableFrames { get; }
     void Render(byte[] buffer, int frames);
 }
@@ -28,16 +37,24 @@ internal sealed class DuplicationFailure(DuplicationError error, Exception? inne
 
 public sealed class DuplicationEngine : IAudioDuplication
 {
+    internal const int DestinationLimit = 4;
+    internal static readonly StringComparer EndpointComparer = StringComparer.OrdinalIgnoreCase;
     private readonly object gate = new();
     private readonly IDuplicationBackend? backend;
-    private DuplicationSnapshot snapshot = new(DuplicationState.Stopped);
-    private CancellationTokenSource? active;
-    private Task? worker;
+    private DuplicationSnapshot snapshot = new(DuplicationState.Stopped, []);
+    private Session? active;
 
     public DuplicationEngine(bool validationEnabled) : this(validationEnabled ? new WindowsDuplicationBackend() : null) { }
-    internal DuplicationEngine(IDuplicationBackend? backend) => this.backend = backend;
+    internal DuplicationEngine(IDuplicationBackend? backend, int maxDestinations = DestinationLimit)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxDestinations, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(maxDestinations, DestinationLimit);
+        this.backend = backend;
+        MaxDestinations = maxDestinations;
+    }
 
     public bool IsEnabled => backend is not null;
+    public int MaxDestinations { get; }
     public DuplicationSnapshot Snapshot => Volatile.Read(ref snapshot);
 
     public Task<DuplicationResult> StartAsync(DuplicationRequest request, CancellationToken token = default)
@@ -47,23 +64,27 @@ public sealed class DuplicationEngine : IAudioDuplication
             if (active is not null)
                 return Task.FromResult(new DuplicationResult(false, DuplicationError.Busy));
 
-            var error = !IsEnabled ? DuplicationError.Disabled :
-                string.IsNullOrWhiteSpace(request.SourceId) || string.IsNullOrWhiteSpace(request.DestinationId) ?
-                    DuplicationError.InvalidEndpoints :
-                StringComparer.OrdinalIgnoreCase.Equals(request.SourceId, request.DestinationId) ?
-                    DuplicationError.SameEndpoint : token.IsCancellationRequested ? DuplicationError.Cancelled : DuplicationError.None;
-            if (error != DuplicationError.None)
-            {
-                Publish(new(DuplicationState.Error, error));
-                return Task.FromResult(new DuplicationResult(false, error));
-            }
+            if (!IsEnabled)
+                return Rejected(DuplicationError.Disabled);
+            if (request.DestinationIds is null || string.IsNullOrWhiteSpace(request.SourceId))
+                return Rejected(DuplicationError.InvalidEndpoints);
+            var ids = request.DestinationIds.Take(MaxDestinations + 1).ToArray();
+            if (ids.Length > MaxDestinations)
+                return Rejected(DuplicationError.TooManyDestinations);
+            if (ids.Length == 0 || ids.Any(string.IsNullOrWhiteSpace))
+                return Rejected(DuplicationError.InvalidEndpoints);
+            if (ids.Contains(request.SourceId, EndpointComparer))
+                return Rejected(DuplicationError.SameEndpoint);
+            if (ids.Distinct(EndpointComparer).Count() != ids.Length)
+                return Rejected(DuplicationError.DuplicateDestination);
+            if (token.IsCancellationRequested)
+                return Rejected(DuplicationError.Cancelled);
 
-            var ready = new TaskCompletionSource<DuplicationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
-            active = cancellation;
-            Publish(new(DuplicationState.Preparing));
-            worker = Task.Run(() => Run(request, cancellation, ready));
-            return ready.Task;
+            var session = new Session(request.SourceId, ids, token);
+            active = session;
+            Publish(session);
+            session.Worker = StartWorker(() => Run(session));
+            return session.Ready.Task;
         }
     }
 
@@ -71,131 +92,210 @@ public sealed class DuplicationEngine : IAudioDuplication
     {
         lock (gate)
         {
-            if (active is null)
+            if (active is not { } session)
                 return Task.CompletedTask;
-            Publish(Snapshot with { State = DuplicationState.Stopping });
-            active.Cancel();
-            return worker!;
+            session.State = DuplicationState.Stopping;
+            session.Stop.Cancel();
+            Publish(session);
+            return session.Worker;
         }
     }
 
-    private void Run(DuplicationRequest request, CancellationTokenSource cancellation,
-        TaskCompletionSource<DuplicationResult> ready)
+    public Task StopDestinationAsync(string endpointId)
     {
-        var token = cancellation.Token;
-        DuplicationPcmBuffer? pipe = null;
-        DuplicationFormat? source = null;
-        DuplicationFormat? destination = null;
-        var clock = new Stopwatch();
+        lock (gate)
+        {
+            if (active is not { } session)
+                return Task.CompletedTask;
+            var lane = session.Lanes.FirstOrDefault(lane => EndpointComparer.Equals(lane.View.EndpointId, endpointId));
+            if (lane is null)
+                return Task.CompletedTask;
+            if (!lane.IsTerminal)
+            {
+                lane.Stop.Cancel();
+                Publish(session);
+            }
+            return lane.Completed.Task;
+        }
+    }
+
+    private Task<DuplicationResult> Rejected(DuplicationError error)
+    {
+        Volatile.Write(ref snapshot, new(DuplicationState.Error, [], error));
+        return Task.FromResult(new DuplicationResult(false, error));
+    }
+
+    private void Run(Session session)
+    {
         var error = DuplicationError.None;
+        var workers = new List<Task>(session.Lanes.Length);
         try
         {
-            token.ThrowIfCancellationRequested();
-            using var stream = backend!.Open(request, token);
-            source = stream.SourceFormat;
-            destination = stream.DestinationFormat;
-            if (!source.Value.Supported || !destination.Value.Supported ||
-                stream.CaptureCapacity is <= 0 || stream.CaptureCapacity > source.Value.SampleRate ||
-                stream.RenderCapacity is <= 0 || stream.RenderCapacity > destination.Value.SampleRate)
-                throw new DuplicationFailure(DuplicationError.UnsupportedFormat);
-
-            pipe = new(source.Value, destination.Value, destination.Value.SampleRate / 5);
-            var capture = new byte[stream.CaptureCapacity * source.Value.FrameBytes];
-            var render = new byte[stream.RenderCapacity * destination.Value.FrameBytes];
-            token.ThrowIfCancellationRequested();
-            stream.Start(token);
-            lock (gate)
+            session.Token.ThrowIfCancellationRequested();
+            using var lease = backend!.AcquireSession();
+            try { Capture(session, workers); }
+            catch (OperationCanceledException) when (session.Token.IsCancellationRequested) { }
+            catch (DuplicationFailure failure) { error = failure.Error; }
+            catch (Exception) { error = DuplicationError.InitializationFailed; }
+            finally
             {
-                token.ThrowIfCancellationRequested();
-                Publish(new(DuplicationState.Running, Metrics: Metrics(pipe, clock, error), SourceFormat: source,
-                    DestinationFormat: destination));
-                ready.TrySetResult(new(true));
-            }
-
-            clock.Start();
-            long nextCheck = 0;
-            var primed = false;
-            var prefillFrames = destination.Value.SampleRate / 50;
-            while (!token.IsCancellationRequested)
-            {
-                for (var packet = 0; packet < 16 && !token.IsCancellationRequested; packet++)
-                {
-                    var frames = Capture(stream, capture, out var silent, out var discontinuity);
-                    if (frames == 0)
-                        break;
-                    if (frames < 0 || frames > stream.CaptureCapacity)
-                        throw new DuplicationFailure(DuplicationError.CaptureFailed);
-                    pipe.Add(capture, frames, silent, discontinuity);
-                }
-
-                if (!token.IsCancellationRequested)
-                    primed = Render(stream, pipe, render, destination.Value.FrameBytes, primed, prefillFrames);
-
-                if (clock.ElapsedMilliseconds >= nextCheck)
-                {
-                    stream.CheckEndpoints();
-                    lock (gate)
-                    {
-                        if (!token.IsCancellationRequested)
-                            Publish(Snapshot with { Metrics = Metrics(pipe, clock, error) });
-                    }
-                    nextCheck = clock.ElapsedMilliseconds + 250;
-                }
-
-                token.WaitHandle.WaitOne(5);
+                BeginStopping(session);
+                // The capture COM resources have already gone away. Keep the session lease
+                // until all render workers have released their own COM references.
+                Task.WhenAll(workers).GetAwaiter().GetResult();
             }
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (session.Token.IsCancellationRequested) { }
         catch (DuplicationFailure failure) { error = failure.Error; }
         catch (Exception) { error = DuplicationError.InitializationFailed; }
         finally
         {
-            clock.Stop();
             lock (gate)
             {
-                Publish(new(error == DuplicationError.None ? DuplicationState.Stopped : DuplicationState.Error,
-                    error, Metrics(pipe, clock, error), source, destination));
+                foreach (var lane in session.Lanes)
+                {
+                    lane.CompleteIfUnopened();
+                    lane.DisposeCancellation();
+                }
+
+                session.Clock.Stop();
+                session.Error = error;
+                session.State = error == DuplicationError.None ? DuplicationState.Stopped : DuplicationState.Error;
+                Publish(session);
                 active = null;
-                cancellation.Dispose();
-                ready.TrySetResult(new(false, error == DuplicationError.None ? DuplicationError.Cancelled : error));
+                session.Stop.Dispose();
+                session.Ready.TrySetResult(new(false, error == DuplicationError.None ? DuplicationError.Cancelled : error));
             }
         }
     }
 
-    private static int Capture(IDuplicationStream stream, byte[] capture, out bool silent, out bool discontinuity)
+    private void Capture(Session session, List<Task> workers)
     {
-        try { return stream.Capture(capture, out silent, out discontinuity); }
+        using var capture = backend!.OpenCapture(session.SourceId);
+        ValidateStream(capture);
+        var format = capture.Format;
+        var buffer = new byte[capture.Capacity * format.FrameBytes];
+        session.Token.ThrowIfCancellationRequested();
+        capture.Start();
+        try
+        {
+            session.Token.ThrowIfCancellationRequested();
+            lock (gate)
+            {
+                session.SourceFormat = format;
+                session.Clock.Start();
+            }
+
+            foreach (var lane in session.Lanes)
+                workers.Add(StartWorker(() => lane.Run(backend, format, () => OnDestinationChanged(session, lane))));
+
+            Distribute(session, capture, buffer);
+        }
+        finally { BeginStopping(session); }
+    }
+
+    private void Distribute(Session session, IDuplicationCapture capture, byte[] buffer)
+    {
+        long nextCheck = 0;
+        while (!session.Token.IsCancellationRequested && session.Lanes.Any(lane => !lane.IsTerminal))
+        {
+            for (var packet = 0; packet < 16 && !session.Token.IsCancellationRequested; packet++)
+            {
+                var (frames, silent, discontinuity) = Read(capture, buffer);
+                if (frames == 0)
+                    break;
+                foreach (var lane in session.Lanes)
+                    lane.Feed(buffer, frames, silent, discontinuity);
+            }
+
+            if (session.Clock.ElapsedMilliseconds >= nextCheck && !session.Token.IsCancellationRequested)
+            {
+                capture.CheckEndpoint();
+                lock (gate)
+                    Publish(session);
+                nextCheck = session.Clock.ElapsedMilliseconds + 250;
+            }
+            session.Token.WaitHandle.WaitOne(5);
+        }
+
+        if (!session.Token.IsCancellationRequested && session.Lanes.Any(lane => lane.View.Error != DuplicationError.None))
+            throw new DuplicationFailure(session.Lanes.Length == 1 ? session.Lanes[0].View.Error : DuplicationError.NoActiveDestinations);
+    }
+
+    private void BeginStopping(Session session)
+    {
+        lock (gate)
+        {
+            if (session.State == DuplicationState.Stopping)
+                return;
+            session.State = DuplicationState.Stopping;
+            session.Stop.Cancel();
+            Publish(session);
+        }
+    }
+
+    private void OnDestinationChanged(Session session, DuplicationRenderLane lane)
+    {
+        lock (gate)
+        {
+            var ready = session.State == DuplicationState.Preparing && !session.Token.IsCancellationRequested &&
+                !lane.Token.IsCancellationRequested && lane.View.State == DuplicationState.Running;
+            if (ready)
+                session.State = DuplicationState.Running;
+            Publish(session);
+            if (ready)
+                session.Ready.TrySetResult(new(true));
+        }
+    }
+
+    private void Publish(Session session)
+    {
+        var destinations = Array.AsReadOnly(session.Lanes.Select(lane => lane.VisibleView).ToArray());
+        Volatile.Write(ref snapshot, new(session.State, destinations, session.Error, session.SourceFormat,
+            session.Clock.Elapsed, session.Error == DuplicationError.CaptureFailed ? 1 : 0));
+    }
+
+    internal static void ValidateStream(IDuplicationStream stream)
+    {
+        if (!stream.Format.Supported || stream.Capacity <= 0 || stream.Capacity > stream.Format.SampleRate)
+            throw new DuplicationFailure(DuplicationError.UnsupportedFormat);
+    }
+
+    private static (int Frames, bool Silent, bool Discontinuity) Read(IDuplicationCapture capture, byte[] buffer)
+    {
+        try
+        {
+            var frames = capture.Capture(buffer, out var silent, out var discontinuity);
+            if (frames < 0 || frames > capture.Capacity)
+                throw new DuplicationFailure(DuplicationError.CaptureFailed);
+            return (frames, silent, discontinuity);
+        }
         catch (DuplicationFailure) { throw; }
         catch (Exception failure) { throw new DuplicationFailure(DuplicationError.CaptureFailed, failure); }
     }
 
-    private static bool Render(IDuplicationStream stream, DuplicationPcmBuffer pipe, byte[] buffer, int frameBytes,
-        bool primed, int prefillFrames)
+    private static Task StartWorker(Action work) =>
+        Task.Factory.StartNew(work, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+    private sealed class Session
     {
-        try
+        public Session(string sourceId, string[] ids, CancellationToken externalToken)
         {
-            var frames = stream.WritableFrames;
-            if (frames < 0 || frames > stream.RenderCapacity)
-                throw new DuplicationFailure(DuplicationError.PlaybackFailed);
-            if (frames == 0)
-                return primed;
-
-            var pcm = buffer.AsSpan(0, frames * frameBytes);
-            if (primed || pipe.Count >= prefillFrames)
-                primed = pipe.Take(pcm);
-            else
-                pipe.WriteSilence(pcm);
-            stream.Render(buffer, frames);
-            return primed;
+            SourceId = sourceId;
+            Stop = CancellationTokenSource.CreateLinkedTokenSource(externalToken);
+            Token = Stop.Token;
+            Lanes = ids.Select(id => new DuplicationRenderLane(id, Token)).ToArray();
         }
-        catch (DuplicationFailure) { throw; }
-        catch (Exception failure) { throw new DuplicationFailure(DuplicationError.PlaybackFailed, failure); }
+
+        public string SourceId { get; }
+        public CancellationTokenSource Stop { get; }
+        public CancellationToken Token { get; }
+        public DuplicationRenderLane[] Lanes { get; }
+        public TaskCompletionSource<DuplicationResult> Ready { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Stopwatch Clock { get; } = new();
+        public Task Worker { get; set; } = Task.CompletedTask;
+        public DuplicationState State { get; set; } = DuplicationState.Preparing;
+        public DuplicationError Error { get; set; }
+        public DuplicationFormat? SourceFormat { get; set; }
     }
-
-    private void Publish(DuplicationSnapshot value) => Volatile.Write(ref snapshot, value);
-
-    private static DuplicationMetrics Metrics(DuplicationPcmBuffer? pipe, Stopwatch clock, DuplicationError error) =>
-        new(pipe?.Count ?? 0, pipe?.Capacity ?? 0, pipe?.Overflows ?? 0, pipe?.Underflows ?? 0,
-            pipe?.Dropped ?? 0, pipe?.Missing ?? 0, clock.Elapsed,
-            error == DuplicationError.CaptureFailed ? 1 : 0, error == DuplicationError.PlaybackFailed ? 1 : 0);
 }

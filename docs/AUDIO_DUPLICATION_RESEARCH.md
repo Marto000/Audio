@@ -2,6 +2,8 @@
 
 La investigación de 2C.3 contrastó interfaces y estimó la infraestructura. El [motor 3A](AUDIO_DUPLICATION_ENGINE.md) implementa el primer caso, con una sola salida secundaria, interfaces públicas y validación física pendiente. En esta investigación no se abrieron flujos de captura ni de reproducción. La preferencia de salida por aplicación de 2C asigna una ruta. La duplicación requeriría su propio flujo de trabajo de audio y seguiría funcionando de forma independiente de la interfaz privada de política.
 
+3B implementa la variante con hasta cuatro destinos. Comparte la única captura del origen y aísla los búferes y fallos de reproducción. La [validación física multidispositivo](BLOCK_3_VALIDATION.md#pendientes-de-3b-para-3g) queda en 3G.
+
 ## Alternativas sin controladores virtuales
 
 | Alternativa | Alcance y viabilidad |

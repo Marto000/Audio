@@ -24,4 +24,20 @@ El propietario confirmó las seis comprobaciones siguientes. El cierre automatiz
 - Ejecutar al menos 30 minutos con dos salidas físicas. Registrar CPU, RAM, hilos, manejadores, faltas, descartes, cortes y deriva cada cinco minutos.
 - Repetir Inicio, Mezclador y Configuración tras la prueba y confirmar la continuidad de sus controles.
 
-Utilizar niveles bajos y una señal local autorizada. El par previsto es **LG ULTRAGEAR+** y **CORSAIR VIRTUOSO XT**. Si un perfil o formato impide la prueba, comenzar con dos endpoints cableados independientes. Anotar los valores del sistema antes de probar y restaurar los que se hayan cambiado manualmente.
+Utilizar niveles bajos y una señal local autorizada. El par previsto es **LG ULTRAGEAR+** y **CORSAIR VIRTUOSO XT**. Si un perfil o formato impide la prueba, comenzar con dos endpoints cableados independientes. Anotar los valores del sistema antes de probar y restaurar los que se hayan cambiado manualmente. Iniciar AudioControl con `--validate-duplication` sólo en la prueba autorizada. Ante distorsión o realimentación, detener las copias y comprobar que el original sigue por su salida.
+
+## Pendientes de 3B para 3G
+
+| Comprobación | Estado |
+| --- | --- |
+| Dos, tres y cuatro destinos físicos distintos con una sola fuente y el original audible | Pendiente |
+| Destinos mixtos de 44,1/48 kHz y mono/estéreo, con un destino incompatible aislado | Pendiente |
+| Parada individual y general, y detención de la captura al finalizar la última copia | Pendiente |
+| Desconectar un destino y verificar continuidad en las otras salidas | Pendiente |
+| Desconectar el origen, o perder todos los destinos, y comprobar parada completa | Pendiente |
+| Reconectar dispositivos y confirmar que las copias requieren un nuevo inicio manual | Pendiente |
+| Cerrar AudioControl con varias copias, repetir ciclos y comprobar la liberación nativa | Pendiente |
+| Medir cada salida con carga sostenida, observar desfases, faltas, descartes y uso de recursos | Pendiente |
+| Confirmar límites de selección, navegación por teclado y regresión de controles ajenos a la duplicación | Pendiente |
+
+Las pruebas automatizadas de 3B ya cubren la distribución, las conversiones, el desbordamiento aislado, el destino lento, los errores y los ciclos con adaptadores simulados. Este resultado corresponde a PCM sintético.

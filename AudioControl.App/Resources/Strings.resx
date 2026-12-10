@@ -156,10 +156,10 @@
   <data name="Duplication" xml:space="preserve"><value>Duplicación</value></data>
   <data name="DuplicationDescription" xml:space="preserve"><value>Copia experimental de una salida de reproducción a otra.</value></data>
   <data name="DuplicationSource" xml:space="preserve"><value>Salida de origen</value></data>
-  <data name="DuplicationDestination" xml:space="preserve"><value>Salida secundaria</value></data>
+  <data name="DuplicationDestination" xml:space="preserve"><value>Salida secundaria para añadir</value></data>
   <data name="DuplicationStart" xml:space="preserve"><value>Iniciar duplicación</value></data>
   <data name="DuplicationStop" xml:space="preserve"><value>Detener duplicación</value></data>
-  <data name="DuplicationGuidance" xml:space="preserve"><value>Elige dos salidas distintas. Al pulsar Iniciar duplicación se copia la mezcla completa del origen, con una ganancia interna del 10 %.</value></data>
+  <data name="DuplicationGuidance" xml:space="preserve"><value>Selecciona un origen y hasta {0} salidas secundarias. Al iniciar se copia la mezcla completa con una ganancia interna del 10 %.</value></data>
   <data name="DuplicationDisabled" xml:space="preserve"><value>La captura está deshabilitada. El modo experimental se abre con --validate-duplication.</value></data>
   <data name="DuplicationStopped" xml:space="preserve"><value>Detenido</value></data>
   <data name="DuplicationPreparing" xml:space="preserve"><value>Preparando</value></data>
@@ -178,9 +178,20 @@
   <data name="DuplicationFailurePlaybackFailed" xml:space="preserve"><value>Error de reproducción en la salida secundaria.</value></data>
   <data name="DuplicationFailureInitializationFailed" xml:space="preserve"><value>No se pudo preparar la duplicación. Comprueba los dispositivos y vuelve a iniciar manualmente.</value></data>
   <data name="DuplicationFailureCancelled" xml:space="preserve"><value>Se canceló el inicio.</value></data>
-  <data name="DuplicationMetrics" xml:space="preserve"><value>Búfer {0} de {1} cuadros · Desbordamientos {2} · Faltas {3} · Cuadros descartados {4} · Cuadros de silencio añadidos {5} · Tiempo {6:hh\:mm\:ss} · Errores de captura/reproducción {7}/{8}</value></data>
-  <data name="DuplicationFormats" xml:space="preserve"><value>Origen {0} · Destino {1}</value></data>
+
+
   <data name="DuplicationPcm" xml:space="preserve"><value>{0:N0} Hz, {1} canal(es), {2} bits, {3}</value></data>
   <data name="DuplicationFloat" xml:space="preserve"><value>flotante</value></data>
   <data name="DuplicationInteger" xml:space="preserve"><value>entero</value></data>
+  <data name="DuplicationAddDestination" xml:space="preserve"><value>Añadir destino</value></data>
+  <data name="DuplicationRemoveDestination" xml:space="preserve"><value>Retirar</value></data>
+  <data name="DuplicationStopDestination" xml:space="preserve"><value>Detener copia</value></data>
+  <data name="DuplicationLimit" xml:space="preserve"><value>Límite de {0} salidas secundarias alcanzado.</value></data>
+  <data name="DuplicationFailureDuplicateDestination" xml:space="preserve"><value>Ese destino ya está seleccionado.</value></data>
+  <data name="DuplicationFailureTooManyDestinations" xml:space="preserve"><value>La selección supera el límite de salidas secundarias.</value></data>
+  <data name="DuplicationFailureNoActiveDestinations" xml:space="preserve"><value>Todas las copias han terminado. Consulta el estado de cada destino.</value></data>
+  <data name="DuplicationDestinationUnavailable" xml:space="preserve"><value>Esta salida no está disponible en este momento.</value></data>
+  <data name="DuplicationSourceFormat" xml:space="preserve"><value>Origen · {0}</value></data>
+  <data name="DuplicationRuntime" xml:space="preserve"><value>Tiempo {0:hh\:mm\:ss} · Errores de captura {1}</value></data>
+  <data name="DuplicationDestinationMetrics" xml:space="preserve"><value>Búfer {0} / {1} cuadros · Desbordamientos {2} · Faltas {3} · Descartados {4} · Silencio añadido {5} · Errores {6}</value></data>
 </root>

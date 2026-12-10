@@ -16,16 +16,46 @@
             <Label Content="{Binding SourceLabel}" Target="{Binding ElementName=Source}" Padding="0,0,0,4"
                    Foreground="{DynamicResource TextBrush}" />
             <ComboBox x:Name="Source" ItemsSource="{Binding Endpoints}" DisplayMemberPath="Name" SelectedValuePath="Id"
-                      SelectedValue="{Binding SourceId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanSelect}"
-                      AutomationProperties.Name="{Binding SourceLabel}" Margin="0,0,0,12" />
+                      SelectedValue="{Binding SourceId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                      IsEnabled="{Binding CanSelect}" AutomationProperties.Name="{Binding SourceLabel}" Margin="0,0,0,12" />
             <Label Content="{Binding DestinationLabel}" Target="{Binding ElementName=Destination}" Padding="0,0,0,4"
                    Foreground="{DynamicResource TextBrush}" />
-            <ComboBox x:Name="Destination" ItemsSource="{Binding Endpoints}" DisplayMemberPath="Name" SelectedValuePath="Id"
-                      SelectedValue="{Binding DestinationId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanSelect}"
-                      AutomationProperties.Name="{Binding DestinationLabel}" Margin="0,0,0,12" />
+            <Grid Margin="0,0,0,8" IsEnabled="{Binding CanSelect}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ComboBox x:Name="Destination" ItemsSource="{Binding Endpoints}" DisplayMemberPath="Name" SelectedValuePath="Id"
+                          SelectedValue="{Binding CandidateId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                          AutomationProperties.Name="{Binding DestinationLabel}" />
+                <Button Grid.Column="1" Content="{Binding AddLabel}" Command="{Binding Add}" Margin="8,0,0,0" />
+            </Grid>
             <TextBlock Text="{Binding SelectionHint}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}"
                        AutomationProperties.LiveSetting="Polite" />
-            <WrapPanel>
+            <ItemsControl ItemsSource="{Binding Destinations}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Padding="10" Margin="0,4,0,4" BorderThickness="1" CornerRadius="6"
+                                BorderBrush="{DynamicResource BorderBrush}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Status}" AutomationProperties.LiveSetting="Polite" />
+                                <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}"
+                                           AutomationProperties.LiveSetting="Polite" />
+                                <TextBlock Text="{Binding Format}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+                                <TextBlock Text="{Binding Metrics}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+                                <WrapPanel>
+                                    <Button Content="{Binding RemoveLabel}" Command="{Binding Remove}"
+                                            AutomationProperties.Name="{Binding AccessibleRemove}" />
+                                    <Button Content="{Binding StopLabel}" Command="{Binding Stop}"
+                                            AutomationProperties.Name="{Binding AccessibleStop}" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <WrapPanel Margin="0,8,0,0">
                 <Button Content="{Binding StartLabel}" Command="{Binding Start}" />
                 <Button Content="{Binding StopLabel}" Command="{Binding Stop}" />
             </WrapPanel>
@@ -33,8 +63,8 @@
                        AutomationProperties.LiveSetting="Polite" />
             <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}"
                        AutomationProperties.LiveSetting="Polite" />
-            <TextBlock Text="{Binding Formats}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
-            <TextBlock Text="{Binding Metrics}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+            <TextBlock Text="{Binding SourceFormat}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+            <TextBlock Text="{Binding Runtime}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
         </StackPanel>
     </Border>
 </UserControl>

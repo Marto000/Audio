@@ -10,14 +10,17 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
     private const int DeviceInvalidated = unchecked((int)0x88890004);
     private const int UnsupportedFormat = unchecked((int)0x88890008);
     private const int EndpointNotFound = unchecked((int)0x80070490);
-    private const long BufferDuration = 400_000; // 40 ms, requested. WASAPI decides the actual capacity.
+    private const long BufferDuration = 400_000; // 40 ms requested. WASAPI decides the actual capacity.
 
-    public IDuplicationStream Open(DuplicationRequest request, CancellationToken token)
+    public IDisposable AcquireSession() => new SessionLease();
+    public IDuplicationCapture OpenCapture(string endpointId) => Open(new CaptureStream(), endpointId, AudioClientStreamFlags.Loopback);
+    public IDuplicationRender OpenRender(string endpointId) => Open(new RenderStream(), endpointId, AudioClientStreamFlags.NoPersist);
+
+    private static T Open<T>(T stream, string endpointId, AudioClientStreamFlags flags) where T : Stream
     {
-        var stream = new Stream();
         try
         {
-            stream.Initialize(request, token);
+            stream.Initialize(endpointId, flags);
             return stream;
         }
         catch
@@ -27,197 +30,183 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
         }
     }
 
-    private sealed class Stream : IDuplicationStream
+    private sealed class SessionLease : IDisposable
     {
-        private Mutex? mutex;
-        private bool ownsMutex;
-        private bool comInitialized;
-        private IMMDeviceEnumerator? enumerator;
-        private IMMDevice? source;
-        private IMMDevice? destination;
-        private IAudioClient? captureClient;
-        private IAudioClient? renderClient;
-        private IAudioCaptureClient? capture;
-        private IAudioRenderClient? render;
-        private bool captureStarted;
-        private bool renderStarted;
+        private readonly Mutex mutex = new(false, @"Local\AudioControl.Duplication.3A");
 
-        public DuplicationFormat SourceFormat { get; private set; }
-        public DuplicationFormat DestinationFormat { get; private set; }
-        public int CaptureCapacity { get; private set; }
-        public int RenderCapacity { get; private set; }
-
-        public void Initialize(DuplicationRequest request, CancellationToken token)
+        public SessionLease()
         {
-            mutex = new Mutex(false, @"Local\AudioControl.Duplication.3A");
-            try { ownsMutex = mutex.WaitOne(0); }
-            catch (AbandonedMutexException) { ownsMutex = true; }
-            if (!ownsMutex)
-                throw new DuplicationFailure(DuplicationError.Busy);
+            try
+            {
+                if (!mutex.WaitOne(0))
+                    throw new DuplicationFailure(DuplicationError.Busy);
+            }
+            catch (AbandonedMutexException) { }
+            catch
+            {
+                mutex.Dispose();
+                throw;
+            }
+        }
 
-            token.ThrowIfCancellationRequested();
+        public void Dispose()
+        {
+            try { mutex.ReleaseMutex(); }
+            finally { mutex.Dispose(); }
+        }
+    }
+
+    private abstract class Stream(DuplicationError disconnected, DuplicationError ioError) : IDuplicationStream
+    {
+        private bool comInitialized;
+        private bool started;
+        private IMMDevice? device;
+        private IAudioClient? client;
+        private object? service;
+
+        public DuplicationFormat Format { get; private set; }
+        public int Capacity { get; private set; }
+        protected IAudioClient Client => client!;
+        protected abstract object OpenService();
+
+        public void Initialize(string endpointId, AudioClientStreamFlags flags)
+        {
             Check(CoInitializeEx(0, 0));
             comInitialized = true;
-            enumerator = CreateEnumerator();
-            CheckEndpoint(enumerator.GetDevice(request.SourceId, out source), DuplicationError.SourceDisconnected);
-            CheckEndpoint(enumerator.GetDevice(request.DestinationId, out destination), DuplicationError.DestinationDisconnected);
-            CheckEndpoints();
-            if (StringComparer.OrdinalIgnoreCase.Equals(ReadEndpointId(source), ReadEndpointId(destination)))
-                throw new DuplicationFailure(DuplicationError.SameEndpoint);
+            var enumerator = CreateEnumerator();
+            try { CheckStream(enumerator.GetDevice(endpointId, out device)); }
+            finally { Release(enumerator); }
 
-            token.ThrowIfCancellationRequested();
-            captureClient = OpenClient(source, DuplicationError.SourceDisconnected);
-            SourceFormat = InitializeClient(captureClient, AudioClientStreamFlags.Loopback, DuplicationError.SourceDisconnected);
-            capture = GetService<IAudioCaptureClient>(captureClient, DuplicationError.SourceDisconnected);
-            CheckEndpoint(captureClient.GetBufferSize(out var captureFrames), DuplicationError.SourceDisconnected);
-            CaptureCapacity = checked((int)captureFrames);
+            CheckEndpoint();
+            if (!DuplicationEngine.EndpointComparer.Equals(endpointId, ReadEndpointId(device!)))
+                throw new DuplicationFailure(DuplicationError.UnsupportedEndpoint);
 
-            token.ThrowIfCancellationRequested();
-            renderClient = OpenClient(destination, DuplicationError.DestinationDisconnected);
-            DestinationFormat = InitializeClient(renderClient, AudioClientStreamFlags.NoPersist, DuplicationError.DestinationDisconnected);
-            render = GetService<IAudioRenderClient>(renderClient, DuplicationError.DestinationDisconnected);
-            CheckEndpoint(renderClient.GetBufferSize(out var renderFrames), DuplicationError.DestinationDisconnected);
-            RenderCapacity = checked((int)renderFrames);
+            var iid = typeof(IAudioClient).GUID;
+            CheckStream(device!.Activate(in iid, InProcessServer, 0, out var activated));
+            client = CastService<IAudioClient>(activated);
+            CheckStream(client.GetMixFormat(out var nativeFormat));
+            try
+            {
+                Format = ReadFormat(nativeFormat);
+                CheckStream(client.Initialize(AudioClientShareMode.Shared, flags, BufferDuration, 0, nativeFormat, 0));
+            }
+            finally { Marshal.FreeCoTaskMem(nativeFormat); }
+
+            service = OpenService();
+            CheckStream(client.GetBufferSize(out var frames));
+            Capacity = checked((int)frames);
         }
 
-        public void Start(CancellationToken token)
+        public virtual void Start()
         {
-            CheckEndpoints();
-            token.ThrowIfCancellationRequested();
-            var frames = (uint)RenderCapacity;
-            CheckEndpoint(render!.GetBuffer(frames, out _), DuplicationError.DestinationDisconnected, DuplicationError.PlaybackFailed);
-            CheckEndpoint(render.ReleaseBuffer(frames, AudioClientBufferFlags.Silent),
-                DuplicationError.DestinationDisconnected, DuplicationError.PlaybackFailed);
-            CheckEndpoint(captureClient!.Start(), DuplicationError.SourceDisconnected, DuplicationError.CaptureFailed);
-            captureStarted = true;
-            token.ThrowIfCancellationRequested();
-            CheckEndpoint(renderClient!.Start(), DuplicationError.DestinationDisconnected, DuplicationError.PlaybackFailed);
-            renderStarted = true;
+            CheckEndpoint();
+            CheckIo(Client.Start());
+            started = true;
         }
 
-        public void CheckEndpoints()
+        public void CheckEndpoint()
         {
-            Validate(source!, DuplicationError.SourceDisconnected);
-            Validate(destination!, DuplicationError.DestinationDisconnected);
+            CheckStream(device!.GetState(out var state));
+            if (state != DeviceState.Active)
+                throw new DuplicationFailure(disconnected);
+
+            CheckStream(((IMMEndpoint)device).GetDataFlow(out var flow));
+            if (flow != DataFlow.Render)
+                throw new DuplicationFailure(DuplicationError.UnsupportedEndpoint);
         }
+
+        protected T GetStreamService<T>() => GetService<T>(Client, disconnected);
+        private void CheckStream(int result) => WindowsDuplicationBackend.CheckEndpoint(result, disconnected);
+        protected void CheckIo(int result) => WindowsDuplicationBackend.CheckEndpoint(result, disconnected, ioError);
+
+        public void Dispose()
+        {
+            try
+            {
+                // Invalidation can make Stop return a failure. The references still need to go away.
+                if (started)
+                    _ = Client.Stop();
+                if (service is not null)
+                    Release(service);
+                if (client is not null)
+                    Release(client);
+                if (device is not null)
+                    Release(device);
+            }
+            finally
+            {
+                if (comInitialized)
+                    CoUninitialize();
+            }
+        }
+    }
+
+    private sealed class CaptureStream() : Stream(DuplicationError.SourceDisconnected, DuplicationError.CaptureFailed), IDuplicationCapture
+    {
+        private IAudioCaptureClient? capture;
+        protected override object OpenService() => capture = GetStreamService<IAudioCaptureClient>();
 
         public int Capture(byte[] buffer, out bool silent, out bool discontinuity)
         {
             silent = discontinuity = false;
-            CheckEndpoint(capture!.GetNextPacketSize(out var available), DuplicationError.SourceDisconnected,
-                DuplicationError.CaptureFailed);
+            CheckIo(capture!.GetNextPacketSize(out var available));
             if (available == 0)
                 return 0;
 
-            CheckEndpoint(capture.GetBuffer(out var data, out var frames, out var flags, out _, out _),
-                DuplicationError.SourceDisconnected, DuplicationError.CaptureFailed);
+            CheckIo(capture.GetBuffer(out var data, out var frames, out var flags, out _, out _));
             try
             {
-                if (frames > (uint)(buffer.Length / SourceFormat.FrameBytes))
+                if (frames > (uint)(buffer.Length / Format.FrameBytes))
                     throw new DuplicationFailure(DuplicationError.CaptureFailed);
 
                 silent = (flags & AudioClientBufferFlags.Silent) != 0;
                 discontinuity = (flags & AudioClientBufferFlags.DataDiscontinuity) != 0;
                 if (frames != 0 && !silent)
-                    Marshal.Copy(data, buffer, 0, (int)frames * SourceFormat.FrameBytes);
+                    Marshal.Copy(data, buffer, 0, (int)frames * Format.FrameBytes);
                 return (int)frames;
             }
             finally
             {
                 if (frames != 0)
-                    CheckEndpoint(capture.ReleaseBuffer(frames), DuplicationError.SourceDisconnected, DuplicationError.CaptureFailed);
+                    CheckIo(capture.ReleaseBuffer(frames));
             }
+        }
+    }
+
+    private sealed class RenderStream() : Stream(DuplicationError.DestinationDisconnected, DuplicationError.PlaybackFailed), IDuplicationRender
+    {
+        private IAudioRenderClient? render;
+        protected override object OpenService() => render = GetStreamService<IAudioRenderClient>();
+
+        public override void Start()
+        {
+            CheckEndpoint();
+            var frames = (uint)Capacity;
+            CheckIo(render!.GetBuffer(frames, out _));
+            CheckIo(render.ReleaseBuffer(frames, AudioClientBufferFlags.Silent));
+            base.Start();
         }
 
         public int WritableFrames
         {
             get
             {
-                CheckEndpoint(renderClient!.GetCurrentPadding(out var padding), DuplicationError.DestinationDisconnected,
-                    DuplicationError.PlaybackFailed);
-                return RenderCapacity - checked((int)padding);
+                CheckIo(Client.GetCurrentPadding(out var padding));
+                return Capacity - checked((int)padding);
             }
         }
 
         public void Render(byte[] buffer, int frames)
         {
-            CheckEndpoint(render!.GetBuffer((uint)frames, out var data), DuplicationError.DestinationDisconnected,
-                DuplicationError.PlaybackFailed);
+            CheckIo(render!.GetBuffer((uint)frames, out var data));
             var flags = AudioClientBufferFlags.Silent;
             try
             {
-                Marshal.Copy(buffer, 0, data, frames * DestinationFormat.FrameBytes);
+                Marshal.Copy(buffer, 0, data, frames * Format.FrameBytes);
                 flags = AudioClientBufferFlags.None;
             }
-            finally
-            {
-                CheckEndpoint(render.ReleaseBuffer((uint)frames, flags), DuplicationError.DestinationDisconnected,
-                    DuplicationError.PlaybackFailed);
-            }
+            finally { CheckIo(render.ReleaseBuffer((uint)frames, flags)); }
         }
-
-        public void Dispose()
-        {
-            try
-            {
-                // Invalidation can make Stop return an HRESULT. Release the services in either case.
-                if (renderStarted)
-                    _ = renderClient!.Stop();
-                if (captureStarted)
-                    _ = captureClient!.Stop();
-                ReleaseOwned(render);
-                ReleaseOwned(capture);
-                ReleaseOwned(renderClient);
-                ReleaseOwned(captureClient);
-                ReleaseOwned(destination);
-                ReleaseOwned(source);
-                ReleaseOwned(enumerator);
-            }
-            finally
-            {
-                if (comInitialized)
-                    CoUninitialize();
-                if (ownsMutex)
-                    mutex!.ReleaseMutex();
-                mutex?.Dispose();
-            }
-        }
-
-        private static void ReleaseOwned(object? service)
-        {
-            if (service is not null)
-                Release(service);
-        }
-    }
-
-    private static void Validate(IMMDevice device, DuplicationError disconnected)
-    {
-        CheckEndpoint(device.GetState(out var state), disconnected);
-        if (state != DeviceState.Active)
-            throw new DuplicationFailure(disconnected);
-
-        CheckEndpoint(((IMMEndpoint)device).GetDataFlow(out var flow), disconnected);
-        if (flow != DataFlow.Render)
-            throw new DuplicationFailure(DuplicationError.UnsupportedEndpoint);
-    }
-
-    private static IAudioClient OpenClient(IMMDevice device, DuplicationError disconnected)
-    {
-        var iid = typeof(IAudioClient).GUID;
-        CheckEndpoint(device.Activate(in iid, InProcessServer, 0, out var client), disconnected);
-        return CastService<IAudioClient>(client);
-    }
-
-    private static DuplicationFormat InitializeClient(IAudioClient client, AudioClientStreamFlags flags, DuplicationError disconnected)
-    {
-        CheckEndpoint(client.GetMixFormat(out var format), disconnected);
-        try
-        {
-            var pcm = ReadFormat(format);
-            CheckEndpoint(client.Initialize(AudioClientShareMode.Shared, flags, BufferDuration, 0, format, 0), disconnected);
-            return pcm;
-        }
-        finally { Marshal.FreeCoTaskMem(format); }
     }
 
     internal static DuplicationFormat ReadFormat(nint format)

@@ -61,6 +61,12 @@ Se usa loopback de endpoint y un render compartido. Cada flujo conserva su forma
 
 Se exige `--validate-duplication` y una acción explícita. Las pruebas usan el mismo motor sobre una fuente y un destino simulados. Al cerrar o perder un endpoint, se detiene el trabajador y se liberan los flujos. [Diseño de 3A y validación física](AUDIO_DUPLICATION_ENGINE.md)
 
+## Aislamiento de destinos en 3B
+
+Se conserva una sola captura y una única operación por sesión de Windows. Cada destino tiene cola, conversión y trabajador COM independientes. Los bloqueos de cola quedan dentro del procesamiento PCM. Así, la espera en el controlador de una salida queda aislada de la captura y de los renders restantes. Se limita la selección a cuatro destinos para acotar trabajo, memoria y número de flujos. Cualquier ampliación requiere repetir las mediciones del nuevo límite.
+
+El conjunto se fija al empezar. Se permite parar una copia sin alterar las demás y se detiene la captura cuando no queda ninguna. La incorporación de destinos y la recuperación se realizan mediante un nuevo inicio manual. Las pruebas físicas exhaustivas se concentran en 3G. [Registro del bloque 3](BLOCK_3_VALIDATION.md)
+
 ## Compatibilidad de hardware
 
 | Tipo | Aspectos por validar |

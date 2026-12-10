@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -7,14 +8,17 @@ namespace AudioControl.App;
 
 internal sealed class DuplicationViewModel : INotifyPropertyChanged
 {
+    private static readonly StringComparer Ids = StringComparer.OrdinalIgnoreCase;
     private readonly IAudioDuplication? engine;
     private readonly Func<string, string> translate;
     private readonly DispatcherTimer timer;
+    private readonly ObservableCollection<DestinationRow> destinations = [];
+    private readonly UiCommand add;
     private readonly UiCommand start;
     private readonly UiCommand stop;
-    private DuplicationSnapshot snapshot = new(DuplicationState.Stopped);
+    private DuplicationSnapshot snapshot = new(DuplicationState.Stopped, []);
     private string? sourceId;
-    private string? destinationId;
+    private string? candidateId;
     private bool updatingEndpoints;
     private bool closing;
 
@@ -22,6 +26,8 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
     {
         this.engine = engine;
         this.translate = translate;
+        Destinations = new(destinations);
+        add = new UiCommand(AddDestination, () => CanSelect && HasEndpoint(candidateId) && SelectionHint.Length == 0);
         start = new UiCommand(async () => await StartAsync(), CanStart);
         stop = new UiCommand(async () => await StopAsync(), () =>
             snapshot.State is DuplicationState.Preparing or DuplicationState.Running);
@@ -30,29 +36,43 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
+    public ICommand Add => add;
     public ICommand Start => start;
     public ICommand Stop => stop;
     public IReadOnlyList<EndpointOption> Endpoints { get; private set; } = [];
-    public bool CanSelect => engine?.IsEnabled == true && !IsActive;
+    public ReadOnlyObservableCollection<DestinationRow> Destinations { get; }
+    public bool CanSelect => engine?.IsEnabled == true && !IsActive && !closing;
     public string SourceLabel => translate("DuplicationSource");
     public string DestinationLabel => translate("DuplicationDestination");
+    public string AddLabel => translate("DuplicationAddDestination");
     public string StartLabel => translate("DuplicationStart");
     public string StopLabel => translate("DuplicationStop");
-    public string Guidance => translate(engine?.IsEnabled == true ? "DuplicationGuidance" : "DuplicationDisabled");
-    public string SelectionHint => engine?.IsEnabled == true && sourceId is not null &&
-        StringComparer.OrdinalIgnoreCase.Equals(sourceId, destinationId)
-        ? translate("DuplicationFailureSameEndpoint") : "";
+    public string Guidance => engine?.IsEnabled == true
+        ? string.Format(translate("DuplicationGuidance"), engine.MaxDestinations)
+        : translate("DuplicationDisabled");
+
+    public string SelectionHint
+    {
+        get
+        {
+            if (!CanSelect)
+                return "";
+            if (sourceId is not null && (Ids.Equals(sourceId, candidateId) || destinations.Any(row => Ids.Equals(row.Id, sourceId))))
+                return translate("DuplicationFailureSameEndpoint");
+            if (candidateId is not null && destinations.Any(row => Ids.Equals(row.Id, candidateId)))
+                return translate("DuplicationFailureDuplicateDestination");
+            if (destinations.Count >= engine!.MaxDestinations)
+                return string.Format(translate("DuplicationLimit"), engine.MaxDestinations);
+            return "";
+        }
+    }
+
     public string Status => translate($"Duplication{snapshot.State}");
-    public string Error => snapshot.Error == DuplicationError.None ? "" :
-        translate($"DuplicationFailure{snapshot.Error}");
-    public string Metrics => snapshot.Metrics.CapacityFrames == 0 ? "" : string.Format(
-        translate("DuplicationMetrics"), snapshot.Metrics.BufferedFrames, snapshot.Metrics.CapacityFrames,
-        snapshot.Metrics.OverflowEvents, snapshot.Metrics.UnderflowEvents, snapshot.Metrics.DroppedFrames,
-        snapshot.Metrics.MissingFrames, snapshot.Metrics.RunningTime, snapshot.Metrics.CaptureErrors,
-        snapshot.Metrics.PlaybackErrors);
-    public string Formats => snapshot.SourceFormat is { } source && snapshot.DestinationFormat is { } destination
-        ? string.Format(translate("DuplicationFormats"), Describe(source), Describe(destination))
-        : "";
+    public string Error => DescribeError(snapshot.Error);
+    public string SourceFormat => snapshot.SourceFormat is { } source
+        ? string.Format(translate("DuplicationSourceFormat"), Describe(source)) : "";
+    public string Runtime => snapshot.SourceFormat is null ? "" :
+        string.Format(translate("DuplicationRuntime"), snapshot.RunningTime, snapshot.CaptureErrors);
 
     public string? SourceId
     {
@@ -60,10 +80,10 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         set => SetSelection(ref sourceId, value);
     }
 
-    public string? DestinationId
+    public string? CandidateId
     {
-        get => destinationId;
-        set => SetSelection(ref destinationId, value);
+        get => candidateId;
+        set => SetSelection(ref candidateId, value);
     }
 
     private bool IsActive => snapshot.State is DuplicationState.Preparing or DuplicationState.Running or DuplicationState.Stopping;
@@ -72,17 +92,17 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
     {
         var next = devices.Devices.Where(d => d.Direction == AudioDirection.Output && d.State == AudioDeviceState.Active)
             .Select(d => new EndpointOption(d.Id, string.IsNullOrWhiteSpace(d.Name) ? translate("AudioUnnamed") : d.Name))
-            .OrderBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(d => d.Id, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(d => d.Id, Ids)
             .ToArray();
         if (Endpoints.SequenceEqual(next))
             return;
 
         if (!IsActive)
         {
-            if (!HasEndpoint(next, sourceId))
+            if (!next.Any(option => Ids.Equals(option.Id, sourceId)))
                 sourceId = null;
-            if (!HasEndpoint(next, destinationId))
-                destinationId = null;
+            if (!next.Any(option => Ids.Equals(option.Id, candidateId)))
+                candidateId = null;
         }
         Endpoints = next;
         updatingEndpoints = true;
@@ -90,11 +110,14 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         {
             Changed(nameof(Endpoints));
             Changed(nameof(SourceId));
-            Changed(nameof(DestinationId));
+            Changed(nameof(CandidateId));
         }
         finally { updatingEndpoints = false; }
-        Changed(nameof(SelectionHint));
-        start.UpdateAvailability();
+
+        foreach (var row in destinations)
+            row.SetEndpoint(next.FirstOrDefault(option => Ids.Equals(option.Id, row.Id)));
+
+        UpdateCommands();
     }
 
     public async Task CloseAsync()
@@ -105,32 +128,47 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
             await engine.StopAsync();
     }
 
-    public void UpdateLanguage() => Changed();
+    public void UpdateLanguage()
+    {
+        Changed();
+        foreach (var row in destinations)
+            row.RefreshText();
+    }
 
     private void SetSelection(ref string? field, string? value)
     {
         if (updatingEndpoints || IsActive || field == value)
             return;
         field = value;
-        Changed(nameof(SelectionHint));
-        start.UpdateAvailability();
+        UpdateCommands();
     }
 
-    private bool CanStart() => !closing && CanSelect && HasEndpoint(Endpoints, sourceId) &&
-        HasEndpoint(Endpoints, destinationId) && !StringComparer.OrdinalIgnoreCase.Equals(sourceId, destinationId);
+    private bool CanStart() => CanSelect && HasEndpoint(sourceId) && destinations.Count != 0 &&
+        destinations.All(row => row.Available && !Ids.Equals(row.Id, sourceId));
 
-    private static bool HasEndpoint(IReadOnlyList<EndpointOption> options, string? id) =>
-        id is not null && options.Any(item => StringComparer.OrdinalIgnoreCase.Equals(item.Id, id));
+    private bool HasEndpoint(string? id) => id is not null && Endpoints.Any(item => Ids.Equals(item.Id, id));
+
+    private void AddDestination()
+    {
+        var option = Endpoints.First(item => Ids.Equals(item.Id, candidateId));
+        destinations.Add(new(this, option));
+        candidateId = null;
+        Changed(nameof(CandidateId));
+        UpdateCommands();
+    }
+
+    private void RemoveDestination(DestinationRow row)
+    {
+        destinations.Remove(row);
+        UpdateCommands();
+    }
 
     private async Task StartAsync()
     {
-        if (!CanStart())
-            return;
-        var operation = engine!.StartAsync(new(sourceId!, destinationId!));
+        var operation = engine!.StartAsync(new(sourceId!, destinations.Select(row => row.Id).ToArray()));
         Refresh();
         await operation;
-        if (!closing)
-            Refresh();
+        Refresh();
     }
 
     private async Task StopAsync()
@@ -138,8 +176,15 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         var operation = engine!.StopAsync();
         Refresh();
         await operation;
-        if (!closing)
-            Refresh();
+        Refresh();
+    }
+
+    private async Task StopDestinationAsync(string id)
+    {
+        var operation = engine!.StopDestinationAsync(id);
+        Refresh();
+        await operation;
+        Refresh();
     }
 
     private void Refresh()
@@ -147,24 +192,27 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         if (closing || engine is null)
             return;
         var next = engine.Snapshot;
-        if (snapshot != next)
+        if (!ReferenceEquals(snapshot, next))
         {
             var stateChanged = snapshot.State != next.State;
-            var formatsChanged = snapshot.SourceFormat != next.SourceFormat || snapshot.DestinationFormat != next.DestinationFormat;
+            var formatChanged = snapshot.SourceFormat != next.SourceFormat;
             var errorChanged = snapshot.Error != next.Error;
             snapshot = next;
+            foreach (var row in destinations)
+                row.Apply(next.Destinations.FirstOrDefault(item => Ids.Equals(row.Id, item.EndpointId)));
             if (stateChanged)
             {
                 Changed(nameof(Status));
                 Changed(nameof(CanSelect));
-                start.UpdateAvailability();
-                stop.UpdateAvailability();
+                UpdateCommands();
+                foreach (var row in destinations)
+                    row.UpdateCommands();
             }
-            if (formatsChanged)
-                Changed(nameof(Formats));
+            if (formatChanged)
+                Changed(nameof(SourceFormat));
             if (errorChanged)
                 Changed(nameof(Error));
-            Changed(nameof(Metrics));
+            Changed(nameof(Runtime));
         }
 
         if (IsActive && !timer.IsEnabled)
@@ -173,12 +221,85 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
             timer.Stop();
     }
 
+    private void UpdateCommands()
+    {
+        Changed(nameof(SelectionHint));
+        add.UpdateAvailability();
+        start.UpdateAvailability();
+        stop.UpdateAvailability();
+    }
+
     private string Describe(DuplicationFormat format) =>
         string.Format(translate("DuplicationPcm"), format.SampleRate, format.Channels,
             format.ValidBits == format.Bits ? format.Bits.ToString() : $"{format.ValidBits}/{format.Bits}",
             translate(format.Encoding == PcmEncoding.Float ? "DuplicationFloat" : "DuplicationInteger"));
 
+    private string DescribeError(DuplicationError error) =>
+        error == DuplicationError.None ? "" : translate($"DuplicationFailure{error}");
+
     private void Changed(string? property = null) => PropertyChanged?.Invoke(this, new(property));
 
     public sealed record EndpointOption(string Id, string Name);
+
+    public sealed class DestinationRow : INotifyPropertyChanged
+    {
+        private readonly DuplicationViewModel owner;
+        private readonly UiCommand remove;
+        private readonly UiCommand stop;
+        private DuplicationDestinationSnapshot? current;
+
+        internal DestinationRow(DuplicationViewModel owner, EndpointOption endpoint)
+        {
+            this.owner = owner;
+            Id = endpoint.Id;
+            Name = endpoint.Name;
+            remove = new UiCommand(() => owner.RemoveDestination(this), () => owner.CanSelect);
+            stop = new UiCommand(async () => await owner.StopDestinationAsync(Id), () =>
+                !owner.closing && owner.IsActive &&
+                current?.State is DuplicationState.Preparing or DuplicationState.Running);
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+        public string Id { get; }
+        public string Name { get; private set; }
+        public bool Available { get; private set; } = true;
+        public ICommand Remove => remove;
+        public ICommand Stop => stop;
+        public string RemoveLabel => owner.translate("DuplicationRemoveDestination");
+        public string StopLabel => owner.translate("DuplicationStopDestination");
+        public string AccessibleRemove => $"{RemoveLabel} · {Name}";
+        public string AccessibleStop => $"{StopLabel} · {Name}";
+        public string Status => owner.translate($"Duplication{current?.State ?? DuplicationState.Stopped}");
+        public string Error => current is { Error: not DuplicationError.None } item ? owner.DescribeError(item.Error)
+            : Available ? "" : owner.translate("DuplicationDestinationUnavailable");
+        public string Format => current?.Format is { } format ? owner.Describe(format) : "";
+        public string Metrics => current is { Metrics.CapacityFrames: > 0 } item ? string.Format(
+            owner.translate("DuplicationDestinationMetrics"), item.Metrics.BufferedFrames, item.Metrics.CapacityFrames,
+            item.Metrics.OverflowEvents, item.Metrics.UnderflowEvents, item.Metrics.DroppedFrames,
+            item.Metrics.MissingFrames, item.Metrics.PlaybackErrors) : "";
+
+        internal void Apply(DuplicationDestinationSnapshot? next)
+        {
+            if (current == next)
+                return;
+            current = next;
+            RefreshText();
+            UpdateCommands();
+        }
+
+        internal void SetEndpoint(EndpointOption? option)
+        {
+            Available = option is not null;
+            Name = option?.Name ?? Name;
+            RefreshText();
+        }
+
+        internal void RefreshText() => PropertyChanged?.Invoke(this, new(null));
+
+        internal void UpdateCommands()
+        {
+            remove.UpdateAvailability();
+            stop.UpdateAvailability();
+        }
+    }
 }

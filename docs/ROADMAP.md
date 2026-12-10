@@ -12,7 +12,7 @@
 | 2C.2 | Selector experimental de Chrome con auxiliar aislado. 15 comprobaciones físicas confirmadas en 26300.10248 x64 |
 | 2C.3 | Consolidación de persistencia, estados de salida y compatibilidad. 20 comprobaciones físicas confirmadas y escritura ordinaria experimental limitada a Chrome |
 | 3A | Motor experimental de duplicación. Seis comprobaciones físicas mínimas confirmadas |
-| 3B | Duplicación multidispositivo |
+| 3B | Duplicación multidispositivo de una fuente y hasta cuatro destinos. Validación simulada completa y pruebas físicas en 3G |
 | 3C | Volumen independiente |
 | 3D | Compensación de latencia y deriva |
 | 3E | Duplicación por aplicación |

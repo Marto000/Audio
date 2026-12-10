@@ -16,4 +16,6 @@ En 2C.3 la opción `--disable-routing` o la variable `AUDIOCONTROL_DISABLE_ROUTI
 
 En 3A, el modo `--validate-duplication` requiere una orden manual adicional para abrir flujos. Sólo admite dos salidas activas distintas y una única operación por sesión de Windows. El módulo sólo procesa PCM en memoria, sin guardar muestras, red, telemetría ni acceso a micrófonos. Tampoco altera volumen, silencio, políticas o dispositivos predeterminados. La desconexión detiene ambos flujos y obliga a reiniciar manualmente. Las pruebas usan dispositivos simulados y PCM sintético. [Seguridad y recuperación de 3A](AUDIO_DUPLICATION_ENGINE.md#seguridad-y-recuperación)
 
+En 3B se mantiene una sola captura y el mutex de sesión. Se admiten hasta cuatro salidas secundarias activas distintas del origen. Una salida que falla queda detenida y las demás conservan su operación. La reconexión exige un inicio manual. La validación sigue requiriendo el argumento y una orden explícita. [Arquitectura de duplicación](AUDIO_DUPLICATION_ENGINE.md)
+
 Las pruebas usan directorios temporales con nombres únicos. Antes de distribuir, revisa los avisos de licencia, el resultado de auditoría de NuGet y qué datos añade cada fase.
