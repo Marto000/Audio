@@ -1,8 +1,12 @@
 ﻿# AudioControl
 
-Aplicación de escritorio propietaria para Windows 11 x64. En la fase 1B, **Inicio** destaca la salida multimedia predeterminada y permite ajustar el volumen y el silencio de las entradas y salidas activas compatibles. Los dispositivos inactivos están en secciones desplegables. La información emergente de cada dispositivo muestra su identificador de Windows.
+Aplicación de escritorio propietaria para Windows 11 x64. **Inicio** permite cambiar la entrada y la salida principales, elegir dispositivos de comunicaciones y gestionar roles individuales. Conserva el control de volumen y silencio de las entradas y salidas activas compatibles. Los dispositivos inactivos están en secciones desplegables. La información emergente de cada dispositivo muestra su identificador de Windows.
 
 Usa **Tab** para enfocar los controles. En un deslizador, las flechas cambian el volumen en un punto y **Re Pág**/**Av Pág** en cinco. Activa los botones de silencio con **Espacio**. El volumen se aplica tras una breve pausa. La lista refleja las notificaciones de Windows y **Actualizar** vuelve a consultar los dispositivos.
+
+**Salida principal** y **Micrófono principal** solicitan juntos los roles Consola y Multimedia. Los selectores de comunicaciones y **Roles individuales** operan sobre un solo rol. En una tarjeta de salida activa, **Usar como salida principal** aplica ambos roles con una pulsación. Los encabezados muestran los dispositivos que informa Windows. Si los roles principales apuntan a dispositivos distintos, aparecen ambos.
+
+El cambio directo usa la interfaz privada IPolicyConfig, que Windows puede modificar o retirar. Si el cambio directo no está disponible o falla, **Configuración de sonido de Windows** abre la página oficial. Los controles de volumen y silencio siguen disponibles.
 
 ## Desarrollo
 
@@ -34,12 +38,29 @@ Las pruebas de `dotnet test` ejercitan la monitorización y las escrituras con s
 
 Con la reproducción pausada y a un nivel bajo, anota el porcentaje de una salida activa. Pulsa **Silenciar**, comprueba que el botón pasa a **Reactivar sonido** y úsalo para recuperar el sonido. Repite varios ciclos y comprueba que el porcentaje permanece igual. Realiza la misma prueba con un micrófono compatible. Con un dispositivo silenciado desde Windows antes de abrir AudioControl, comprueba que aparece **Reactivar sonido** y que funciona. Puedes contrastar ambos estados cambiando el silencio desde Windows con AudioControl abierto. El usuario confirmó todas las comprobaciones físicas pendientes de 1B y las ocho pruebas manuales de regresión de 1B.1.
 
+### Validación manual de 1C
+
+1. Anota los dispositivos predeterminados y los valores de volumen y silencio antes de empezar. Pon la reproducción en pausa y comprueba que las salidas que usarás tienen niveles seguros.
+2. En **Salida principal**, alterna entre LG ULTRAGEAR+ y CORSAIR VIRTUOSO XT. Repite con **Usar como salida principal** en la tarjeta de destino. Comprueba los roles Consola y Multimedia y el dispositivo que muestra **Configuración > Sistema > Sonido**.
+3. En **Micrófono principal**, alterna entre los micrófonos activos. Usa los selectores de **Comunicaciones** para elegir una entrada y una salida. Comprueba los roles de comunicaciones en **Más opciones de configuración de sonido**, cuando Windows los muestre. Prueba los roles Consola y Multimedia por separado en **Roles individuales**.
+4. Cambia un dispositivo desde Windows y comprueba que los encabezados y tarjetas en AudioControl se actualizan automáticamente. Revisa los niveles y el silencio de los dispositivos originales y nuevos. AudioControl no envía escrituras de volumen ni de silencio durante un cambio de rol.
+5. Con un dispositivo externo prescindible, desconéctalo y vuelve a conectarlo. Comprueba que desaparece como candidato y reaparece al activarse. Si una operación coincide con la desconexión, verifica los resultados por rol y el estado efectivo.
+6. Reanuda una aplicación de prueba a un nivel seguro y vuelve a cambiar la salida. Algunas aplicaciones conservan el dispositivo anterior hasta reiniciar el flujo de audio o volver a abrirse. Restablece manualmente tus dispositivos preferidos al terminar.
+
+La comprobación automatizada con Windows se limita a activar y liberar COM, consultar los roles y observar la interfaz. El usuario confirmó satisfactoriamente las 13 pruebas físicas de 1C.
+
 ### Resultados de la fase 1B
 
 - Restauración bloqueada y compilación Release correctas. 46 pruebas automatizadas superadas.
 - La prueba de arranque en Windows comprobó la salida multimedia destacada, los controles de salida y de micrófono, la navegación y el cierre. Los controles de audio no se accionaron.
 - En una prueba separada, el monitor enumeró 101 endpoints y emitió cero instantáneas espontáneas durante 10 segundos en reposo.
 - En el mismo equipo, tras 12 segundos de estabilización y con la ventana de Inicio abierta, la muestra de 10 segundos registró 151,5 MiB residentes, 121,4 MiB privados y 0 ms de CPU medidos en 1A. En 1B registró 131,2 MiB residentes, 103,8 MiB privados y 0 ms de CPU medidos. Los valores corresponden a esa muestra.
+
+### Resultados de la fase 1C
+
+- Restauración bloqueada y compilación Release correctas. 76 pruebas automatizadas superadas, incluidas las regresiones de silenciamiento.
+- En Windows 11 x64, compilación 26300, el adaptador activó IPolicyConfig y consultó los seis roles de entrada y salida sin escribir ninguna preferencia. El monitor enumeró 101 endpoints y no emitió instantáneas espontáneas en 10 segundos.
+- Con Inicio abierto, tras 12 segundos de estabilización y durante 10 segundos de medición, la compilación final registró 144,1 MiB residentes, 109,3 MiB privados y 500 ms de CPU. La referencia de 1B con el mismo procedimiento fue 131,2 MiB residentes, 103,8 MiB privados y 0 ms de CPU medidos. Una primera muestra de 1C registró 169,1 MiB residentes, 132,1 MiB privados y 1.016 ms de CPU. Son muestras puntuales del proceso WPF.
 
 ## Documentación
 

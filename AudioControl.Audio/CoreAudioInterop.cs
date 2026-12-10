@@ -28,6 +28,13 @@ internal static class CoreAudioInterop
         }
     }
 
+    internal static string ReadEndpointId(IMMDevice device)
+    {
+        Check(device.GetId(out var id));
+        try { return Marshal.PtrToStringUni(id) ?? throw new COMException("Missing endpoint ID."); }
+        finally { Marshal.FreeCoTaskMem(id); }
+    }
+
     internal static void Check(int result) => Marshal.ThrowExceptionForHR(result, new nint(-1));
     internal static void Release(object instance) => Marshal.ReleaseComObject(instance);
 
@@ -59,6 +66,12 @@ internal static class CoreAudioInterop
         [PreserveSig] int OpenPropertyStore(uint access, out IPropertyStore store);
         [PreserveSig] int GetId(out nint id);
         [PreserveSig] int GetState(out DeviceState state);
+    }
+
+    [ComImport, Guid("1BE09788-6894-4089-8586-9A2A6C265AC5"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IMMEndpoint
+    {
+        [PreserveSig] int GetDataFlow(out DataFlow flow);
     }
 
     [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

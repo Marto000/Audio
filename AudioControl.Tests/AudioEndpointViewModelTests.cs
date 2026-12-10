@@ -274,6 +274,105 @@ public sealed class AudioEndpointViewModelTests
         Assert.False(Assert.Single(control.MuteRequests));
     });
 
+    [Fact]
+    public Task DefaultSelectorsReflectMonitorChangesAndDoNotWriteOnStartup() => OnDispatcher(async dispatcher =>
+    {
+        var control = new FakeDefaults();
+        var monitor = new FakeMonitor();
+        var defaults = new DefaultAudioDevicesViewModel(control, monitor.Refresh, () => { }, DefaultTranslation, Rethrow);
+        var view = new AudioDevicesViewModel(monitor, new FakeControl(), DefaultTranslation, Rethrow, dispatcher, defaults);
+        view.Start();
+
+        var initial = WaitForFeaturedAsync(view);
+        var first = Output with { DefaultRoles = DefaultAudioDevicesViewModel.MainRoles };
+        var other = Output with { Id = "other", Name = "Other", DefaultRoles = AudioDeviceRoles.None };
+        var unplugged = other with { Id = "inactive", Name = "Inactive", State = AudioDeviceState.Disconnected };
+        monitor.Publish(first, other, unplugged);
+        await initial;
+        try
+        {
+            var selector = defaults.MainSelectors[0];
+            Assert.EndsWith("Speakers", selector.Header);
+            Assert.Equal(2, selector.Choices.Count);
+            Assert.Empty(control.Writes);
+
+            var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            selector.PropertyChanged += (_, _) =>
+            {
+                if (selector.Header.EndsWith("Other", StringComparison.Ordinal))
+                    changed.TrySetResult();
+            };
+            monitor.Publish(first with { DefaultRoles = AudioDeviceRoles.None },
+                other with { DefaultRoles = DefaultAudioDevicesViewModel.MainRoles }, unplugged);
+            await changed.Task;
+
+            Assert.Empty(control.Writes);
+            Assert.True(Assert.Single(selector.Choices, choice => choice.Name == "Other").IsCurrent);
+            var prior = Assert.Single(view.Sections[0].Active, row => row.Details.Id == first.Id);
+            Assert.True(prior.CanShowQuickOutput);
+            prior.MakeMainOutput!.Execute(null);
+            Assert.Equal((first.Id, AudioDirection.Output, DefaultAudioDevicesViewModel.MainRoles), Assert.Single(control.Writes));
+            Assert.EndsWith("Other", selector.Header);
+        }
+        finally { await view.StopAsync(); }
+    });
+
+    [Fact]
+    public Task UnavailablePolicyKeepsOfficialFallbackUsable() => OnDispatcher(async _ =>
+    {
+        var control = new FakeDefaults { Support = DefaultDeviceSupport.Unsupported };
+        var launched = new TaskCompletionSource<System.Diagnostics.ProcessStartInfo>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var defaults = new DefaultAudioDevicesViewModel(control, () => { },
+            () => WindowsSoundSettings.Open(info => launched.SetResult(info)), DefaultTranslation, Rethrow);
+
+        defaults.Update(new([Output]));
+        defaults.Probe();
+        Assert.False(defaults.CanChange);
+        Assert.Equal("DefaultUnsupported", defaults.Status);
+        defaults.RequestChange(Output.Id, Output.Direction, AudioDeviceRoles.Console);
+        Assert.Empty(control.Writes);
+
+        defaults.OpenSettings.Execute(null);
+        var settings = await launched.Task;
+        Assert.Equal("ms-settings:sound", settings.FileName);
+        Assert.True(settings.UseShellExecute);
+        await defaults.StopAsync();
+    });
+
+    [Fact]
+    public Task PartialResultShowsRoleFailureWithoutOptimisticSelection() => OnDispatcher(async _ =>
+    {
+        var control = new FakeDefaults
+        {
+            Result = new([
+                new(AudioDeviceRoles.Console, DefaultRoleStatus.Applied, "other", Verified: true),
+                new(AudioDeviceRoles.Multimedia, DefaultRoleStatus.AccessDenied, Output.Id, Verified: true)
+            ], DefaultDeviceSupport.Available)
+        };
+        var defaults = new DefaultAudioDevicesViewModel(control, () => { }, () => { }, DefaultTranslation, Rethrow);
+        var first = Output with { DefaultRoles = DefaultAudioDevicesViewModel.MainRoles };
+        var other = Output with { Id = "other", Name = "Other", DefaultRoles = AudioDeviceRoles.None };
+        defaults.Update(new([first, other]));
+        defaults.Probe();
+
+        Assert.Single(defaults.MainSelectors[0].Choices, choice => choice.Name == "Other").Choose.Execute(null);
+
+        Assert.Contains("DefaultPartial", defaults.Result);
+        Assert.Contains("DefaultRoleAccessDenied", defaults.Result);
+        Assert.EndsWith("Speakers", defaults.MainSelectors[0].Header);
+        defaults.Update(new([first with { DefaultRoles = AudioDeviceRoles.Multimedia },
+            other with { DefaultRoles = AudioDeviceRoles.Console }]));
+        Assert.EndsWith("Other / Speakers", defaults.MainSelectors[0].Header);
+        await defaults.StopAsync();
+    });
+
+    private static string DefaultTranslation(string key) => key switch
+    {
+        "DefaultRoleResult" or "DefaultSplit" => "{0} / {1}",
+        "DefaultResultEffective" => "{0} · {1}",
+        _ => key
+    };
+
     private static void Rethrow(string _, Exception error) => throw new InvalidOperationException("Unexpected test failure", error);
 
     private static AudioEndpointRowViewModel CreateRow(FakeControl control, Dispatcher dispatcher) =>
@@ -360,11 +459,27 @@ public sealed class AudioEndpointViewModelTests
         }
     }
 
+    private sealed class FakeDefaults : IDefaultAudioDeviceControl
+    {
+        public DefaultDeviceSupport Support { get; init; } = DefaultDeviceSupport.Available;
+        public DefaultDeviceChangeResult? Result { get; init; }
+        public List<(string, AudioDirection, AudioDeviceRoles)> Writes { get; } = [];
+
+        public Task<DefaultDeviceSupport> ProbeAsync(CancellationToken token) => Task.FromResult(Support);
+
+        public Task<DefaultDeviceChangeResult> SetDefaultAsync(string id, AudioDirection direction, AudioDeviceRoles roles,
+            CancellationToken token)
+        {
+            Writes.Add((id, direction, roles));
+            return Task.FromResult(Result ?? new DefaultDeviceChangeResult([], Support));
+        }
+    }
+
     private sealed class FakeMonitor : IAudioDeviceMonitor
     {
         private readonly Channel<AudioDeviceSnapshot> updates = Channel.CreateUnbounded<AudioDeviceSnapshot>();
         public int Observations { get; private set; }
-        public void Publish(AudioDevice device) => updates.Writer.TryWrite(new([device]));
+        public void Publish(params AudioDevice[] devices) => updates.Writer.TryWrite(new(devices));
         public void Refresh() { }
         public IAsyncEnumerable<AudioDeviceSnapshot> WatchAsync(CancellationToken token)
         {

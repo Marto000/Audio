@@ -30,6 +30,12 @@ El botón de silencio alterna el estado que devuelve Core Audio al ejecutar la o
 
 El monitor y el controlador comparten un GUID de contexto. El callback reconoce las notificaciones propias y la escritura solicita una lectura explícita. Las notificaciones externas siguen actualizando la lista. Los enlaces de WPF aplican las instantáneas como cambios de presentación. Las operaciones de Windows parten de interacciones del usuario.
 
+### Dispositivos predeterminados
+
+Core define `IDefaultAudioDeviceControl` y los resultados por rol. Audio abre una sesión COM por operación y serializa las solicitudes. `PrivateEndpointPolicy` es el único componente que invoca IPolicyConfig. La sesión pública de MMDevice valida el estado y la dirección del destino, consulta los roles y vuelve a leer los resultados después de la última escritura solicitada. Una confirmación exige coincidencia con el destino y un intento sin error. Se informa el resultado de cada rol y no se ejecutan reversiones.
+
+App comprueba la capacidad mediante activación COM en segundo plano. Los selectores sólo ofrecen endpoints activos y muestran las instantáneas verificadas por el monitor. La notificación de Windows y una actualización explícita al terminar la operación mantienen la vista sincronizada. Las selecciones de volumen y silencio conservan su servicio actual. La alternativa oficial se abre con `ms-settings:sound` y queda disponible si la capacidad privada falla.
+
 ### Preferencias
 
 El almacén escribe un temporal en el mismo directorio, vacía el flujo y reemplaza el JSON. Las instancias concurrentes guardan instantáneas completas y prevalece la última escritura que tenga éxito. Un fallo de guardado deja la selección anterior activa y muestra un mensaje. Un fallo de lectura usa valores por defecto y conserva el archivo para diagnóstico.

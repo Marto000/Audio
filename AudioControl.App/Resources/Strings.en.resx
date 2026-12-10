@@ -49,4 +49,36 @@
   <data name="AudioWriteAccessDenied" xml:space="preserve"><value>Windows denied access to change this setting.</value></data>
   <data name="AudioWriteInvalidValue" xml:space="preserve"><value>Volume must be between 0 and 100%.</value></data>
   <data name="AudioWriteFailed" xml:space="preserve"><value>The audio setting could not be applied. Try again.</value></data>
+  <data name="DefaultMainOutput" xml:space="preserve"><value>Main output</value></data>
+  <data name="DefaultMainInput" xml:space="preserve"><value>Main microphone</value></data>
+  <data name="DefaultCommOutput" xml:space="preserve"><value>Communications output</value></data>
+  <data name="DefaultCommInput" xml:space="preserve"><value>Communications input</value></data>
+  <data name="DefaultConsoleOutput" xml:space="preserve"><value>Console output</value></data>
+  <data name="DefaultMediaOutput" xml:space="preserve"><value>Multimedia output</value></data>
+  <data name="DefaultConsoleInput" xml:space="preserve"><value>Console input</value></data>
+  <data name="DefaultMediaInput" xml:space="preserve"><value>Multimedia input</value></data>
+  <data name="DefaultAdvanced" xml:space="preserve"><value>Individual roles</value></data>
+  <data name="DefaultOpenSettings" xml:space="preserve"><value>Windows sound settings</value></data>
+  <data name="DefaultQuickOutput" xml:space="preserve"><value>Use as main output</value></data>
+  <data name="DefaultWorking" xml:space="preserve"><value>Checking or applying default devices…</value></data>
+  <data name="DefaultChecking" xml:space="preserve"><value>Checking whether Windows allows changing default devices…</value></data>
+  <data name="DefaultUnsupported" xml:space="preserve"><value>Direct switching is unavailable on this version of Windows. Use Sound settings.</value></data>
+  <data name="DefaultAccessDenied" xml:space="preserve"><value>Windows denied access to direct switching. Use Sound settings.</value></data>
+  <data name="DefaultFailed" xml:space="preserve"><value>Direct switching could not be accessed. Refresh or open Sound settings.</value></data>
+  <data name="DefaultSettingsError" xml:space="preserve"><value>Windows Sound settings could not be opened.</value></data>
+  <data name="DefaultConfirmed" xml:space="preserve"><value>Windows confirmed the requested roles.</value></data>
+  <data name="DefaultPartial" xml:space="preserve"><value>Windows confirmed only some of the requested roles.</value></data>
+  <data name="DefaultNotConfirmed" xml:space="preserve"><value>The requested change was not confirmed.</value></data>
+  <data name="DefaultSplit" xml:space="preserve"><value>Console: {0} · Multimedia: {1}</value></data>
+  <data name="DefaultNone" xml:space="preserve"><value>No device</value></data>
+  <data name="DefaultUnknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="DefaultRoleResult" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="DefaultResultEffective" xml:space="preserve"><value>{0} · effective device: {1}</value></data>
+  <data name="DefaultRoleApplied" xml:space="preserve"><value>applied</value></data>
+  <data name="DefaultRoleAlreadyDefault" xml:space="preserve"><value>already the default</value></data>
+  <data name="DefaultRoleUnavailable" xml:space="preserve"><value>device unavailable</value></data>
+  <data name="DefaultRoleUnsupported" xml:space="preserve"><value>operation unsupported</value></data>
+  <data name="DefaultRoleAccessDenied" xml:space="preserve"><value>access denied</value></data>
+  <data name="DefaultRoleFailed" xml:space="preserve"><value>Windows error</value></data>
+  <data name="DefaultRoleUnverified" xml:space="preserve"><value>Windows did not confirm the requested device</value></data>
 </root>

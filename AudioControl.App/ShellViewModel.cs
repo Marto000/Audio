@@ -19,13 +19,14 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     private bool saveFailed;
 
     public ShellViewModel(IPreferencesStore store, Action<AppTheme> applyTheme, IAudioDeviceMonitor monitor,
-        IAudioEndpointControl control, Action<string, Exception> report, Dispatcher dispatcher)
+        IAudioEndpointControl control, IDefaultAudioDeviceControl defaultControl, Action<string, Exception> report, Dispatcher dispatcher)
     {
         this.store = store;
         this.applyTheme = applyTheme;
         preferences = store.Load();
         applyTheme(preferences.Theme);
-        AudioDevices = new AudioDevicesViewModel(monitor, control, Translate, report, dispatcher);
+        var defaults = new DefaultAudioDevicesViewModel(defaultControl, monitor.Refresh, WindowsSoundSettings.Open, Translate, report);
+        AudioDevices = new AudioDevicesViewModel(monitor, control, Translate, report, dispatcher, defaults);
 
         OpenHome = new UiCommand(() => Navigate(false));
         OpenSettings = new UiCommand(() => Navigate(true));
@@ -77,7 +78,10 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
             var languageChanged = preferences.Language != change.Language;
             preferences = change;
             if (languageChanged)
+            {
                 AudioDevices.UpdateLanguage();
+                AudioDevices.Defaults?.UpdateLanguage();
+            }
             saveFailed = false;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)

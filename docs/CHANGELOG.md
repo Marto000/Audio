@@ -1,5 +1,12 @@
 ﻿# Historial de cambios
 
+## Fase 1C
+
+- Selección de entrada y salida principales y de comunicaciones, roles individuales y cambio rápido de salida.
+- Adaptador privado aislado con comprobación de capacidad, validación de endpoints activos y verificación pública de cada rol.
+- Informe de resultados parciales y acceso a Configuración de sonido de Windows.
+- Se conserva el control de volumen y silencio. El usuario confirmó las 13 pruebas físicas de 1C. La restauración bloqueada, Release y las 76 pruebas automatizadas se verificaron para el cierre.
+
 ## Fase 1B.1
 
 - Corregida una carrera al silenciar y reactivar. Una instantánea entregada durante la escritura podía invalidar la lectura confirmada incluso si no cambiaba el estado de silencio. La tarjeta conservaba «Silenciar» y la siguiente pulsación podía repetir el estado que Windows ya tenía.

@@ -21,13 +21,14 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
     private bool refreshing = true;
 
     public AudioDevicesViewModel(IAudioDeviceMonitor monitor, IAudioEndpointControl control, Func<string, string> translate,
-        Action<string, Exception> report, Dispatcher dispatcher)
+        Action<string, Exception> report, Dispatcher dispatcher, DefaultAudioDevicesViewModel? defaults = null)
     {
         this.monitor = monitor;
         this.control = control;
         this.translate = translate;
         this.report = report;
         this.dispatcher = dispatcher;
+        Defaults = defaults;
         Refresh = new UiCommand(RequestRefresh);
         Sections = [new(), new()];
         UpdateLanguage();
@@ -62,12 +63,23 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
     }
 
     public IReadOnlyList<AudioDeviceSection> Sections { get; }
+    public DefaultAudioDevicesViewModel? Defaults { get; }
 
-    public void Start() => watch = WatchAsync(lifetime.Token);
+    public void Start()
+    {
+        watch = WatchAsync(lifetime.Token);
+        Defaults?.Probe();
+    }
 
     public async Task StopAsync()
     {
-        try { await Task.WhenAll(rows.Values.Select(row => row.FlushAsync()).ToArray()); }
+        try
+        {
+            if (Defaults is not null)
+                await Defaults.StopAsync();
+
+            await Task.WhenAll(rows.Values.Select(row => row.FlushAsync()).ToArray());
+        }
         finally
         {
             lifetime.Cancel();
@@ -90,7 +102,10 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
         if (watch is null || watch.IsCompleted)
             Start();
         else
+        {
             monitor.Refresh();
+            Defaults?.Probe();
+        }
     }
 
     private async Task WatchAsync(CancellationToken token)
@@ -128,6 +143,7 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
 
     public void UpdateLanguage()
     {
+        Defaults?.Update(snapshot);
         var active = (snapshot?.Devices ?? []).Where(device => device.State == AudioDeviceState.Active).ToArray();
         var activeIds = active.Select(device => device.Id).ToHashSet(StringComparer.Ordinal);
         retiring.RemoveAll(task => task.IsCompletedSuccessfully);
@@ -145,7 +161,7 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
             if (rows.TryGetValue(device.Id, out var row))
                 row.Update(device, details);
             else
-                rows.Add(device.Id, new AudioEndpointRowViewModel(device, details, control, translate, report, dispatcher));
+                rows.Add(device.Id, new AudioEndpointRowViewModel(device, details, control, translate, report, dispatcher, Defaults));
         }
 
         var multimedia = active.FirstOrDefault(device => device.Direction == AudioDirection.Output &&

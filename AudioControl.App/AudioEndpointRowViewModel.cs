@@ -28,7 +28,8 @@ internal sealed class AudioEndpointRowViewModel : INotifyPropertyChanged
     private Task muteTask = Task.CompletedTask;
 
     public AudioEndpointRowViewModel(AudioDevice device, AudioDeviceRow details, IAudioEndpointControl control,
-        Func<string, string> translate, Action<string, Exception> report, Dispatcher dispatcher)
+        Func<string, string> translate, Action<string, Exception> report, Dispatcher dispatcher,
+        DefaultAudioDevicesViewModel? defaults = null)
     {
         this.device = device;
         Details = details;
@@ -37,6 +38,10 @@ internal sealed class AudioEndpointRowViewModel : INotifyPropertyChanged
         this.report = report;
         timer = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = VolumeDelay };
         timer.Tick += (_, _) => CommitDraft();
+        if (defaults is not null && device.Direction == AudioDirection.Output)
+            MakeMainOutput = new UiCommand(() => defaults.RequestChange(device.Id, AudioDirection.Output,
+                DefaultAudioDevicesViewModel.MainRoles));
+
         ToggleMute = new UiCommand(() =>
         {
             if (CanMute)
@@ -47,6 +52,8 @@ internal sealed class AudioEndpointRowViewModel : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
     public AudioDeviceRow Details { get; private set; }
     public ICommand ToggleMute { get; }
+    public ICommand? MakeMainOutput { get; }
+    public bool CanShowQuickOutput => MakeMainOutput is not null && !device.DefaultRoles.HasFlag(DefaultAudioDevicesViewModel.MainRoles);
     public bool CanVolume => !detached && device.State == AudioDeviceState.Active && !volumeUnsupported && device.VolumePercent.HasValue;
     public bool CanMute => !detached && device.State == AudioDeviceState.Active && !muteUnsupported && !muting && device.IsMuted.HasValue;
     public bool HasPendingEdit => draft.HasValue || muting;

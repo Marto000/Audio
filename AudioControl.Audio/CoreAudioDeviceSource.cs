@@ -87,7 +87,7 @@ internal sealed class CoreAudioDeviceSource : IAudioDeviceSource
                 Check(result);
                 try
                 {
-                    var id = ReadId(device);
+                    var id = ReadEndpointId(device);
                     defaults[id] = defaults.GetValueOrDefault(id) | role.App;
                 }
                 finally { Release(device); }
@@ -114,7 +114,7 @@ internal sealed class CoreAudioDeviceSource : IAudioDeviceSource
     private AudioDevice ReadDevice(CoreAudioInterop.IMMDevice device, AudioDirection direction,
         Dictionary<string, AudioDeviceRoles> defaults, HashSet<string> active)
     {
-        var id = ReadId(device);
+        var id = ReadEndpointId(device);
         var state = AudioDeviceState.Unknown;
         TryRead("audio.device.state", () =>
         {
@@ -187,13 +187,6 @@ internal sealed class CoreAudioDeviceSource : IAudioDeviceSource
             Release(service);
             throw;
         }
-    }
-
-    private static string ReadId(CoreAudioInterop.IMMDevice device)
-    {
-        Check(device.GetId(out var id));
-        try { return Marshal.PtrToStringUni(id) ?? throw new COMException("Missing endpoint ID."); }
-        finally { Marshal.FreeCoTaskMem(id); }
     }
 
     private static string? ReadName(CoreAudioInterop.IMMDevice device)

@@ -49,4 +49,36 @@
   <data name="AudioWriteAccessDenied" xml:space="preserve"><value>Windows denegó el acceso para cambiar este ajuste.</value></data>
   <data name="AudioWriteInvalidValue" xml:space="preserve"><value>El volumen debe estar entre 0 y 100 %.</value></data>
   <data name="AudioWriteFailed" xml:space="preserve"><value>No se pudo aplicar el ajuste de audio. Vuelve a intentarlo.</value></data>
+  <data name="DefaultMainOutput" xml:space="preserve"><value>Salida principal</value></data>
+  <data name="DefaultMainInput" xml:space="preserve"><value>Micrófono principal</value></data>
+  <data name="DefaultCommOutput" xml:space="preserve"><value>Salida de comunicaciones</value></data>
+  <data name="DefaultCommInput" xml:space="preserve"><value>Entrada de comunicaciones</value></data>
+  <data name="DefaultConsoleOutput" xml:space="preserve"><value>Salida de consola</value></data>
+  <data name="DefaultMediaOutput" xml:space="preserve"><value>Salida multimedia</value></data>
+  <data name="DefaultConsoleInput" xml:space="preserve"><value>Entrada de consola</value></data>
+  <data name="DefaultMediaInput" xml:space="preserve"><value>Entrada multimedia</value></data>
+  <data name="DefaultAdvanced" xml:space="preserve"><value>Roles individuales</value></data>
+  <data name="DefaultOpenSettings" xml:space="preserve"><value>Configuración de sonido de Windows</value></data>
+  <data name="DefaultQuickOutput" xml:space="preserve"><value>Usar como salida principal</value></data>
+  <data name="DefaultWorking" xml:space="preserve"><value>Consultando o aplicando los dispositivos predeterminados…</value></data>
+  <data name="DefaultChecking" xml:space="preserve"><value>Comprobando si Windows permite cambiar los dispositivos predeterminados…</value></data>
+  <data name="DefaultUnsupported" xml:space="preserve"><value>El cambio directo no está disponible en esta versión de Windows. Usa Configuración de sonido.</value></data>
+  <data name="DefaultAccessDenied" xml:space="preserve"><value>Windows denegó el acceso al cambio directo. Usa Configuración de sonido.</value></data>
+  <data name="DefaultFailed" xml:space="preserve"><value>No se pudo acceder al cambio directo. Puedes actualizar o abrir Configuración de sonido.</value></data>
+  <data name="DefaultSettingsError" xml:space="preserve"><value>No se pudo abrir Configuración de sonido de Windows.</value></data>
+  <data name="DefaultConfirmed" xml:space="preserve"><value>Windows confirmó los roles solicitados.</value></data>
+  <data name="DefaultPartial" xml:space="preserve"><value>Windows confirmó sólo parte de los roles solicitados.</value></data>
+  <data name="DefaultNotConfirmed" xml:space="preserve"><value>No se confirmó el cambio solicitado.</value></data>
+  <data name="DefaultSplit" xml:space="preserve"><value>Consola: {0} · Multimedia: {1}</value></data>
+  <data name="DefaultNone" xml:space="preserve"><value>Sin dispositivo</value></data>
+  <data name="DefaultUnknown" xml:space="preserve"><value>Estado desconocido</value></data>
+  <data name="DefaultRoleResult" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="DefaultResultEffective" xml:space="preserve"><value>{0} · dispositivo efectivo: {1}</value></data>
+  <data name="DefaultRoleApplied" xml:space="preserve"><value>aplicado</value></data>
+  <data name="DefaultRoleAlreadyDefault" xml:space="preserve"><value>ya era el predeterminado</value></data>
+  <data name="DefaultRoleUnavailable" xml:space="preserve"><value>dispositivo no disponible</value></data>
+  <data name="DefaultRoleUnsupported" xml:space="preserve"><value>operación incompatible</value></data>
+  <data name="DefaultRoleAccessDenied" xml:space="preserve"><value>acceso denegado</value></data>
+  <data name="DefaultRoleFailed" xml:space="preserve"><value>error de Windows</value></data>
+  <data name="DefaultRoleUnverified" xml:space="preserve"><value>Windows no confirmó el dispositivo solicitado</value></data>
 </root>
