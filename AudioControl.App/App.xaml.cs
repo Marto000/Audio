@@ -25,7 +25,8 @@ public partial class App : Application
         var monitor = new AudioDeviceMonitor(log.Write);
         var control = new AudioEndpointController(monitor, log.Write);
         var defaultControl = new DefaultAudioDeviceController(log.Write);
-        var shell = new ShellViewModel(store, ApplyTheme, monitor, control, defaultControl, log.Write, Dispatcher);
+        var sessionMonitor = new AudioSessionMonitor(new WindowsAudioProcessResolver(), log.Write);
+        var shell = new ShellViewModel(store, ApplyTheme, monitor, control, defaultControl, sessionMonitor, log.Write, Dispatcher);
         var window = new MainWindow { DataContext = shell };
         MainWindow = window;
 
@@ -40,7 +41,7 @@ public partial class App : Application
             // Let WPF finish dispatching Closing before calling Close again.
             await System.Windows.Threading.Dispatcher.Yield();
             window.IsEnabled = false;
-            try { await shell.AudioDevices.StopAsync(); }
+            try { await Task.WhenAll(shell.AudioDevices.StopAsync(), shell.Mixer.StopAsync()); }
             catch (Exception error) { log.Write("audio.close", error); }
             finally
             {
@@ -50,6 +51,10 @@ public partial class App : Application
         }
 
         window.Closing += CloseWindow;
+        void SyncMixerVisibility() => shell.SetWindowVisible(!closing && window.IsVisible && window.WindowState != WindowState.Minimized);
+        window.IsVisibleChanged += (_, _) => SyncMixerVisibility();
+        window.StateChanged += (_, _) => SyncMixerVisibility();
+        shell.Mixer.Start();
         shell.AudioDevices.Start();
         window.Show();
     }

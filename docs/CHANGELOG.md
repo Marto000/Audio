@@ -1,4 +1,13 @@
-﻿# Historial de cambios
+# Historial de cambios
+
+## Fase 2A
+
+- Mezclador de solo lectura con grupos de aplicaciones, detalles de sesión, iconos, búsqueda y filtros.
+- Monitorización por eventos de sesiones de todas las salidas activas compatibles y medidores al mostrar Mezclador.
+- Resolución local de identidad de procesos, estado mixto de grupos y pruebas de regresión.
+- Investigación para un futuro control de sesiones y enrutamiento por aplicación.
+
+- El usuario confirmó satisfactoriamente las 15 pruebas físicas de 2A.
 
 ## Fase 1C
 

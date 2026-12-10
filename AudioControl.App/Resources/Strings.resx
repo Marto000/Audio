@@ -81,4 +81,33 @@
   <data name="DefaultRoleAccessDenied" xml:space="preserve"><value>acceso denegado</value></data>
   <data name="DefaultRoleFailed" xml:space="preserve"><value>error de Windows</value></data>
   <data name="DefaultRoleUnverified" xml:space="preserve"><value>Windows no confirmó el dispositivo solicitado</value></data>
+  <data name="Mixer" xml:space="preserve"><value>Mezclador</value></data>
+  <data name="MixerDescription" xml:space="preserve"><value>Consulta las sesiones de reproducción. El medidor muestra la señal detectada por separado del estado de la sesión.</value></data>
+  <data name="MixerSearch" xml:space="preserve"><value>Buscar aplicaciones</value></data>
+  <data name="MixerEndpoint" xml:space="preserve"><value>Dispositivo de salida</value></data>
+  <data name="MixerState" xml:space="preserve"><value>Estado de sesión</value></data>
+  <data name="MixerAllEndpoints" xml:space="preserve"><value>Todas las salidas</value></data>
+  <data name="MixerFilterAll" xml:space="preserve"><value>Todas las sesiones</value></data>
+  <data name="MixerFilterActive" xml:space="preserve"><value>Activas</value></data>
+  <data name="MixerFilterInactive" xml:space="preserve"><value>Inactivas</value></data>
+  <data name="MixerFilterExpired" xml:space="preserve"><value>Expiradas</value></data>
+  <data name="MixerLoading" xml:space="preserve"><value>Consultando sesiones de audio…</value></data>
+  <data name="MixerPartial" xml:space="preserve"><value>Windows no pudo consultar o vigilar algunas sesiones. Pulsa Actualizar para volver a intentarlo.</value></data>
+  <data name="MixerEmpty" xml:space="preserve"><value>No hay sesiones que coincidan.</value></data>
+  <data name="MixerSystem" xml:space="preserve"><value>Sonidos del sistema</value></data>
+  <data name="MixerFallbackProcess" xml:space="preserve"><value>Aplicación sin nombre (PID {0})</value></data>
+  <data name="MixerUnknownProcess" xml:space="preserve"><value>Proceso desconocido</value></data>
+  <data name="MixerMultiProcess" xml:space="preserve"><value>Sesión multiproceso ({0} inicial)</value></data>
+  <data name="MixerPid" xml:space="preserve"><value>PID {0}</value></data>
+  <data name="MixerIdentifiers" xml:space="preserve"><value>Sesión: {0} · Instancia: {1}</value></data>
+  <data name="MixerSessionInactive" xml:space="preserve"><value>Inactiva</value></data>
+  <data name="MixerSessionActive" xml:space="preserve"><value>Activa</value></data>
+  <data name="MixerSessionExpired" xml:space="preserve"><value>Expirada</value></data>
+  <data name="MixerSessionUnknown" xml:space="preserve"><value>Estado desconocido</value></data>
+  <data name="MixerMixed" xml:space="preserve"><value>mixto</value></data>
+  <data name="MixerMixedState" xml:space="preserve"><value>Estados mixtos</value></data>
+  <data name="MixerPeak" xml:space="preserve"><value>Señal · {0} %</value></data>
+  <data name="MixerSilent" xml:space="preserve"><value>Sin señal detectada</value></data>
+  <data name="MixerNoMeter" xml:space="preserve"><value>Medidor no disponible</value></data>
+  <data name="MixerCount" xml:space="preserve"><value>{0} sesiones</value></data>
 </root>

@@ -6,4 +6,6 @@ Los nombres, identificadores y estados permanecen en la instantánea de memoria 
 
 Las preferencias usan los permisos heredados del directorio local del usuario. El registro contiene fecha UTC, operación interna, tipo de excepción y HRESULT. Se rota a partir de 256 KiB y se guarda una generación anterior. Si el directorio de registro no se puede escribir, el código intenta emitir la entrada en la salida de depuración. Las excepciones no controladas se registran y conservan el comportamiento normal de terminación de .NET.
 
+El Mezclador de 2A consulta sesiones de salidas activas y niveles de pico. Carece de operaciones de escritura y no abre flujos de captura. Para identificar procesos usa permisos de consulta limitada y, cuando están disponibles, de espera para detectar su cierre. Los nombres, claves e iconos se mantienen en memoria. El registro no incluye rutas de ejecutables, nombres de usuario, PID ni identificadores de sesión. El lector de iconos usa ejecutables de unidades locales fijas y alternativas genéricas para los demás casos. No se conserva un historial de aplicaciones.
+
 Las pruebas usan directorios temporales con nombres únicos. Antes de distribuir, revisa los avisos de licencia, el resultado de auditoría de NuGet y qué datos añade cada fase.

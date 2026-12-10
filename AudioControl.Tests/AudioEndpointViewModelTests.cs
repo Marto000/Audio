@@ -373,6 +373,81 @@ public sealed class AudioEndpointViewModelTests
         _ => key
     };
 
+    [Fact]
+    public Task MixerSearchAndFiltersKeepOnlyMatchingSessions() => OnDispatcher(async dispatcher =>
+    {
+        var monitor = new FakeSessionMonitor();
+        var mixer = new MixerViewModel(monitor, MixerTranslation, Rethrow, dispatcher);
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        mixer.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(MixerViewModel.Groups) && mixer.Groups.Count == 2)
+                ready.TrySetResult();
+        };
+        var first = AudioSessionGroupingTests.Session("one");
+        var second = AudioSessionGroupingTests.Session("two", "b", state: AudioStreamState.Inactive);
+        var other = AudioSessionGroupingTests.Session("three", "b", key: "another", name: "Other", volume: null, muted: null);
+        mixer.SetEndpoints(new([
+            Output with { Id = "a", Name = "Speakers" },
+            Output with { Id = "b", Name = "Headphones" },
+            Output with { Id = "unplugged", State = AudioDeviceState.Disconnected },
+            Output with { Id = "mic", Direction = AudioDirection.Input }
+        ]));
+        mixer.Start();
+        try
+        {
+            monitor.Publish(new(new([first, second, other]), new Dictionary<AudioSessionKey, int>()));
+            await ready.Task;
+            Assert.Equal(3, mixer.EndpointOptions.Count);
+            Assert.All(mixer.EndpointOptions, option => Assert.Equal(option.Name, option.ToString()));
+            Assert.All(mixer.StateOptions, option => Assert.Equal(option.Name, option.ToString()));
+            mixer.Search = "player";
+            Assert.Equal(2, Assert.Single(mixer.Groups).Sessions.Count);
+            mixer.StateFilter = AudioSessionFilter.Inactive;
+            var group = Assert.Single(mixer.Groups);
+            Assert.Equal("b", Assert.Single(group.Sessions).Key.EndpointId);
+            mixer.EndpointFilter = "a";
+            Assert.Empty(mixer.Groups);
+            Assert.Equal("MixerEmpty", mixer.Empty);
+            mixer.Refresh.Execute(null);
+            Assert.Equal(1, monitor.Refreshes);
+        }
+        finally { await mixer.StopAsync(); }
+    });
+
+    [Fact]
+    public Task MixerMetersFollowNavigationAndWindowVisibilityWithoutAudioWrites() => OnDispatcher(async dispatcher =>
+    {
+        var monitor = new FakeSessionMonitor();
+        var endpointControl = new FakeControl();
+        var defaults = new FakeDefaults();
+        var shell = new ShellViewModel(new FakePreferences(), _ => { }, new FakeMonitor(), endpointControl,
+            defaults, monitor, Rethrow, dispatcher);
+        shell.Mixer.Start();
+        try
+        {
+            shell.SetWindowVisible(true);
+            Assert.Empty(monitor.MeterChanges);
+            shell.OpenMixer.Execute(null);
+            shell.SetWindowVisible(false);
+            shell.SetWindowVisible(true);
+            shell.OpenSettings.Execute(null);
+            Assert.Equal(new[] { true, false, true, false }, monitor.MeterChanges);
+            Assert.Empty(endpointControl.Writes);
+            Assert.Equal(0, endpointControl.MuteWrites);
+            Assert.Empty(defaults.Writes);
+            Assert.Equal(1, monitor.Observations);
+        }
+        finally { await shell.Mixer.StopAsync(); }
+    });
+
+    private static string MixerTranslation(string key) => key switch
+    {
+        "AudioVolume" or "AudioMute" or "MixerPid" or "MixerPeak" => "{0}",
+        "MixerIdentifiers" => "{0} / {1}",
+        _ => key
+    };
+
     private static void Rethrow(string _, Exception error) => throw new InvalidOperationException("Unexpected test failure", error);
 
     private static AudioEndpointRowViewModel CreateRow(FakeControl control, Dispatcher dispatcher) =>
@@ -472,6 +547,30 @@ public sealed class AudioEndpointViewModelTests
         {
             Writes.Add((id, direction, roles));
             return Task.FromResult(Result ?? new DefaultDeviceChangeResult([], Support));
+        }
+    }
+
+    private sealed class FakePreferences : IPreferencesStore
+    {
+        public UserPreferences Load() => new();
+        public void Save(UserPreferences preferences) { }
+    }
+
+    private sealed class FakeSessionMonitor : IAudioSessionMonitor
+    {
+        private readonly Channel<AudioMixerSnapshot> updates = Channel.CreateUnbounded<AudioMixerSnapshot>();
+        public int Refreshes { get; private set; }
+        public int Observations { get; private set; }
+        public List<bool> MeterChanges { get; } = [];
+
+        public void Publish(AudioMixerSnapshot value) => updates.Writer.TryWrite(value);
+        public void Refresh() => Refreshes++;
+        public void SetEndpoints(IReadOnlyList<AudioSessionEndpoint> endpoints) { }
+        public void SetMeteringEnabled(bool enabled) => MeterChanges.Add(enabled);
+        public IAsyncEnumerable<AudioMixerSnapshot> WatchAsync(CancellationToken token)
+        {
+            Observations++;
+            return updates.Reader.ReadAllAsync(token);
         }
     }
 

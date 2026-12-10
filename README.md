@@ -1,4 +1,4 @@
-﻿# AudioControl
+# AudioControl
 
 Aplicación de escritorio propietaria para Windows 11 x64. **Inicio** permite cambiar la entrada y la salida principales, elegir dispositivos de comunicaciones y gestionar roles individuales. Conserva el control de volumen y silencio de las entradas y salidas activas compatibles. Los dispositivos inactivos están en secciones desplegables. La información emergente de cada dispositivo muestra su identificador de Windows.
 
@@ -7,6 +7,8 @@ Usa **Tab** para enfocar los controles. En un deslizador, las flechas cambian el
 **Salida principal** y **Micrófono principal** solicitan juntos los roles Consola y Multimedia. Los selectores de comunicaciones y **Roles individuales** operan sobre un solo rol. En una tarjeta de salida activa, **Usar como salida principal** aplica ambos roles con una pulsación. Los encabezados muestran los dispositivos que informa Windows. Si los roles principales apuntan a dispositivos distintos, aparecen ambos.
 
 El cambio directo usa la interfaz privada IPolicyConfig, que Windows puede modificar o retirar. Si el cambio directo no está disponible o falla, **Configuración de sonido de Windows** abre la página oficial. Los controles de volumen y silencio siguen disponibles.
+
+**Mezclador** muestra las sesiones de reproducción de todas las salidas activas compatibles. Puedes buscar por aplicación o PID, filtrar por salida y estado y desplegar cada grupo para ver sus sesiones, procesos e identificadores. El volumen y el silencio son informativos. Una sesión activa puede permanecer sin señal. El medidor muestra el pico normalizado cuando Windows lo ofrece y se suspende al salir de Mezclador o minimizar la ventana.
 
 ## Desarrollo
 
@@ -49,6 +51,16 @@ Con la reproducción pausada y a un nivel bajo, anota el porcentaje de una salid
 
 La comprobación automatizada con Windows se limita a activar y liberar COM, consultar los roles y observar la interfaz. El usuario confirmó satisfactoriamente las 13 pruebas físicas de 1C.
 
+### Validación manual de 2A
+
+1. Abre **Mezclador** y prueba el buscador, los filtros y **Actualizar**. Despliega un grupo con varias sesiones y comprueba su salida, PID, estado, volumen y silencio. Las ayudas de las filas muestran los identificadores que devuelve Windows.
+2. En una sesión de prueba que controles, abre una aplicación y empieza una reproducción a nivel seguro. Comprueba que aparece por notificación y que el medidor responde. Haz una pausa y observa por separado el estado de sesión y el nivel de señal.
+3. Repite con dos aplicaciones y, si están disponibles, dos salidas ya asignadas desde Windows. Comprueba los grupos multisesión y sus estados mixtos. Puedes usar el mezclador de Windows para variar el volumen o el silencio y verificar la sincronización de AudioControl.
+4. Cierra la aplicación de prueba y observa la expiración o retirada de la sesión. Desconecta y reconecta una salida prescindible. Comprueba que su lista se retira y vuelve a aparecer según lo que Windows exponga.
+5. Cambia a Inicio o minimiza la ventana y vuelve al Mezclador. Los medidores quedan suspendidos fuera de una ventana visible y se reanudan al regresar.
+
+La integración automatizada observa las sesiones ya existentes. El usuario confirmó satisfactoriamente las 15 pruebas físicas de 2A.
+
 ### Resultados de la fase 1B
 
 - Restauración bloqueada y compilación Release correctas. 46 pruebas automatizadas superadas.
@@ -61,6 +73,12 @@ La comprobación automatizada con Windows se limita a activar y liberar COM, con
 - Restauración bloqueada y compilación Release correctas. 76 pruebas automatizadas superadas, incluidas las regresiones de silenciamiento.
 - En Windows 11 x64, compilación 26300, el adaptador activó IPolicyConfig y consultó los seis roles de entrada y salida sin escribir ninguna preferencia. El monitor enumeró 101 endpoints y no emitió instantáneas espontáneas en 10 segundos.
 - Con Inicio abierto, tras 12 segundos de estabilización y durante 10 segundos de medición, la compilación final registró 144,1 MiB residentes, 109,3 MiB privados y 500 ms de CPU. La referencia de 1B con el mismo procedimiento fue 131,2 MiB residentes, 103,8 MiB privados y 0 ms de CPU medidos. Una primera muestra de 1C registró 169,1 MiB residentes, 132,1 MiB privados y 1.016 ms de CPU. Son muestras puntuales del proceso WPF.
+
+### Resultados de la fase 2A
+
+- Restauración bloqueada y compilación Release correctas. 98 pruebas automatizadas superadas.
+- La integración pasiva encontró 13 sesiones en seis salidas activas, agrupadas en seis grupos. Se verificaron los identificadores, volumen, silencio, nombres disponibles, iconos, filtros, actualización manual y cierre. Una sesión preexistente mostró señal.
+- Tras 12 segundos de estabilización y durante 10 segundos de medición, Inicio con medidores suspendidos registró 149,6 MiB residentes, 114,0 MiB privados y 0 ms de CPU. Mezclador visible con señal preexistente registró 173,3 MiB residentes, 132,3 MiB privados y 15,6 ms de CPU. La referencia de 1C era 144,1 MiB, 109,3 MiB y 500 ms. Son muestras puntuales. No se interrumpió la reproducción existente para obtener una muestra de silencio del sistema.
 
 ## Documentación
 

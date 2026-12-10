@@ -36,6 +36,8 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    public event Action<AudioDeviceSnapshot>? SnapshotChanged;
+
     public ICommand Refresh { get; }
     public string RefreshLabel => translate("AudioRefresh");
     public string FeaturedHeading => translate("AudioFeatured");
@@ -117,6 +119,7 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
                 await dispatcher.InvokeAsync(() =>
                 {
                     snapshot = update;
+                    SnapshotChanged?.Invoke(update);
                     refreshing = false;
                     UpdateLanguage();
                 }, DispatcherPriority.Background, token).Task.ConfigureAwait(false);
@@ -137,6 +140,7 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
     private void MarkUnavailable()
     {
         snapshot = new([], AudioReadIssues.Unavailable);
+        SnapshotChanged?.Invoke(snapshot);
         refreshing = false;
         UpdateLanguage();
     }

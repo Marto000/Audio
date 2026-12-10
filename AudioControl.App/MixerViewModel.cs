@@ -1,0 +1,386 @@
+﻿using System.ComponentModel;
+using System.IO;
+using System.Windows.Input;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using AudioControl.Core;
+
+namespace AudioControl.App;
+
+internal sealed class MixerViewModel : INotifyPropertyChanged
+{
+    private static readonly IReadOnlyDictionary<AudioSessionKey, int> NoPeaks = new Dictionary<AudioSessionKey, int>();
+    private readonly IAudioSessionMonitor monitor;
+    private readonly Func<string, string> translate;
+    private readonly Action<string, Exception> report;
+    private readonly Dispatcher dispatcher;
+    private readonly CancellationTokenSource lifetime = new();
+    private readonly Dictionary<AudioSessionGroupKey, MixerGroupRow> rows = new();
+    private AudioSessionInventory? inventory;
+    private IReadOnlyDictionary<AudioSessionKey, int> peaks = NoPeaks;
+    private AudioSessionEndpoint[] endpoints = [];
+    private Task? watch;
+    private bool visible;
+    private bool refreshing = true;
+    private string search = "";
+    private string endpointFilter = "";
+    private AudioSessionFilter stateFilter;
+
+    public MixerViewModel(IAudioSessionMonitor monitor, Func<string, string> translate,
+        Action<string, Exception> report, Dispatcher dispatcher)
+    {
+        this.monitor = monitor;
+        this.translate = translate;
+        this.report = report;
+        this.dispatcher = dispatcher;
+        Refresh = new UiCommand(() =>
+        {
+            refreshing = true;
+            Changed(nameof(Status));
+            if (watch is null || watch.IsCompleted)
+                Start();
+            else
+                monitor.Refresh();
+        });
+        UpdateLanguage();
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public ICommand Refresh { get; }
+    public string SearchLabel => translate("MixerSearch");
+    public string EndpointLabel => translate("MixerEndpoint");
+    public string StateLabel => translate("MixerState");
+    public string RefreshLabel => translate("AudioRefresh");
+    public string Status => refreshing ? translate("MixerLoading") : inventory?.HasErrors == true ? translate("MixerPartial") : "";
+    public string Empty => inventory is not null && Groups.Count == 0 ? translate("MixerEmpty") : "";
+    public IReadOnlyList<MixerEndpointOption> EndpointOptions { get; private set; } = [];
+    public IReadOnlyList<MixerStateOption> StateOptions { get; private set; } = [];
+    public IReadOnlyList<MixerGroupRow> Groups { get; private set; } = [];
+
+    public string Search
+    {
+        get => search;
+        set
+        {
+            if (search == value)
+                return;
+            search = value;
+            UpdateGroups();
+        }
+    }
+
+    public string EndpointFilter
+    {
+        get => endpointFilter;
+        set
+        {
+            if (endpointFilter == (value ?? ""))
+                return;
+            endpointFilter = value ?? "";
+            UpdateGroups();
+        }
+    }
+
+    public AudioSessionFilter StateFilter
+    {
+        get => stateFilter;
+        set
+        {
+            if (stateFilter == value)
+                return;
+            stateFilter = value;
+            UpdateGroups();
+        }
+    }
+
+    public void Start() => watch = WatchAsync(lifetime.Token);
+
+    public async Task StopAsync()
+    {
+        monitor.SetMeteringEnabled(false);
+        lifetime.Cancel();
+        try
+        {
+            if (watch is not null)
+                await watch;
+        }
+        finally { lifetime.Dispose(); }
+    }
+
+    public void SetVisible(bool value)
+    {
+        if (visible == value)
+            return;
+
+        visible = value;
+        monitor.SetMeteringEnabled(value);
+        if (!value)
+            ApplyPeaks(NoPeaks);
+    }
+
+    public void SetEndpoints(AudioDeviceSnapshot snapshot)
+    {
+        var next = snapshot.Devices
+            .Where(device => device.Direction == AudioDirection.Output && device.State == AudioDeviceState.Active)
+            .Select(device => new AudioSessionEndpoint(device.Id, device.Name ?? ""))
+            .OrderBy(device => device.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(device => device.Id, StringComparer.Ordinal).ToArray();
+        if (endpoints.SequenceEqual(next))
+            return;
+
+        endpoints = next;
+        monitor.SetEndpoints(next);
+        UpdateEndpointOptions();
+    }
+
+    public void UpdateLanguage()
+    {
+        StateOptions = Enum.GetValues<AudioSessionFilter>().Select(state => new MixerStateOption(state,
+            translate($"MixerFilter{state}"))).ToArray();
+        UpdateEndpointOptions();
+        Changed(null);
+    }
+
+    private void UpdateEndpointOptions()
+    {
+        var previousFilter = endpointFilter;
+        EndpointOptions = [new("", translate("MixerAllEndpoints")), .. endpoints.Select(endpoint =>
+            new MixerEndpointOption(endpoint.Id, string.IsNullOrWhiteSpace(endpoint.Name) ? translate("AudioUnnamed") : endpoint.Name))];
+        // Setting ItemsSource can clear a ComboBox selection. Restore a still valid filter.
+        endpointFilter = previousFilter;
+        Changed(nameof(EndpointOptions));
+        endpointFilter = endpoints.Any(endpoint => endpoint.Id == previousFilter) ? previousFilter : "";
+        Changed(nameof(EndpointFilter));
+        UpdateGroups();
+    }
+
+    private async Task WatchAsync(CancellationToken token)
+    {
+        try
+        {
+            await foreach (var update in monitor.WatchAsync(token).ConfigureAwait(false))
+                await dispatcher.InvokeAsync(() => Apply(update), DispatcherPriority.Background, token).Task.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            report("ui.audio.sessions", error);
+            try
+            {
+                await dispatcher.InvokeAsync(() => Apply(new(new([], HasErrors: true), NoPeaks)),
+                    DispatcherPriority.Background, token).Task.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        }
+    }
+
+    private void Apply(AudioMixerSnapshot update)
+    {
+        if (refreshing)
+        {
+            refreshing = false;
+            Changed(nameof(Status));
+        }
+
+        if (!ReferenceEquals(inventory, update.Inventory))
+        {
+            inventory = update.Inventory;
+            UpdateGroups();
+            Changed(nameof(Status));
+        }
+
+        ApplyPeaks(visible ? update.Peaks : NoPeaks);
+    }
+
+    private void ApplyPeaks(IReadOnlyDictionary<AudioSessionKey, int> values)
+    {
+        peaks = values;
+        foreach (var group in Groups)
+            group.UpdatePeaks(values);
+    }
+
+    private void UpdateGroups()
+    {
+        var sessions = inventory?.Sessions ?? [];
+        var keys = AudioSessionGrouping.Build(sessions).Select(group => group.Key).ToHashSet();
+        foreach (var key in rows.Keys.Where(key => !keys.Contains(key)).ToArray())
+            rows.Remove(key);
+
+        var filter = string.IsNullOrEmpty(endpointFilter) ? null : endpointFilter;
+        var query = search.Trim();
+        var groups = new List<MixerGroupRow>();
+        foreach (var group in AudioSessionGrouping.Build(sessions.Where(session => AudioSessionGrouping.Matches(session, filter, stateFilter))))
+        {
+            var name = SessionName(group.Sessions[0]);
+            if (query.Length > 0 && !name.Contains(query, StringComparison.CurrentCultureIgnoreCase) &&
+                !group.Sessions.Any(session => SessionName(session).Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+                    session.ProcessId?.ToString() == query))
+                continue;
+
+            if (!rows.TryGetValue(group.Key, out var row))
+                rows.Add(group.Key, row = new MixerGroupRow(translate));
+
+            row.Update(group, name, group.Sessions.Select(CreateSessionRow).ToArray(), EndpointName);
+            row.UpdatePeaks(peaks);
+            groups.Add(row);
+        }
+
+        Groups = groups.OrderBy(group => group.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+        Changed(nameof(Groups));
+        Changed(nameof(Empty));
+    }
+
+    private MixerSessionRow CreateSessionRow(AudioSession session)
+    {
+        var pid = session.ProcessId is uint id ? string.Format(translate("MixerPid"), id) : translate("MixerUnknownProcess");
+        if (session.IsMultiProcess)
+            pid = string.Format(translate("MixerMultiProcess"), pid);
+
+        return new MixerSessionRow(session.Key, EndpointName(session), pid,
+            MixerGroupRow.VolumeText(translate, session.VolumePercent, false),
+            MixerGroupRow.MuteText(translate, session.IsMuted, false),
+            translate($"MixerSession{session.State}"),
+            string.Format(translate("MixerIdentifiers"), session.SessionId ?? "—", session.InstanceId ?? "—"),
+            translate);
+    }
+
+    private string SessionName(AudioSession session)
+    {
+        if (session.IsSystemSound)
+            return translate("MixerSystem");
+        if (!string.IsNullOrWhiteSpace(session.Application?.Name))
+            return session.Application.Name;
+        if (!string.IsNullOrWhiteSpace(session.DisplayName))
+            return session.DisplayName;
+
+        return session.ProcessId is uint pid && pid != 0
+            ? string.Format(translate("MixerFallbackProcess"), pid)
+            : translate("MixerUnknownProcess");
+    }
+
+    private string EndpointName(AudioSession session) =>
+        string.IsNullOrWhiteSpace(session.EndpointName) ? translate("AudioUnnamed") : session.EndpointName;
+
+    private void Changed(string? property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
+}
+
+// WPF list-item automation can use the item's string representation as its accessible name.
+internal sealed record MixerEndpointOption(string Id, string Name)
+{
+    public override string ToString() => Name;
+}
+
+internal sealed record MixerStateOption(AudioSessionFilter Value, string Name)
+{
+    public override string ToString() => Name;
+}
+
+internal class MixerMeterRow(Func<string, string> translate) : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler? PropertyChanged;
+    private int? peak;
+    protected Func<string, string> Translate { get; } = translate;
+    public bool HasPeak => peak.HasValue;
+    public int Peak => peak ?? 0;
+    public string Activity => peak switch
+    {
+        > 0 => string.Format(Translate("MixerPeak"), peak),
+        0 => Translate("MixerSilent"),
+        _ => Translate("MixerNoMeter")
+    };
+
+    public void SetPeak(int? value)
+    {
+        if (peak == value)
+            return;
+        peak = value;
+        Changed(null);
+    }
+
+    protected void Changed(string? property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
+}
+
+internal sealed class MixerSessionRow(AudioSessionKey key, string endpoint, string process, string volume, string mute,
+    string state, string identifiers, Func<string, string> translate) : MixerMeterRow(translate)
+{
+    public AudioSessionKey Key { get; } = key;
+    public string Endpoint { get; } = endpoint;
+    public string Process { get; } = process;
+    public string Volume { get; } = volume;
+    public string Mute { get; } = mute;
+    public string State { get; } = state;
+    public string Identifiers { get; } = identifiers;
+}
+
+internal sealed class MixerGroupRow(Func<string, string> translate) : MixerMeterRow(translate)
+{
+    private AudioSessionGroup? group;
+    private ReadOnlyMemory<byte> iconBytes;
+    public bool IsExpanded { get; set; }
+    public string Name { get; private set; } = "";
+    public string Endpoints { get; private set; } = "";
+    public string Volume { get; private set; } = "";
+    public string Mute { get; private set; } = "";
+    public string State { get; private set; } = "";
+    public string Count { get; private set; } = "";
+    public BitmapSource? Icon { get; private set; }
+    public IReadOnlyList<MixerSessionRow> Sessions { get; private set; } = [];
+
+    public void Update(AudioSessionGroup model, string name, IReadOnlyList<MixerSessionRow> sessions,
+        Func<AudioSession, string> endpointName)
+    {
+        group = model;
+        Name = name;
+        Endpoints = string.Join(", ", model.Sessions.Select(endpointName).Distinct());
+        var volume = model.Volume;
+        var mute = model.Mute;
+        var state = model.State;
+        Volume = VolumeText(Translate, volume.Value, volume.IsMixed);
+        Mute = MuteText(Translate, mute.Value, mute.IsMixed);
+        State = state.IsMixed ? Translate("MixerMixedState") : Translate($"MixerSession{state.Value}");
+        Count = sessions.Count > 1 ? string.Format(Translate("MixerCount"), sessions.Count) : "";
+        Sessions = sessions;
+        var bytes = model.Sessions.Select(session => session.Application?.Icon ?? default)
+            .FirstOrDefault(candidate => !candidate.IsEmpty);
+        if (!iconBytes.Equals(bytes))
+        {
+            iconBytes = bytes;
+            Icon = DecodeIcon(bytes);
+        }
+
+        Changed(null);
+    }
+
+    public void UpdatePeaks(IReadOnlyDictionary<AudioSessionKey, int> values)
+    {
+        SetPeak(group?.Peak(values));
+        foreach (var session in Sessions)
+            session.SetPeak(values.TryGetValue(session.Key, out var peak) ? peak : null);
+    }
+
+    internal static string VolumeText(Func<string, string> translate, int? percent, bool mixed) =>
+        string.Format(translate("AudioVolume"), mixed ? translate("MixerMixed") :
+            percent is int value ? $"{value} %" : translate("AudioNotAvailable"));
+
+    internal static string MuteText(Func<string, string> translate, bool? muted, bool mixed) =>
+        string.Format(translate("AudioMute"), mixed ? translate("MixerMixed") :
+            muted is bool value ? translate(value ? "AudioMuted" : "AudioUnmuted") : translate("AudioNotAvailable"));
+
+    private static BitmapSource? DecodeIcon(ReadOnlyMemory<byte> bytes)
+    {
+        if (bytes.IsEmpty)
+            return null;
+
+        try
+        {
+            using var stream = new MemoryStream(bytes.ToArray());
+            var bitmap = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+            bitmap.Freeze();
+            return bitmap;
+        }
+        catch (Exception error) when (error is FileFormatException or IOException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+}
