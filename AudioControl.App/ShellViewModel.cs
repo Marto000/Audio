@@ -4,6 +4,7 @@ using System.IO;
 using System.Resources;
 using System.Text.Json;
 using System.Windows.Input;
+using System.Windows.Threading;
 using AudioControl.Core;
 
 namespace AudioControl.App;
@@ -17,12 +18,14 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     private bool showSettings;
     private bool saveFailed;
 
-    public ShellViewModel(IPreferencesStore store, Action<AppTheme> applyTheme)
+    public ShellViewModel(IPreferencesStore store, Action<AppTheme> applyTheme, IAudioDeviceMonitor monitor,
+        Action<string, Exception> report, Dispatcher dispatcher)
     {
         this.store = store;
         this.applyTheme = applyTheme;
         preferences = store.Load();
         applyTheme(preferences.Theme);
+        AudioDevices = new AudioDevicesViewModel(monitor, Translate, report, dispatcher);
 
         OpenHome = new UiCommand(() => Navigate(false));
         OpenSettings = new UiCommand(() => Navigate(true));
@@ -34,6 +37,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    public AudioDevicesViewModel AudioDevices { get; }
     public ICommand OpenHome { get; }
     public ICommand OpenSettings { get; }
     public ICommand UseSpanish { get; }
@@ -70,7 +74,10 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
             if (preferences.Theme != change.Theme)
                 applyTheme(change.Theme);
 
+            var languageChanged = preferences.Language != change.Language;
             preferences = change;
+            if (languageChanged)
+                AudioDevices.UpdateLanguage();
             saveFailed = false;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
@@ -82,11 +89,4 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     }
 
     private void Refresh() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
-
-    private sealed class UiCommand(Action execute) : ICommand
-    {
-        public event EventHandler? CanExecuteChanged { add { } remove { } }
-        public bool CanExecute(object? parameter) => true;
-        public void Execute(object? parameter) => execute();
-    }
 }

@@ -1,6 +1,8 @@
 ﻿# AudioControl
 
-Aplicación de escritorio propietaria para Windows 11 x64. La fase 0 ofrece una ventana WPF con navegación y preferencias locales de idioma y tema. Los controles de audio se incorporarán en fases posteriores.
+Aplicación de escritorio propietaria para Windows 11 x64. En la fase 1A, **Inicio** muestra las entradas y salidas que Windows expone, su estado, los roles predeterminados y, cuando están disponibles, el volumen y el silencio. Los endpoints inactivos se pueden desplegar por separado. El identificador de Windows está en la información emergente de cada dispositivo.
+
+La lista se actualiza con las notificaciones de Windows. **Actualizar** vuelve a consultar el inventario. Si faltan datos o alguna suscripción no está disponible, la aplicación muestra el estado y vuelve a intentar la lectura. El volumen y el silencio son informativos.
 
 ## Desarrollo
 
@@ -14,6 +16,10 @@ dotnet run --project AudioControl.App/AudioControl.App.csproj -c Release --no-bu
 ```
 
 En **Preferencias** puedes cambiar el idioma (español o inglés) y el tema (claro u oscuro). El cambio se guarda en `%LOCALAPPDATA%\AudioControl\preferences.json`. Los errores se registran en `%LOCALAPPDATA%\AudioControl\logs`. Si las preferencias faltan o no se pueden leer, se usa español y tema claro.
+
+## Verificación
+
+Las pruebas de `dotnet test` usan un origen de dispositivos simulado. Para una comprobación de integración de solo lectura, abre Inicio en Windows, compara ambas listas con Configuración de sonido, comprueba los roles mostrados, despliega los dispositivos inactivos y pulsa Actualizar. Los cambios externos de volumen, silencio y roles, y la conexión y desconexión física, requieren una sesión de verificación con hardware y autorización para efectuar esos cambios.
 
 ## Documentación
 

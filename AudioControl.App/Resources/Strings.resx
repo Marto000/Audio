@@ -6,11 +6,36 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
   <data name="Home" xml:space="preserve"><value>Inicio</value></data>
   <data name="Settings" xml:space="preserve"><value>Preferencias</value></data>
-  <data name="HomeDescription" xml:space="preserve"><value>La gestión de dispositivos y aplicaciones está prevista para las próximas fases.</value></data>
+  <data name="HomeDescription" xml:space="preserve"><value>Consulta los dispositivos de audio que reconoce Windows.</value></data>
   <data name="SettingsDescription" xml:space="preserve"><value>Los cambios se guardan en este equipo.</value></data>
   <data name="Language" xml:space="preserve"><value>Idioma</value></data>
   <data name="Theme" xml:space="preserve"><value>Tema</value></data>
   <data name="Light" xml:space="preserve"><value>Claro</value></data>
   <data name="Dark" xml:space="preserve"><value>Oscuro</value></data>
   <data name="SaveError" xml:space="preserve"><value>No se pudieron guardar las preferencias.</value></data>
+  <data name="AudioRefresh" xml:space="preserve"><value>Actualizar</value></data>
+  <data name="AudioLoading" xml:space="preserve"><value>Consultando dispositivos de audio…</value></data>
+  <data name="AudioUnavailable" xml:space="preserve"><value>No se pudo acceder a los dispositivos de audio. Vuelve a pulsar Actualizar para intentarlo de nuevo.</value></data>
+  <data name="AudioPartial" xml:space="preserve"><value>Algunos datos de los dispositivos no están disponibles. AudioControl volverá a consultarlos automáticamente.</value></data>
+  <data name="AudioPolling" xml:space="preserve"><value>Windows no pudo activar todas las notificaciones. Los dispositivos se consultan periódicamente.</value></data>
+  <data name="AudioOutputs" xml:space="preserve"><value>Dispositivos de salida</value></data>
+  <data name="AudioInputs" xml:space="preserve"><value>Dispositivos de entrada</value></data>
+  <data name="AudioNoOutputs" xml:space="preserve"><value>No hay dispositivos de salida activos.</value></data>
+  <data name="AudioNoInputs" xml:space="preserve"><value>No hay dispositivos de entrada activos.</value></data>
+  <data name="AudioUnnamed" xml:space="preserve"><value>Dispositivo sin nombre</value></data>
+  <data name="AudioStateActive" xml:space="preserve"><value>Activo</value></data>
+  <data name="AudioStateDisabled" xml:space="preserve"><value>Deshabilitado</value></data>
+  <data name="AudioStateDisconnected" xml:space="preserve"><value>Desconectado</value></data>
+  <data name="AudioStateNotPresent" xml:space="preserve"><value>No presente</value></data>
+  <data name="AudioStateUnknown" xml:space="preserve"><value>Estado desconocido</value></data>
+  <data name="RoleConsole" xml:space="preserve"><value>Consola</value></data>
+  <data name="RoleMultimedia" xml:space="preserve"><value>Multimedia</value></data>
+  <data name="RoleCommunications" xml:space="preserve"><value>Comunicaciones</value></data>
+  <data name="AudioDefault" xml:space="preserve"><value>Predeterminado · {0}</value></data>
+  <data name="AudioVolume" xml:space="preserve"><value>Volumen · {0}</value></data>
+  <data name="AudioMute" xml:space="preserve"><value>Silencio · {0}</value></data>
+  <data name="AudioMuted" xml:space="preserve"><value>activado</value></data>
+  <data name="AudioUnmuted" xml:space="preserve"><value>desactivado</value></data>
+  <data name="AudioNotAvailable" xml:space="preserve"><value>no disponible</value></data>
+  <data name="AudioInactive" xml:space="preserve"><value>Dispositivos inactivos ({0})</value></data>
 </root>

@@ -1,9 +1,11 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <IsTestProject>true</IsTestProject>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../AudioControl.Audio/AudioControl.Audio.csproj" />
     <ProjectReference Include="../AudioControl.Infrastructure/AudioControl.Infrastructure.csproj" />
     <ProjectReference Include="../AudioControl.Core/AudioControl.Core.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

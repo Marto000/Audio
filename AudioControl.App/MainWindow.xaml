@@ -6,6 +6,14 @@
         Background="{DynamicResource BackgroundBrush}" Foreground="{DynamicResource TextBrush}">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanVisibility" />
+        <Style x:Key="OptionalText" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
         <Style TargetType="Button">
             <Setter Property="Padding" Value="14,8" />
             <Setter Property="Margin" Value="0,0,8,8" />
@@ -14,6 +22,23 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
         </Style>
+        <DataTemplate x:Key="DeviceCard">
+            <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,8"
+                    ToolTip="{Binding Id}" AutomationProperties.HelpText="{Binding Id}">
+                <StackPanel>
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding DefaultRoles}" Style="{StaticResource OptionalText}"
+                               Foreground="{DynamicResource AccentBrush}" />
+                    <WrapPanel Margin="0,4,0,0">
+                        <TextBlock Text="{Binding State}" Margin="0,0,12,0" />
+                        <TextBlock Text="{Binding Volume}" Margin="0,0,12,0"
+                                   Foreground="{DynamicResource MutedBrush}" />
+                        <TextBlock Text="{Binding Mute}" Foreground="{DynamicResource MutedBrush}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
     </Window.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
@@ -34,6 +59,50 @@
                 <TextBlock Text="{Binding Heading}" FontSize="32" FontWeight="SemiBold" />
                 <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,8,0,24"
                            Foreground="{DynamicResource MutedBrush}" />
+                <StackPanel DataContext="{Binding AudioDevices}">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding DataContext.ShowSettings, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <Button Content="{Binding RefreshLabel}" Command="{Binding Refresh}"
+                            HorizontalAlignment="Left" />
+                    <TextBlock Text="{Binding Status}" Style="{StaticResource OptionalText}"
+                               Margin="0,6,0,16" Foreground="{DynamicResource MutedBrush}"
+                               AutomationProperties.LiveSetting="Polite" />
+                    <ItemsControl ItemsSource="{Binding Sections}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,12,0,16">
+                                    <TextBlock Text="{Binding Heading}" FontSize="20" FontWeight="SemiBold"
+                                               Margin="0,0,0,8" />
+                                    <TextBlock Text="{Binding Empty}" Style="{StaticResource OptionalText}"
+                                               Foreground="{DynamicResource MutedBrush}" />
+                                    <ItemsControl ItemsSource="{Binding Active}" ItemTemplate="{StaticResource DeviceCard}" />
+                                    <Expander Header="{Binding InactiveLabel}" AutomationProperties.Name="{Binding InactiveLabel}"
+                                              Foreground="{DynamicResource TextBrush}"
+                                              Visibility="{Binding HasInactive, Converter={StaticResource BooleanVisibility}}">
+                                        <ItemsControl ItemTemplate="{StaticResource DeviceCard}" Margin="0,8,0,0">
+                                            <ItemsControl.Style>
+                                                <Style TargetType="ItemsControl">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsExpanded, RelativeSource={RelativeSource AncestorType=Expander}}" Value="True">
+                                                            <Setter Property="ItemsSource" Value="{Binding Inactive}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </ItemsControl.Style>
+                                        </ItemsControl>
+                                    </Expander>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
                 <Border Visibility="{Binding ShowSettings, Converter={StaticResource BooleanVisibility}}"
                         Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
                         BorderThickness="1" CornerRadius="10" Padding="20">

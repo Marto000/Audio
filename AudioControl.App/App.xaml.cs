@@ -1,4 +1,5 @@
 ﻿using System.Windows;
+using AudioControl.Audio;
 using AudioControl.Core;
 using AudioControl.Infrastructure;
 
@@ -21,8 +22,34 @@ public partial class App : Application
         };
 
         IPreferencesStore store = new JsonPreferencesStore(directory, log);
-        MainWindow = new MainWindow { DataContext = new ShellViewModel(store, ApplyTheme) };
-        MainWindow.Show();
+        var monitor = new AudioDeviceMonitor(log.Write);
+        var shell = new ShellViewModel(store, ApplyTheme, monitor, log.Write, Dispatcher);
+        var window = new MainWindow { DataContext = shell };
+        MainWindow = window;
+
+        var closing = false;
+        async void CloseWindow(object? sender, System.ComponentModel.CancelEventArgs args)
+        {
+            args.Cancel = true;
+            if (closing)
+                return;
+
+            closing = true;
+            // Let WPF finish dispatching Closing before calling Close again.
+            await System.Windows.Threading.Dispatcher.Yield();
+            window.IsEnabled = false;
+            try { await shell.AudioDevices.StopAsync(); }
+            catch (Exception error) { log.Write("audio.close", error); }
+            finally
+            {
+                window.Closing -= CloseWindow;
+                window.Close();
+            }
+        }
+
+        window.Closing += CloseWindow;
+        shell.AudioDevices.Start();
+        window.Show();
     }
 
     private void ApplyTheme(AppTheme theme)

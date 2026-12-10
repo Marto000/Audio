@@ -7,7 +7,9 @@
 | Pruebas | Newtonsoft.Json 13.0.3 (transitiva) | MIT |
 | Pruebas | xunit 2.9.3; xunit.core, xunit.assert, xunit.extensibility.core y xunit.extensibility.execution 2.9.3; xunit.analyzers 1.18.0; xunit.abstractions 2.0.3; xunit.runner.visualstudio 3.1.1 | Apache-2.0 |
 
-El runtime de escritorio de .NET 10 proporciona WPF y la biblioteca estándar proporciona System.Text.Json. Windows proporciona Core Audio y WASAPI. NuGet resolvió los paquetes para .NET 10 y la solución se compiló con el SDK 10.0.402. Las ocho pruebas se ejecutaron con el runtime 10.0.13. La compatibilidad del código de audio con dispositivos reales queda para fases posteriores.
+El runtime de escritorio de .NET 10 proporciona WPF y la biblioteca estándar proporciona System.Text.Json. Windows proporciona Core Audio y WASAPI. NuGet resolvió los paquetes para .NET 10 y la solución se compiló con el SDK 10.0.402. Las pruebas se ejecutaron con el runtime 10.0.13. La fase 1A mantiene las versiones y añade la referencia de Tests a Audio. El archivo de bloqueo de Tests refleja ese cambio. No se añadieron paquetes NuGet.
+
+El adaptador reutiliza de NAudio 2.2.1 los tipos y claves de propiedades de Core Audio, el contrato de notificación de endpoints y el layout de PROPVARIANT. En esta versión, los wrappers de dispositivo, colección y propiedad no exponen liberación determinista de todos sus recursos. El adaptador usa directamente las interfaces publicadas del SDK donde necesita controlar la liberación de COM y la memoria nativa. [MMDevice de NAudio 2.2.1](https://github.com/naudio/NAudio/blob/v2.2.1/NAudio.Wasapi/CoreAudioApi/MMDevice.cs) · [MMDeviceCollection de NAudio 2.2.1](https://github.com/naudio/NAudio/blob/v2.2.1/NAudio.Wasapi/CoreAudioApi/MMDeviceCollection.cs) · [IMMDeviceEnumerator](https://learn.microsoft.com/windows/win32/api/mmdeviceapi/nn-mmdeviceapi-immdeviceenumerator)
 
 MIT y Apache-2.0 permiten el uso en software propietario. Conserva los textos de licencia y avisos aplicables en cualquier distribución. Los paquetes de prueba quedan en el proyecto Tests. xUnit v2 está deprecado en NuGet. Su sustitución puede evaluarse como mantenimiento del entorno de pruebas.
 
