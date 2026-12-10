@@ -1,0 +1,60 @@
+﻿<Window x:Class="AudioControl.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AudioControl" Height="520" Width="820" MinHeight="460" MinWidth="580"
+        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="15"
+        Background="{DynamicResource BackgroundBrush}" Foreground="{DynamicResource TextBrush}">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanVisibility" />
+        <Style TargetType="Button">
+            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="Margin" Value="0,0,8,8" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+        </Style>
+    </Window.Resources>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="190" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,0,1,0" Padding="20,28">
+            <StackPanel>
+                <TextBlock Text="AudioControl" FontSize="20" FontWeight="SemiBold"
+                           Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,32" />
+                <Button Content="{Binding Home}" Command="{Binding OpenHome}" />
+                <Button Content="{Binding Settings}" Command="{Binding OpenSettings}" />
+            </StackPanel>
+        </Border>
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="32">
+                <TextBlock Text="{Binding Heading}" FontSize="32" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,8,0,24"
+                           Foreground="{DynamicResource MutedBrush}" />
+                <Border Visibility="{Binding ShowSettings, Converter={StaticResource BooleanVisibility}}"
+                        Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="10" Padding="20">
+                    <StackPanel>
+                        <TextBlock FontWeight="SemiBold" Text="{Binding Language}" />
+                        <TextBlock Text="{Binding LanguageStatus}" Foreground="{DynamicResource MutedBrush}" />
+                        <WrapPanel Margin="0,8,0,12">
+                            <Button Content="Español" Command="{Binding UseSpanish}" />
+                            <Button Content="English" Command="{Binding UseEnglish}" />
+                        </WrapPanel>
+                        <TextBlock FontWeight="SemiBold" Text="{Binding Theme}" />
+                        <TextBlock Text="{Binding ThemeStatus}" Foreground="{DynamicResource MutedBrush}" />
+                        <WrapPanel Margin="0,8,0,0">
+                            <Button Content="{Binding Light}" Command="{Binding UseLight}" />
+                            <Button Content="{Binding Dark}" Command="{Binding UseDark}" />
+                        </WrapPanel>
+                        <TextBlock Text="{Binding Error}" TextWrapping="Wrap"
+                                   AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource AccentBrush}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Window>

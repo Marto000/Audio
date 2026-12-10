@@ -1,0 +1,5 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../AudioControl.Core/AudioControl.Core.csproj" />
+  </ItemGroup>
+</Project>
