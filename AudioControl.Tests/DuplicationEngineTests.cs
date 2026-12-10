@@ -34,7 +34,7 @@ public sealed class DuplicationEngineTests(ITestOutputHelper output)
     {
         var backend = new FakeBackend();
         var engine = new DuplicationEngine(backend);
-        Assert.Equal(error, (await engine.StartAsync(new(SourceId, [first, second]))).Error);
+        Assert.Equal(error, (await engine.StartAsync(Request(SourceId, first, second))).Error);
         Assert.Equal(0, backend.Leases);
         Assert.Equal(0, backend.Captures);
     }
@@ -49,6 +49,14 @@ public sealed class DuplicationEngineTests(ITestOutputHelper output)
         Assert.Equal(DuplicationError.TooManyDestinations, (await engine.StartAsync(Request(5))).Error);
         var restricted = new DuplicationEngine(backend, 2);
         Assert.Equal(DuplicationError.TooManyDestinations, (await restricted.StartAsync(Request(3))).Error);
+        var request = Request(2);
+        var sharedGeneral = request with { GeneralVolume = request.Destinations[0].Volume };
+        Assert.Equal(DuplicationError.InvalidEndpoints, (await engine.StartAsync(sharedGeneral)).Error);
+        var sharedCopies = request with
+        {
+            Destinations = [request.Destinations[0], request.Destinations[1] with { Volume = request.Destinations[0].Volume }]
+        };
+        Assert.Equal(DuplicationError.InvalidEndpoints, (await engine.StartAsync(sharedCopies)).Error);
         Assert.Equal(0, backend.Leases);
     }
 
@@ -68,7 +76,7 @@ public sealed class DuplicationEngineTests(ITestOutputHelper output)
             Assert.Equal(1, backend.Captures);
             Assert.Equal(1, backend.Leases);
             Assert.Equal(count, backend.Renders.Count);
-            Assert.Equal(DuplicationError.Busy, (await engine.StartAsync(new("output-1", [SourceId]))).Error);
+            Assert.Equal(DuplicationError.Busy, (await engine.StartAsync(Request("output-1", SourceId))).Error);
             foreach (var render in backend.Renders.Values)
                 Assert.Equal(0.1f, await render.Signal.Task.WaitAsync(Timeout), 6);
             Assert.Equal(count * 9600, engine.Snapshot.Destinations.Sum(item => item.Metrics.CapacityFrames));
@@ -342,6 +350,219 @@ public sealed class DuplicationEngineTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task FourOutputsAdjustInPlaceAndKeepGeneralAndIndividualMuteIndependent()
+    {
+        var backend = new FakeBackend();
+        var engine = new DuplicationEngine(backend);
+        var request = Request(4);
+        var destination = request.Destinations.Select(item => item.Volume).ToArray();
+        request.GeneralVolume.SetPercent(60);
+        destination[1].SetPercent(50);
+        destination[2].SetPercent(100);
+        destination[3].SetPercent(0);
+        try
+        {
+            await StartAll(engine, request);
+            var renders = Enumerable.Range(1, 4).Select(i => backend.Renders[$"output-{i}"]).ToArray();
+            await WaitForGains(renders, 0.06f, 0.3f, 0.6f, 0f);
+
+            destination[1].SetPercent(75);
+            await WaitForGains(renders, 0.06f, 0.45f, 0.6f, 0f);
+            destination[1].ToggleMute();
+            await WaitForGains(renders, 0.06f, 0f, 0.6f, 0f);
+
+            request.GeneralVolume.ToggleMute();
+            destination[0].SetPercent(70);
+            await WaitForGains(renders, 0f, 0f, 0f, 0f);
+            Assert.Equal(new DuplicationLevel(75, true), destination[1].Level);
+            Assert.Equal(new DuplicationLevel(70, false), destination[0].Level);
+
+            request.GeneralVolume.ToggleMute();
+            await WaitForGains(renders, 0.42f, 0f, 0.6f, 0f);
+            destination[1].ToggleMute();
+            await WaitForGains(renders, 0.42f, 0.45f, 0.6f, 0f);
+            Assert.Equal(1, backend.Captures);
+            Assert.All(renders, render => Assert.Equal(0, render.Disposed));
+        }
+        finally { await engine.StopAsync().WaitAsync(Timeout); }
+        AssertReleased(backend, 4);
+    }
+
+    [Fact]
+    public async Task ControlsRemainSafeThroughPreparationDisconnectAndStopping()
+    {
+        using var resumeSource = new ManualResetEventSlim();
+        using var resumeRender = new ManualResetEventSlim(true);
+        var backend = new FakeBackend
+        {
+            CaptureStartGate = resumeSource,
+            RenderFactory = id => new(MonoFloat) { BlockRender = id == "output-2" ? resumeRender : null }
+        };
+        var engine = new DuplicationEngine(backend);
+        var request = Request(2);
+        var start = engine.StartAsync(request);
+        try
+        {
+            await backend.CaptureEntered.Task.WaitAsync(Timeout);
+            request.GeneralVolume.SetPercent(50);
+            request.Destinations[0].Volume.SetPercent(50);
+            Assert.Equal(DuplicationState.Preparing, engine.Snapshot.State);
+            resumeSource.Set();
+            Assert.True((await start.WaitAsync(Timeout)).Started);
+            await Eventually(() => engine.Snapshot.Destinations.All(item => item.State == DuplicationState.Running));
+            var first = backend.Renders["output-1"];
+            var second = backend.Renders["output-2"];
+            await WaitForGains([first, second], 0.25f, 0.05f);
+
+            first.Failure = DuplicationError.DestinationDisconnected;
+            await Eventually(() => Destination(engine, 1).State == DuplicationState.Error);
+            request.Destinations[0].Volume.SetPercent(100);
+            request.Destinations[1].Volume.SetPercent(70);
+            await WaitForGains([second], 0.35f);
+            Assert.Equal(1, first.Disposed);
+            Assert.Equal(DuplicationState.Running, Destination(engine, 2).State);
+
+            resumeRender.Reset();
+            await second.RenderBlocked.Task.WaitAsync(Timeout);
+            var stopping = engine.StopAsync();
+            Assert.Equal(DuplicationState.Stopping, engine.Snapshot.State);
+            request.GeneralVolume.ToggleMute();
+            request.Destinations[1].Volume.SetPercent(20);
+            resumeRender.Set();
+            await stopping.WaitAsync(Timeout);
+            Assert.Equal(DuplicationState.Stopped, engine.Snapshot.State);
+        }
+        finally
+        {
+            resumeSource.Set();
+            resumeRender.Set();
+            await engine.StopAsync().WaitAsync(Timeout);
+        }
+        AssertReleased(backend, 2);
+    }
+
+    [Fact]
+    public Task SlidersAndSafeResetWorkBeforeStartAndPreserveBothMuteSettings() =>
+        AudioEndpointViewModelTests.OnDispatcher(async dispatcher =>
+        {
+            var engine = new DuplicationEngine(false);
+            var vm = new DuplicationViewModel(engine, key => key switch
+            {
+                "DuplicationPercent" => "{0:0.##}%",
+                "DuplicationEffectiveVolume" => "{0}",
+                _ => key
+            }, dispatcher);
+            var view = new DuplicationView { DataContext = vm };
+            var source = new AudioDevice(SourceId, "Speakers", AudioDirection.Output, AudioDeviceState.Active, 0, null, null);
+            vm.SetEndpoints(new([source, source with { Id = "output-1" }, source with { Id = "output-2" }]));
+            vm.SourceId = source.Id;
+            vm.CandidateId = "output-1";
+            vm.Add.Execute(null);
+            vm.CandidateId = "output-2";
+            vm.Add.Execute(null);
+            var row = vm.Destinations[0];
+            var rows = Assert.IsType<ItemsControl>(view.FindName("DestinationRows"));
+            var card = Assert.IsType<System.Windows.Controls.Border>(rows.ItemTemplate.LoadContent());
+            card.DataContext = row;
+            var general = Assert.IsType<Slider>(view.FindName("GeneralVolume"));
+            var local = Assert.IsType<Slider>(card.FindName("CopyVolume"));
+            await dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            Assert.Equal(100d, general.Value);
+            Assert.Equal(10d, local.Value);
+
+            general.SetCurrentValue(Slider.ValueProperty, 50d);
+            local.SetCurrentValue(Slider.ValueProperty, 80d);
+            Assert.Equal("40%", row.EffectiveVolumeText);
+            row.ToggleMute.Execute(null);
+            vm.ToggleGeneralMute.Execute(null);
+            vm.Destinations[1].VolumePercent = 75;
+            vm.ResetLevels.Execute(null);
+
+            Assert.Equal(100d, general.Value);
+            Assert.Equal(10d, local.Value);
+            Assert.Equal(10d, vm.Destinations[1].VolumePercent);
+            Assert.Equal("DuplicationUnmuteGeneral", vm.GeneralMuteLabel);
+            Assert.Equal("DuplicationUnmuteCopy", row.MuteLabel);
+            Assert.Equal("0%", row.EffectiveVolumeText);
+            Assert.Equal("0%", vm.Destinations[1].EffectiveVolumeText);
+            vm.ToggleGeneralMute.Execute(null);
+            Assert.Equal("0%", row.EffectiveVolumeText);
+            Assert.Equal("10%", vm.Destinations[1].EffectiveVolumeText);
+            row.ToggleMute.Execute(null);
+            Assert.Equal("10%", row.EffectiveVolumeText);
+            Assert.False(vm.Start.CanExecute(null));
+            Assert.Equal(DuplicationState.Stopped, engine.Snapshot.State);
+            await vm.CloseAsync();
+        });
+
+    [Fact]
+    public async Task FrequentGainAndMuteChangesKeepFourBuffersBounded()
+    {
+        var backend = new FakeBackend();
+        var engine = new DuplicationEngine(backend);
+        var request = Request(4);
+        var soak = Environment.GetEnvironmentVariable("AUDIOCONTROL_STRESS_DUPLICATION_TEST") == "1";
+        var duration = TimeSpan.FromSeconds(soak ? 120 : 0.5);
+        var changes = 0;
+        var peakBuffered = 0;
+        using var process = Process.GetCurrentProcess();
+        using var interval = new PeriodicTimer(TimeSpan.FromMilliseconds(20));
+        try
+        {
+            await StartAll(engine, request);
+            process.Refresh();
+            var cpuStart = process.TotalProcessorTime;
+            var beforeHandles = process.HandleCount;
+            var beforePrivate = process.PrivateMemorySize64;
+            var clock = Stopwatch.StartNew();
+            while (clock.Elapsed < duration)
+            {
+                await interval.WaitForNextTickAsync();
+                request.GeneralVolume.SetPercent(100 - changes % 71);
+                if (changes % 5 == 0)
+                    request.GeneralVolume.ToggleMute();
+                for (var i = 0; i < request.Destinations.Count; i++)
+                {
+                    var volume = request.Destinations[i].Volume;
+                    volume.SetPercent((changes + i * 19) % 101);
+                    if ((changes + i) % 7 == 0)
+                        volume.ToggleMute();
+                }
+                changes++;
+
+                var snapshot = engine.Snapshot;
+                Assert.Equal(DuplicationState.Running, snapshot.State);
+                Assert.All(snapshot.Destinations, item => Assert.InRange(item.Metrics.BufferedFrames, 0, 9600));
+                peakBuffered = Math.Max(peakBuffered, snapshot.Destinations.Sum(item => item.Metrics.BufferedFrames));
+            }
+
+            process.Refresh();
+            var metrics = engine.Snapshot.Destinations;
+            output.WriteLine($"Stress {clock.Elapsed.TotalSeconds:F2}s, {changes} updates, " +
+                $"peak buffered {peakBuffered}, dropped {metrics.Sum(item => item.Metrics.DroppedFrames)}, " +
+                $"overflows {metrics.Sum(item => item.Metrics.OverflowEvents)}, " +
+                $"CPU {(process.TotalProcessorTime - cpuStart).TotalMilliseconds:F2}ms, " +
+                $"private memory {beforePrivate / 1048576d:F2}->{process.PrivateMemorySize64 / 1048576d:F2} MiB, " +
+                $"handles {beforeHandles}->{process.HandleCount}");
+
+            request.GeneralVolume.SetPercent(50);
+            if (request.GeneralVolume.Level.IsMuted)
+                request.GeneralVolume.ToggleMute();
+            foreach (var target in request.Destinations)
+            {
+                target.Volume.SetPercent(20);
+                if (target.Volume.Level.IsMuted)
+                    target.Volume.ToggleMute();
+            }
+            await WaitForGains(Enumerable.Range(1, 4).Select(i => backend.Renders[$"output-{i}"]).ToArray(),
+                0.1f, 0.1f, 0.1f, 0.1f);
+            Assert.Equal(1, backend.Captures);
+        }
+        finally { await engine.StopAsync().WaitAsync(Timeout); }
+        AssertReleased(backend, 4);
+    }
+
+    [Fact]
     public Task DispatcherSelectsAndRemovesTargetsAndClosesAllActiveStreams() => AudioEndpointViewModelTests.OnDispatcher(async dispatcher =>
     {
         var backend = new FakeBackend();
@@ -383,6 +604,12 @@ public sealed class DuplicationEngineTests(ITestOutputHelper output)
             await Eventually(() => vm.Destinations.All(row => row.Stop.CanExecute(null)));
             Assert.False(vm.Start.CanExecute(null));
             Assert.False(vm.Destinations[0].Remove.CanExecute(null));
+            var activeRenders = new[] { backend.Renders["output-1"], backend.Renders["output-2"] };
+            vm.Destinations[0].VolumePercent = 80;
+            vm.GeneralVolumePercent = 50;
+            await WaitForGains(activeRenders, 0.4f, 0.05f);
+            vm.ResetLevels.Execute(null);
+            await WaitForGains(activeRenders, 0.1f, 0.1f);
             vm.Destinations[0].Stop.Execute(null);
             await Eventually(() => Destination(engine, 1).State == DuplicationState.Stopped);
             Assert.Equal(DuplicationState.Running, Destination(engine, 2).State);
@@ -400,8 +627,10 @@ public sealed class DuplicationEngineTests(ITestOutputHelper output)
         vm.SetEndpoints(new([source, source with { Id = "output-1" }]));
         vm.SourceId = source.Id;
         vm.CandidateId = "output-1";
-        Assert.False(vm.CanSelect);
-        Assert.False(vm.Add.CanExecute(null));
+        Assert.True(vm.CanSelect);
+        Assert.True(vm.Add.CanExecute(null));
+        vm.Add.Execute(null);
+        Assert.Single(vm.Destinations);
         Assert.False(vm.Start.CanExecute(null));
         vm.Start.Execute(null);
         Assert.Equal(DuplicationState.Stopped, engine.Snapshot.State);
@@ -441,6 +670,7 @@ public sealed class DuplicationEngineTests(ITestOutputHelper output)
             double privateMemory = 0;
             var threads = new List<int>();
             var handles = new List<int>();
+            var buffered = new List<int>();
             for (var i = 0; i <= 10; i++)
             {
                 process.Refresh();
@@ -450,6 +680,7 @@ public sealed class DuplicationEngineTests(ITestOutputHelper output)
                 handles.Add(process.HandleCount);
                 var targets = engine.Snapshot.Destinations;
                 Assert.Equal(count * 9600, targets.Sum(item => item.Metrics.CapacityFrames));
+                buffered.Add(targets.Sum(item => item.Metrics.BufferedFrames));
                 Assert.All(targets, item => Assert.InRange(item.Metrics.BufferedFrames, 0, item.Metrics.CapacityFrames));
                 if (i != 10)
                     await Task.Delay(1000);
@@ -458,7 +689,7 @@ public sealed class DuplicationEngineTests(ITestOutputHelper output)
             output.WriteLine($"Synthetic testhost, {count} destinations, resident {resident / (11 * 1048576):F2} MiB, " +
                 $"private {privateMemory / (11 * 1048576):F2} MiB, CPU {(process.TotalProcessorTime - cpu).TotalMilliseconds:F2} ms, " +
                 $"threads {threads.Min()}–{threads.Max()}, handles {handles.Min()}–{handles.Max()}, " +
-                $"buffer capacity {metrics.Sum(item => item.Metrics.CapacityFrames)}, " +
+                $"buffered {buffered.Min()}–{buffered.Max()}, capacity {metrics.Sum(item => item.Metrics.CapacityFrames)}, " +
                 $"overflows {metrics.Sum(item => item.Metrics.OverflowEvents)}, dropped {metrics.Sum(item => item.Metrics.DroppedFrames)}");
         }
         finally { await engine.StopAsync().WaitAsync(Timeout); }
@@ -477,15 +708,32 @@ public sealed class DuplicationEngineTests(ITestOutputHelper output)
     }
 
     private static DuplicationRequest Request(int count) =>
-        new(SourceId, Enumerable.Range(1, count).Select(i => $"output-{i}").ToArray());
+        Request(SourceId, Enumerable.Range(1, count).Select(i => $"output-{i}").ToArray());
+
+    private static DuplicationRequest Request(string source, params string[] ids) => new(source,
+        ids.Select(id => new DuplicationDestination(id, new(DuplicationVolume.SafeDestinationPercent))).ToArray(),
+        new(DuplicationVolume.DefaultGeneralPercent));
 
     private static DuplicationDestinationSnapshot Destination(DuplicationEngine engine, int n) =>
         engine.Snapshot.Destinations.Single(item => item.EndpointId == $"output-{n}");
 
-    private static async Task StartAll(DuplicationEngine engine, int count)
+    private static Task StartAll(DuplicationEngine engine, int count) => StartAll(engine, Request(count));
+
+    private static async Task StartAll(DuplicationEngine engine, DuplicationRequest request)
     {
-        Assert.True((await engine.StartAsync(Request(count)).WaitAsync(Timeout)).Started);
-        await Eventually(() => engine.Snapshot.Destinations.Count(item => item.State == DuplicationState.Running) == count);
+        Assert.True((await engine.StartAsync(request).WaitAsync(Timeout)).Started);
+        await Eventually(() => engine.Snapshot.Destinations.Count(item => item.State == DuplicationState.Running) == request.Destinations.Count);
+    }
+
+    private static async Task WaitForGains(FakeRender[] renders, params float[] expected)
+    {
+        for (var i = 0; i < renders.Length; i++)
+        {
+            var render = renders[i];
+            var gain = expected[i];
+            var written = render.Rendered;
+            await Eventually(() => render.Rendered >= written + 4 && Math.Abs(render.LastSample - gain) < 0.00001f);
+        }
     }
 
     private static async Task Eventually(Func<bool> condition)
@@ -630,9 +878,12 @@ public sealed class DuplicationEngineTests(ITestOutputHelper output)
     private sealed class FakeRender(DuplicationFormat format) : FakeStream(format), IDuplicationRender
     {
         private int rendered;
+        private float lastSample;
+        public float LastSample => Volatile.Read(ref lastSample);
         public bool Slow { get; init; }
         public ManualResetEventSlim? BlockRender { get; init; }
         public TaskCompletionSource RenderEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource RenderBlocked { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Silence { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource<float> Signal { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource<float> RightSignal { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -654,11 +905,15 @@ public sealed class DuplicationEngineTests(ITestOutputHelper output)
             if (BlockRender is not null)
             {
                 RenderEntered.TrySetResult();
+                if (!BlockRender.IsSet)
+                    RenderBlocked.TrySetResult();
                 if (!BlockRender.Wait(Timeout))
                     throw new TimeoutException();
             }
-            Interlocked.Increment(ref rendered);
             var sample = DuplicationPcmBuffer.Decode(buffer, Format);
+            var end = (frames - 1) * Format.FrameBytes;
+            Volatile.Write(ref lastSample, DuplicationPcmBuffer.Decode(buffer.AsSpan(end), Format));
+            Interlocked.Increment(ref rendered);
             if (sample == 0)
                 Silence.TrySetResult();
             else

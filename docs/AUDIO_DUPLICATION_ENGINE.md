@@ -7,9 +7,9 @@ AudioControl copia en memoria la mezcla completa de una salida de reproducción 
 ```mermaid
 flowchart LR
     A["Salida de origen"] --> B["Una captura WASAPI Loopback"]
-    B --> C1["Conversión y búfer 1"] --> D1["Render WASAPI 1"]
-    B --> C2["Conversión y búfer 2"] --> D2["Render WASAPI 2"]
-    B --> CN["Conversión y búfer hasta 4"] --> DN["Render WASAPI hasta 4"]
+    B --> C1["Conversión y búfer 1"] --> G1["Ganancia de la copia 1"] --> D1["Render WASAPI 1"]
+    B --> C2["Conversión y búfer 2"] --> G2["Ganancia de la copia 2"] --> D2["Render WASAPI 2"]
+    B --> CN["Conversión y búfer hasta 4"] --> GN["Ganancia de cada copia"] --> DN["Render WASAPI hasta 4"]
 ```
 
 - **Core** expone la selección, la parada general e individual y una instantánea con estado, formato, error y métricas de cada endpoint. Sus tipos son independientes de Windows.
@@ -34,9 +34,19 @@ El formato de mezcla de cualquiera de las salidas puede impedir el inicio del or
 
 - Cada cola conserva hasta **200 ms**, como máximo **9.600 cuadros o 75 KiB** en flotante estéreo. Cuatro colas suman **38.400 cuadros y 300 KiB** en ese formato. Los bloques temporales se validan frente a un segundo de su formato. Con un origen y cuatro destinos, el límite de colas y bloques PCM administrados es **2.227.200 bytes**, aproximadamente **2,12 MiB**. Los búferes nativos de Windows, las pilas de hilos y las estructuras de control tienen su propio coste.
 - El máximo de cuatro acota la memoria, el número de trabajadores y el coste de convertir cada paquete en el hilo de captura. El límite se gobierna en `DuplicationEngine` y la interfaz lee el límite del contrato. Antes de aumentarlo, volver a calcular el presupuesto de PCM y medir carga, pérdida de cuadros, latencia, recuperación y cierre con el nuevo número de salidas físicas.
-- Cada destino reúne 20 ms de cuadros antes de emitir muestras de la copia. Si faltan cuadros, completa con silencio y vuelve a llenar la cola. Si se llena, descarta sus cuadros más antiguos. Una discontinuidad de captura vacía las colas y reinicia sus interpoladores. Todos los destinos conservan la ganancia interna **0,10** en amplitud, equivalente a **−20 dB**.
+- Cada destino reúne 20 ms de cuadros antes de emitir muestras de la copia. Si faltan cuadros, completa con silencio y vuelve a llenar la cola. Si se llena, descarta sus cuadros más antiguos. Una discontinuidad de captura vacía las colas y reinicia sus interpoladores. El nivel inicial por destino es **0,10** en amplitud, equivalente a **−20 dB**.
 - Una copia lenta puede acumular faltas o descartes propios. Un fallo de render o desconexión detiene esa copia, muestra su error y mantiene las demás. Si falla el origen o terminan todas las copias, se cierra la captura. La parada general y el cierre de ventana esperan el desmontaje de los trabajadores. Un controlador atascado en una llamada nativa puede retrasar el cierre general.
 - Las métricas por salida muestran ocupación y capacidad, faltas, desbordamientos, cuadros descartados, cuadros de silencio añadidos y errores. La vista general muestra el formato del origen, el tiempo y los errores de captura. La ocupación describe la cola interna. El retardo audible incluye también Windows, los controladores y los dispositivos.
+
+## Ganancia digital en 3C
+
+El volumen general empieza al 100 % y cada destino nuevo al 10 %. La ganancia por copia es el producto de esos dos niveles normalizados y se limita a la unidad. Si el nivel es cero o cualquiera de los silencios está activo, el objetivo es silencio digital. El volumen seleccionado se mantiene al silenciar. Restaurar los niveles devuelve primero cada copia al 10 % y después el general al 100 %. Los silencios conservan su estado.
+
+El capturador distribuye el PCM sin aplicar los niveles. Las colas conservan muestras sin escalar. Cada trabajador lee el ajuste general y el individual una vez por bloque al renderizar y aplica su ganancia por cuadro, usando el mismo multiplicador para todos los canales. Un ajuste nuevo sustituye al anterior en memoria y se toma en el siguiente bloque. El control de volumen carece de cola de comandos y las lecturas no requieren bloqueo.
+
+Un cambio recorre una rampa lineal de **10 ms**, 441 cuadros a 44,1 kHz o 480 cuadros a 48 kHz. Los cambios durante la rampa parten del último valor aplicado. El silencio que completa los cuadros ausentes también hace avanzar la rampa. La interfaz muestra la ganancia efectiva **objetivo**. Los cuadros ya entregados al búfer nativo conservan su nivel. La rampa opera sobre los cuadros que se iban a reproducir y mantiene los tamaños de cola, el prellenado y los flujos de WASAPI.
+
+Los niveles no finitos se tratan como cero y los porcentajes finitos se limitan a 0–100. Las muestras se limitan al rango de amplitud unitaria y se saturan al intervalo válido al codificar PCM entero. Este límite protege el PCM que genera la copia. La mezcla de otras aplicaciones y el hardware tienen sus propios niveles y requieren validación física.
 
 ## Seguridad y validación física
 
@@ -44,20 +54,24 @@ El arranque nunca abre flujos. Para una prueba autorizada, inicia con `--validat
 
 La copia sólo se procesa en memoria volátil. El render usa `NoPersist`. La duplicación carece de acceso a micrófonos, telemetría y red, y no escribe roles ni niveles de dispositivos. Se aplican las restricciones de captura del contenido protegido de Windows. [Límites de WASAPI loopback](https://learn.microsoft.com/windows/win32/coreaudio/loopback-recording) · [Banderas de sesión](https://learn.microsoft.com/windows/win32/coreaudio/audclnt-sessionflags-xxx-constants)
 
-El propietario confirmó las seis comprobaciones mínimas de 3A. Las pruebas exhaustivas de 3A y la validación multidispositivo de 3B se agrupan en el [registro físico de 3G](BLOCK_3_VALIDATION.md).
+El propietario confirmó las seis comprobaciones mínimas de 3A. Las pruebas exhaustivas de 3A y la validación física de 3B y 3C se agrupan en el [registro físico de 3G](BLOCK_3_VALIDATION.md).
 
 ## Verificación automatizada
 
-La restauración bloqueada y la compilación Release terminaron con cero errores y advertencias. Pasaron 231 pruebas sin fallos ni omisiones. Las pruebas ejecutan el motor con PCM sintético y adaptadores simulados. Comprueban una sola captura, hasta cuatro destinos, formatos distintos, conversiones y colas independientes, desbordamiento aislado, captura activa mientras un render queda bloqueado, parada por destino, cancelación, fallos y liberación de recursos.
+La restauración bloqueada y Release finalizaron con 0 errores y 0 advertencias. Pasaron 254 pruebas, sin fallos ni omisiones. Las pruebas ejecutan el motor con PCM sintético y adaptadores simulados. Se conserva la cobertura del motor multidispositivo. En 3C se comprueban además los niveles, silencios combinados, rampas, cambios concurrentes, saturación, formatos, aislamiento del material de origen, controles WPF y cambios durante preparación, parada y desconexión.
 
 Para repetir la medición por número de destinos tras compilar Release:
 
 ```powershell
 $env:AUDIOCONTROL_MEASURE_DUPLICATION_TEST = '1'
-foreach ($count in 1..4) {
+foreach ($count in @(1, 4)) {
     dotnet test AudioControl.Tests -c Release --no-build --no-restore --filter "FullyQualifiedName~RepeatedCyclesAndOptionalSyntheticMeasurement&DisplayName~count: $count" --logger 'console;verbosity=detailed'
 }
 Remove-Item Env:AUDIOCONTROL_MEASURE_DUPLICATION_TEST
+
+$env:AUDIOCONTROL_STRESS_DUPLICATION_TEST = '1'
+dotnet test AudioControl.Tests -c Release --no-build --no-restore --filter 'FullyQualifiedName~FrequentGainAndMuteChangesKeepFourBuffersBounded' --logger 'console;verbosity=detailed'
+Remove-Item Env:AUDIOCONTROL_STRESS_DUPLICATION_TEST
 ```
 
 ## Rendimiento simulado de 3B
@@ -75,6 +89,21 @@ La primera ejecución conjunta acumuló manejadores entre escenarios y motivó l
 
 La referencia de 3A con un destino fue de 80,72 MiB residentes, 36,44 MiB privados, 78,12 ms de CPU y 391 manejadores. El coste adicional de un único destino es pequeño en estas muestras y cada salida añade un trabajador y su cola. Los tiempos de CPU pueden variar por planificación. La prueba de destino lento provocó desbordamientos aislados de forma deliberada por separado de esta medición.
 
+## Rendimiento simulado de 3C
+
+Se siguió el procedimiento de 3B con un proceso nuevo por fila, 20 ciclos de inicio y parada, 12 segundos de estabilización y 10 segundos de muestreo. El ajuste durante el muestreo fue el inicial, 100 % general y 10 % por copia. La memoria y la CPU corresponden al proceso de pruebas, incluido el host y los adaptadores simulados.
+
+| Fase y destinos | RAM residente | Memoria privada | CPU | Hilos | Manejadores | Cuadros en cola / capacidad | Desbordamientos / descartes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 3B, 1 destino | 82,62 MiB | 37,37 MiB | 93,75 ms | 23 | 392 | — / 9.600 | 0 / 0 |
+| 3C, 1 destino | 85,59 MiB | 40,10 MiB | 78,12 ms | 23 | 392 | 480–720 / 9.600 | 0 / 0 |
+| 3B, 4 destinos | 82,84 MiB | 37,43 MiB | 140,62 ms | 25–26 | 407–408 | — / 38.400 | 0 / 0 |
+| 3C, 4 destinos | 85,76 MiB | 39,97 MiB | 140,62 ms | 26 | 405–407 | 2.640–3.360 / 38.400 | 0 / 0 |
+
+Las muestras de 3C registraron alrededor de 3 MiB adicionales en el conjunto residente del host y los mismos límites de PCM. Sirven para detectar cambios grandes del escenario simulado. La cuantización de CPU, el planificador y el propio proceso de pruebas influyen en las cifras. En ambos escenarios de 3C el recuento después de la recolección fue 374 manejadores antes de los ciclos, 383 tras los 20 ciclos y 383 al terminar el ensayo.
+
+El ensayo prolongado ejecutó **6.001 rondas** de cambios de volumen y silencio en cuatro destinos durante **120,01 s**. La ocupación total máxima observada fue de **4.080 / 38.400 cuadros**, con **0 desbordamientos y 0 descartes**. El proceso acumuló **1.437,50 ms** de CPU, pasó de **42,52 a 41,89 MiB** privados y de **412 a 420 manejadores** durante el ensayo. Se verificó que cada copia alcanzó el último nivel solicitado y que cada flujo simulado se liberó al parar. La evaluación prolongada de recursos nativos y dispositivos reales queda en 3G.
+
 ## Referencia histórica de 3A
 
 Se estabilizó cada pantalla durante 12 segundos y se midió algo más de 10 segundos. Inicio, Mezclador y Duplicación detenida se visitaron en ese orden en la misma instancia en modo ordinario. Se observó señal preexistente en los medidores antes y después de Mezclador, sin modificarla. El motor activo simulado se midió por separado en el proceso de pruebas, que incluye el host y los adaptadores simulados.
@@ -90,4 +119,4 @@ La muestra de referencia de 2C.3 registró 168,78 MiB residentes, 131,58 MiB pri
 
 ## Trabajo posterior
 
-3C puede incorporar ganancia independiente en el procesamiento de cada destino, conservando el ajuste seguro de arranque y su aplicación sólo a la copia. La interpolación actual convierte frecuencias nominales. La compensación adaptativa de deriva y latencia corresponde a 3D.
+La interpolación actual convierte frecuencias nominales. Para 3D, medir la ocupación y el tiempo de render de cada destino junto con sus relojes, y comprobar la sincronización con medición acústica separada. Mantener el avance de la rampa asociado a los cuadros de salida cuando se introduzca la compensación de deriva.

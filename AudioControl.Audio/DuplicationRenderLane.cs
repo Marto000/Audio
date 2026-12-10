@@ -6,12 +6,16 @@ namespace AudioControl.Audio;
 internal sealed class DuplicationRenderLane
 {
     private readonly object bufferGate = new();
+    private readonly DuplicationVolume generalVolume;
+    private readonly DuplicationVolume volume;
     private DuplicationPcmBuffer? pipe;
     private DuplicationDestinationSnapshot view;
 
-    public DuplicationRenderLane(string endpointId, CancellationToken sessionToken)
+    public DuplicationRenderLane(DuplicationDestination destination, DuplicationVolume generalVolume, CancellationToken sessionToken)
     {
-        view = new(endpointId, DuplicationState.Preparing);
+        this.generalVolume = generalVolume;
+        volume = destination.Volume;
+        view = new(destination.EndpointId, DuplicationState.Preparing);
         Stop = CancellationTokenSource.CreateLinkedTokenSource(sessionToken);
         Token = Stop.Token;
     }
@@ -59,13 +63,14 @@ internal sealed class DuplicationRenderLane
             Volatile.Write(ref view, View with { State = DuplicationState.Running, Format = format, Metrics = ReadMetrics() });
             changed();
 
+            var gain = new DuplicationGainRamp(format.SampleRate, ReadGain());
             var primed = false;
             var prefillFrames = format.SampleRate / 50;
             var clock = Stopwatch.StartNew();
             long nextCheck = 0;
             while (!Token.IsCancellationRequested)
             {
-                primed = Render(render, bytes, primed, prefillFrames);
+                primed = Render(render, bytes, primed, prefillFrames, ref gain);
                 if (clock.ElapsedMilliseconds >= nextCheck && !Token.IsCancellationRequested)
                 {
                     render.CheckEndpoint();
@@ -102,7 +107,9 @@ internal sealed class DuplicationRenderLane
 
     public void DisposeCancellation() => Stop.Dispose();
 
-    private bool Render(IDuplicationRender render, byte[] buffer, bool primed, int prefillFrames)
+    private float ReadGain() => generalVolume.Level.Gain * volume.Level.Gain;
+
+    private bool Render(IDuplicationRender render, byte[] buffer, bool primed, int prefillFrames, ref DuplicationGainRamp gain)
     {
         var frames = render.WritableFrames;
         if (frames < 0 || frames > render.Capacity)
@@ -110,14 +117,18 @@ internal sealed class DuplicationRenderLane
         if (frames == 0 || Token.IsCancellationRequested)
             return primed;
 
+        gain.Retarget(ReadGain());
         var bytes = buffer.AsSpan(0, frames * render.Format.FrameBytes);
         // Keep native calls outside the buffer lock, including the render call below.
         lock (bufferGate)
         {
             if (primed || pipe!.Count >= prefillFrames)
-                primed = pipe!.Take(bytes);
+                primed = pipe!.Take(bytes, ref gain);
             else
+            {
                 pipe.WriteSilence(bytes);
+                gain.Advance(frames);
+            }
         }
         if (!Token.IsCancellationRequested)
             render.Render(buffer, frames);

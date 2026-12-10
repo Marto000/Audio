@@ -78,7 +78,8 @@ public sealed class DuplicationPcmTests
         Assert.Equal(expected, pipe.Count);
 
         var result = new byte[expected * destination.FrameBytes];
-        pipe.Take(result);
+        var gain = new DuplicationGainRamp(destination.SampleRate, 0.1f);
+        pipe.Take(result, ref gain);
         foreach (var sample in ReadFloats(result))
             Assert.Equal(0.075f, sample, 6);
     }
@@ -89,7 +90,8 @@ public sealed class DuplicationPcmTests
         var pipe = new DuplicationPcmBuffer(StereoFloat with { SampleRate = 44100 }, MonoFloat, 480);
         pipe.Add(FloatBytes(0, 0, 1, 0.5f, 0, 0), 3, false, false);
         var bytes = new byte[pipe.Count * MonoFloat.FrameBytes];
-        pipe.Take(bytes);
+        var gain = new DuplicationGainRamp(MonoFloat.SampleRate, 0.1f);
+        pipe.Take(bytes, ref gain);
         var samples = ReadFloats(bytes);
         Assert.Equal(0, samples[0]);
         Assert.Equal(0.075f * 44100 / 48000, samples[1], 6);
@@ -103,7 +105,8 @@ public sealed class DuplicationPcmTests
         pipe.Add(FloatBytes(float.NaN, float.PositiveInfinity, 2, -2), 4, false, false);
         pipe.Add([], 2, true, false);
         var bytes = new byte[8 * MonoFloat.FrameBytes];
-        pipe.Take(bytes);
+        var gain = new DuplicationGainRamp(MonoFloat.SampleRate, 0.1f);
+        pipe.Take(bytes, ref gain);
         Assert.Equal(new[] { 0, 0, 0.1f, -0.1f, 0, 0, 0, 0 }, ReadFloats(bytes));
         Assert.Equal(1, pipe.Underflows);
         Assert.Equal(2, pipe.Missing);
@@ -118,14 +121,15 @@ public sealed class DuplicationPcmTests
         Assert.Equal(1, pipe.Overflows);
         Assert.Equal(1, pipe.Dropped);
         var output = new byte[MonoFloat.FrameBytes];
-        pipe.Take(output);
+        var gain = new DuplicationGainRamp(MonoFloat.SampleRate, 0.1f);
+        pipe.Take(output, ref gain);
         Assert.Equal(0.05f, ReadFloats(output)[0], 6);
 
         pipe.Add(FloatBytes(1), 1, false, true);
         Assert.Equal(3, pipe.Dropped);
         Assert.Equal(1, pipe.Overflows);
         Assert.Equal(1, pipe.Count);
-        pipe.Take(output);
+        pipe.Take(output, ref gain);
         Assert.Equal(0.1f, ReadFloats(output)[0], 6);
     }
 
@@ -135,14 +139,16 @@ public sealed class DuplicationPcmTests
         var pipe = new DuplicationPcmBuffer(StereoFloat, StereoFloat, 9600);
         var input = new byte[480 * StereoFloat.FrameBytes];
         var output = new byte[240 * StereoFloat.FrameBytes];
+        var gain = new DuplicationGainRamp(StereoFloat.SampleRate, 0.1f);
         pipe.Add(input, 480, false, false);
-        pipe.Take(output);
+        pipe.Take(output, ref gain);
         var allocated = GC.GetAllocatedBytesForCurrentThread();
         // 300 seconds of input and 150 seconds of output under sustained pressure.
         for (var i = 0; i < 30_000; i++)
         {
             pipe.Add(input, 480, false, false);
-            pipe.Take(output);
+            gain.Retarget(i % 2 == 0 ? 1f : 0f);
+            pipe.Take(output, ref gain);
         }
         Assert.Equal(allocated, GC.GetAllocatedBytesForCurrentThread());
         Assert.Equal(9360, pipe.Count);

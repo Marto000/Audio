@@ -3,10 +3,9 @@ using AudioControl.Core;
 
 namespace AudioControl.Audio;
 
-// Owned by the audio worker. Samples are stored in the destination channel layout.
+// Each lane stores unscaled samples in the destination channel layout.
 internal sealed class DuplicationPcmBuffer
 {
-    internal const float Gain = 0.1f;
     private readonly DuplicationFormat source;
     private readonly DuplicationFormat destination;
     private readonly float[] samples;
@@ -82,7 +81,7 @@ internal sealed class DuplicationPcmBuffer
             Overflows++;
     }
 
-    public bool Take(Span<byte> pcm)
+    public bool Take(Span<byte> pcm, ref DuplicationGainRamp gain)
     {
         if (pcm.Length % destination.FrameBytes != 0)
             throw new ArgumentException("Incomplete render frame.", nameof(pcm));
@@ -94,9 +93,10 @@ internal sealed class DuplicationPcmBuffer
         {
             var offset = index * destination.FrameBytes;
             var sample = head * destination.Channels;
-            Encode(pcm.Slice(offset, width), samples[sample], destination);
+            var multiplier = gain.Next();
+            Encode(pcm.Slice(offset, width), samples[sample] * multiplier, destination);
             if (destination.Channels == 2)
-                Encode(pcm.Slice(offset + width, width), samples[sample + 1], destination);
+                Encode(pcm.Slice(offset + width, width), samples[sample + 1] * multiplier, destination);
             head = (head + 1) % Capacity;
         }
 
@@ -105,6 +105,7 @@ internal sealed class DuplicationPcmBuffer
             return true;
 
         WriteSilence(pcm[(copied * destination.FrameBytes)..]);
+        gain.Advance(frames - copied);
         previous = false;
         return false;
     }
@@ -127,11 +128,11 @@ internal sealed class DuplicationPcmBuffer
 
         var index = ((head + Count) % Capacity) * destination.Channels;
         if (destination.Channels == 1)
-            samples[index] = (newLeft + newRight) * (Gain / 2);
+            samples[index] = (newLeft + newRight) * 0.5f;
         else
         {
-            samples[index] = newLeft * Gain;
-            samples[index + 1] = newRight * Gain;
+            samples[index] = newLeft;
+            samples[index + 1] = newRight;
         }
         Count++;
     }
@@ -141,7 +142,7 @@ internal sealed class DuplicationPcmBuffer
         if (format.Encoding == PcmEncoding.Float)
         {
             var value = BinaryPrimitives.ReadSingleLittleEndian(sample);
-            return float.IsFinite(value) ? Math.Clamp(value, -1, 1) : 0;
+            return LimitSample(value);
         }
 
         var bits = format.Bits;
@@ -156,9 +157,10 @@ internal sealed class DuplicationPcmBuffer
 
     internal static void Encode(Span<byte> sample, float value, DuplicationFormat format)
     {
+        value = LimitSample(value);
         if (format.Encoding == PcmEncoding.Float)
         {
-            BinaryPrimitives.WriteSingleLittleEndian(sample, value);
+            BinaryPrimitives.WriteSingleLittleEndian(sample, value == 0f ? 0f : value);
             return;
         }
 
@@ -176,4 +178,6 @@ internal sealed class DuplicationPcmBuffer
             sample[2] = (byte)(raw >> 16);
         }
     }
+
+    private static float LimitSample(float value) => float.IsFinite(value) ? Math.Clamp(value, -1f, 1f) : 0f;
 }

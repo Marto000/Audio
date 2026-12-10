@@ -86,6 +86,12 @@ Una captura WASAPI Loopback distribuye cada paquete PCM a la conversión y cola 
 
 El fallo de un destino se aísla. El fallo del origen o la terminación de todas las copias detiene la captura y libera los trabajadores. El mutex se mantiene durante todo el desmontaje. La interfaz prepara la selección con el motor detenido y conserva el modo explícito de validación. [Arquitectura de duplicación](AUDIO_DUPLICATION_ENGINE.md)
 
+### Volumen digital de las copias en 3C
+
+Core modela cada ajuste como un porcentaje y un estado de silencio actualizados atómicamente. La solicitud pasa un control general y un control por destino. App los mantiene en memoria de ventana para permitir la preparación y la edición en directo. El motor conserva las referencias mientras dura la operación. Cada render lee los dos ajustes al preparar un bloque.
+
+El trabajador de salida conserva una rampa por destino y multiplica las muestras justo al extraerlas de su cola, antes de codificarlas en el formato de render. El capturador entrega las mismas muestras de origen a todos los consumidores y el almacenamiento PCM conserva el presupuesto de 3B. Las actualizaciones de volumen no toman el bloqueo de la cola ni invocan WASAPI. [Ganancia digital](AUDIO_DUPLICATION_ENGINE.md#ganancia-digital-en-3c)
+
 ### Preferencias
 
 El almacén escribe un temporal en el mismo directorio, vacía el flujo y reemplaza el JSON. Las instancias concurrentes guardan instantáneas completas y prevalece la última escritura que tenga éxito. Un fallo de guardado deja la selección anterior activa y muestra un mensaje. Un fallo de lectura usa valores por defecto y conserva el archivo para diagnóstico.

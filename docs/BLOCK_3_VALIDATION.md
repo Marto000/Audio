@@ -41,3 +41,17 @@ Utilizar niveles bajos y una señal local autorizada. El par previsto es **LG UL
 | Confirmar límites de selección, navegación por teclado y regresión de controles ajenos a la duplicación | Pendiente |
 
 Las pruebas automatizadas de 3B ya cubren la distribución, las conversiones, el desbordamiento aislado, el destino lento, los errores y los ciclos con adaptadores simulados. Este resultado corresponde a PCM sintético.
+
+## Pendientes de 3C para 3G
+
+| Comprobación | Estado |
+| --- | --- |
+| Verificar 0, 10, 50 y 100 % por copia y combinar general e individual con una señal conocida a bajo nivel | Pendiente |
+| Confirmar que cada destino cambia de nivel de forma independiente, con una y cuatro salidas y el original intacto | Pendiente |
+| Silenciar una copia, silenciar todas y reactivar. Confirmar que se conservan los porcentajes y el silencio individual al reactivar el general | Pendiente |
+| Restaurar 100 % general y 10 % individual con silencios activos. Cerrar y abrir la aplicación para comprobar los niveles iniciales | Pendiente |
+| Escuchar las transiciones con material controlado, incluidos cambios rápidos y pausas, y comprobar ausencia de clics audibles y saturación atribuible al PCM de la copia | Pendiente |
+| Cambiar niveles durante preparación, reproducción, parada y desconexión. Confirmar que los controles de Windows conservan sus valores y no hay reinicios automáticos | Pendiente |
+| Verificar acceso por teclado, estados y porcentajes en ambos idiomas y temas | Pendiente |
+
+La cobertura automatizada de 3C usa PCM sintético. El resultado acústico, la latencia perceptible y el comportamiento con controladores y relojes reales se comprobarán en 3G.

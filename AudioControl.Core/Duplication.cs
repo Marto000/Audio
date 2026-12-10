@@ -20,7 +20,9 @@ public readonly record struct DuplicationFormat(int SampleRate, int Channels, in
               (ValidBits == Bits || Bits == 32 && ValidBits == 24));
 }
 
-public sealed record DuplicationRequest(string SourceId, IReadOnlyList<string> DestinationIds);
+public sealed record DuplicationDestination(string EndpointId, DuplicationVolume Volume);
+public sealed record DuplicationRequest(string SourceId, IReadOnlyList<DuplicationDestination> Destinations,
+    DuplicationVolume GeneralVolume);
 public readonly record struct DuplicationResult(bool Started, DuplicationError Error = DuplicationError.None);
 public readonly record struct DuplicationMetrics(
     int BufferedFrames, int CapacityFrames, long OverflowEvents, long UnderflowEvents,

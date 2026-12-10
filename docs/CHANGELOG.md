@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## Fase 3C
+
+- Volumen y silencio digital general e individual, restauración de niveles seguros y lectura de la ganancia objetivo en Duplicación.
+- Rampa independiente de 10 ms al renderizar cada copia y saturación de salida acotada. Pasaron 254 pruebas con los escenarios de audio simulados. NuGet no informó vulnerabilidades directas ni transitivas en los seis proyectos. Las comprobaciones físicas se agrupan en 3G.
+
 ## Fase 3B
 
 - Una sola captura WASAPI compartida alimenta hasta cuatro destinos con conversión, búfer, métricas y trabajador de render independientes.

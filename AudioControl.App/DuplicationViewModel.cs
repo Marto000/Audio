@@ -16,6 +16,7 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
     private readonly UiCommand add;
     private readonly UiCommand start;
     private readonly UiCommand stop;
+    private readonly DuplicationVolume generalVolume = new(DuplicationVolume.DefaultGeneralPercent);
     private DuplicationSnapshot snapshot = new(DuplicationState.Stopped, []);
     private string? sourceId;
     private string? candidateId;
@@ -31,6 +32,12 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         start = new UiCommand(async () => await StartAsync(), CanStart);
         stop = new UiCommand(async () => await StopAsync(), () =>
             snapshot.State is DuplicationState.Preparing or DuplicationState.Running);
+        ToggleGeneralMute = new UiCommand(() =>
+        {
+            generalVolume.ToggleMute();
+            RefreshGeneralLevel();
+        }, () => CanAdjustVolume);
+        ResetLevels = new UiCommand(RestoreSafeLevels, () => CanAdjustVolume);
         timer = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = TimeSpan.FromMilliseconds(250) };
         timer.Tick += (_, _) => Refresh();
     }
@@ -39,9 +46,28 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
     public ICommand Add => add;
     public ICommand Start => start;
     public ICommand Stop => stop;
+    public ICommand ToggleGeneralMute { get; }
+    public ICommand ResetLevels { get; }
     public IReadOnlyList<EndpointOption> Endpoints { get; private set; } = [];
     public ReadOnlyObservableCollection<DestinationRow> Destinations { get; }
-    public bool CanSelect => engine?.IsEnabled == true && !IsActive && !closing;
+    public bool CanAdjustVolume => engine is not null && !closing;
+    public bool CanSelect => CanAdjustVolume && !IsActive;
+    public string GeneralVolumeLabel => translate("DuplicationGeneralVolume");
+    public string GeneralVolumeText => FormatPercent(generalVolume.Level.Percent);
+    public string GeneralMuteLabel => translate(generalVolume.Level.IsMuted ? "DuplicationUnmuteGeneral" : "DuplicationMuteGeneral");
+    public string ResetLevelsLabel => translate("DuplicationResetLevels");
+
+    public double GeneralVolumePercent
+    {
+        get => generalVolume.Level.Percent;
+        set
+        {
+            if (!CanAdjustVolume)
+                return;
+            generalVolume.SetPercent(value);
+            RefreshGeneralLevel();
+        }
+    }
     public string SourceLabel => translate("DuplicationSource");
     public string DestinationLabel => translate("DuplicationDestination");
     public string AddLabel => translate("DuplicationAddDestination");
@@ -143,7 +169,7 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         UpdateCommands();
     }
 
-    private bool CanStart() => CanSelect && HasEndpoint(sourceId) && destinations.Count != 0 &&
+    private bool CanStart() => engine?.IsEnabled == true && CanSelect && HasEndpoint(sourceId) && destinations.Count != 0 &&
         destinations.All(row => row.Available && !Ids.Equals(row.Id, sourceId));
 
     private bool HasEndpoint(string? id) => id is not null && Endpoints.Any(item => Ids.Equals(item.Id, id));
@@ -165,7 +191,8 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
 
     private async Task StartAsync()
     {
-        var operation = engine!.StartAsync(new(sourceId!, destinations.Select(row => row.Id).ToArray()));
+        var outputs = destinations.Select(row => new DuplicationDestination(row.Id, row.Volume)).ToArray();
+        var operation = engine!.StartAsync(new(sourceId!, outputs, generalVolume));
         Refresh();
         await operation;
         Refresh();
@@ -229,6 +256,28 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         stop.UpdateAvailability();
     }
 
+    private void RestoreSafeLevels()
+    {
+        // Lower the individual levels before lifting the general level.
+        foreach (var row in destinations)
+            row.Volume.SetPercent(DuplicationVolume.SafeDestinationPercent);
+        generalVolume.SetPercent(DuplicationVolume.DefaultGeneralPercent);
+        RefreshGeneralLevel();
+        foreach (var row in destinations)
+            row.RefreshIndividualLevel();
+    }
+
+    private void RefreshGeneralLevel()
+    {
+        Changed(nameof(GeneralVolumePercent));
+        Changed(nameof(GeneralVolumeText));
+        Changed(nameof(GeneralMuteLabel));
+        foreach (var row in destinations)
+            row.RefreshEffectiveLevel();
+    }
+
+    private string FormatPercent(double value) => string.Format(translate("DuplicationPercent"), value);
+
     private string Describe(DuplicationFormat format) =>
         string.Format(translate("DuplicationPcm"), format.SampleRate, format.Channels,
             format.ValidBits == format.Bits ? format.Bits.ToString() : $"{format.ValidBits}/{format.Bits}",
@@ -254,6 +303,12 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
             Id = endpoint.Id;
             Name = endpoint.Name;
             remove = new UiCommand(() => owner.RemoveDestination(this), () => owner.CanSelect);
+            ToggleMute = new UiCommand(() =>
+            {
+                Volume.ToggleMute();
+                RefreshIndividualLevel();
+                RefreshEffectiveLevel();
+            }, () => owner.CanAdjustVolume);
             stop = new UiCommand(async () => await owner.StopDestinationAsync(Id), () =>
                 !owner.closing && owner.IsActive &&
                 current?.State is DuplicationState.Preparing or DuplicationState.Running);
@@ -265,6 +320,37 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         public bool Available { get; private set; } = true;
         public ICommand Remove => remove;
         public ICommand Stop => stop;
+        public ICommand ToggleMute { get; }
+        internal DuplicationVolume Volume { get; } = new(DuplicationVolume.SafeDestinationPercent);
+        public string VolumeLabel => owner.translate("DuplicationIndividualVolume");
+        public string VolumeText => owner.FormatPercent(Volume.Level.Percent);
+        public string MuteLabel => owner.translate(Volume.Level.IsMuted ? "DuplicationUnmuteCopy" : "DuplicationMuteCopy");
+        public string AccessibleVolume => $"{VolumeLabel} · {Name}";
+        public string AccessibleMute => $"{MuteLabel} · {Name}";
+        public string EffectiveVolumeText
+        {
+            get
+            {
+                var general = owner.generalVolume.Level;
+                var individual = Volume.Level;
+                var percent = general.IsMuted || individual.IsMuted ? 0d : general.Percent * individual.Percent / 100d;
+                return string.Format(owner.translate("DuplicationEffectiveVolume"), owner.FormatPercent(percent));
+            }
+        }
+
+        public double VolumePercent
+        {
+            get => Volume.Level.Percent;
+            set
+            {
+                if (!owner.CanAdjustVolume)
+                    return;
+                Volume.SetPercent(value);
+                RefreshIndividualLevel();
+                RefreshEffectiveLevel();
+            }
+        }
+
         public string RemoveLabel => owner.translate("DuplicationRemoveDestination");
         public string StopLabel => owner.translate("DuplicationStopDestination");
         public string AccessibleRemove => $"{RemoveLabel} · {Name}";
@@ -294,7 +380,19 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
             RefreshText();
         }
 
-        internal void RefreshText() => PropertyChanged?.Invoke(this, new(null));
+        internal void RefreshText() => Changed();
+
+        internal void RefreshIndividualLevel()
+        {
+            Changed(nameof(VolumePercent));
+            Changed(nameof(VolumeText));
+            Changed(nameof(MuteLabel));
+            Changed(nameof(AccessibleMute));
+        }
+
+        internal void RefreshEffectiveLevel() => Changed(nameof(EffectiveVolumeText));
+
+        private void Changed(string? property = null) => PropertyChanged?.Invoke(this, new(property));
 
         internal void UpdateCommands()
         {

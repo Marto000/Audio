@@ -13,11 +13,12 @@
 | 2C.3 | Consolidación de persistencia, estados de salida y compatibilidad. 20 comprobaciones físicas confirmadas y escritura ordinaria experimental limitada a Chrome |
 | 3A | Motor experimental de duplicación. Seis comprobaciones físicas mínimas confirmadas |
 | 3B | Duplicación multidispositivo de una fuente y hasta cuatro destinos. Validación simulada completa y pruebas físicas en 3G |
-| 3C | Volumen independiente |
-| 3D | Compensación de latencia y deriva |
+| 3C | Volumen digital general e independiente, silencios y retorno a niveles seguros. Validación simulada, con pruebas físicas en 3G |
+| 3D | Latencia, sincronización y compensación de deriva |
 | 3E | Duplicación por aplicación |
 | 3F | Estabilidad y recuperación |
 | 3G | Validación física integral y regresiones |
+| 4 (propuesta) | Procesamiento de micrófono, reducción de ruido mediante IA, detección vocal, cancelación de eco y estudio de integración con un micrófono virtual. Pendiente de aprobación |
 | 5 | Perfiles, atajos, bandeja e inicio automático |
 
 Cada fase del bloque 3 incluye pruebas automatizadas. La validación física exhaustiva se agrupa en 3G. Una comprobación física intermedia requiere una necesidad de viabilidad y la autorización del propietario. [Registro de validación del bloque 3](BLOCK_3_VALIDATION.md)

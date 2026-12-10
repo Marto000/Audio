@@ -67,6 +67,12 @@ Se conserva una sola captura y una única operación por sesión de Windows. Cad
 
 El conjunto se fija al empezar. Se permite parar una copia sin alterar las demás y se detiene la captura cuando no queda ninguna. La incorporación de destinos y la recuperación se realizan mediante un nuevo inicio manual. Las pruebas físicas exhaustivas se concentran en 3G. [Registro del bloque 3](BLOCK_3_VALIDATION.md)
 
+## Volumen de las copias en 3C
+
+El nivel digital se aplica al renderizar los cuadros. Esto permite ajustar también las muestras que ya están en el búfer. La ganancia objetivo es el producto de los porcentajes normalizados, con valor cero al activar cualquier silencio. Cada nivel retiene su porcentaje al silenciar y cada trabajador aplica una rampa lineal de 10 ms en cuadros de salida. La duración limita el salto entre muestras en cambios bruscos y mantiene breve la transición. Un nuevo objetivo parte del último valor aplicado y conserva el flujo abierto.
+
+El porcentaje y el silencio se publican juntos en una sola palabra atómica. Se consume el estado más reciente por bloque y la carga no depende del número de ajustes anteriores. La restauración aplica primero el 10 % a los destinos y luego el 100 % general, conservando el silencio de cada control. [Ganancia digital](AUDIO_DUPLICATION_ENGINE.md#ganancia-digital-en-3c)
+
 ## Compatibilidad de hardware
 
 | Tipo | Aspectos por validar |

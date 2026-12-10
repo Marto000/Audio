@@ -159,7 +159,7 @@
   <data name="DuplicationDestination" xml:space="preserve"><value>Salida secundaria para añadir</value></data>
   <data name="DuplicationStart" xml:space="preserve"><value>Iniciar duplicación</value></data>
   <data name="DuplicationStop" xml:space="preserve"><value>Detener duplicación</value></data>
-  <data name="DuplicationGuidance" xml:space="preserve"><value>Selecciona un origen y hasta {0} salidas secundarias. Al iniciar se copia la mezcla completa con una ganancia interna del 10 %.</value></data>
+  <data name="DuplicationGuidance" xml:space="preserve"><value>Selecciona un origen y hasta {0} salidas secundarias. La mezcla original se conserva y cada copia nueva empieza al 10 %.</value></data>
   <data name="DuplicationDisabled" xml:space="preserve"><value>La captura está deshabilitada. El modo experimental se abre con --validate-duplication.</value></data>
   <data name="DuplicationStopped" xml:space="preserve"><value>Detenido</value></data>
   <data name="DuplicationPreparing" xml:space="preserve"><value>Preparando</value></data>
@@ -194,4 +194,13 @@
   <data name="DuplicationSourceFormat" xml:space="preserve"><value>Origen · {0}</value></data>
   <data name="DuplicationRuntime" xml:space="preserve"><value>Tiempo {0:hh\:mm\:ss} · Errores de captura {1}</value></data>
   <data name="DuplicationDestinationMetrics" xml:space="preserve"><value>Búfer {0} / {1} cuadros · Desbordamientos {2} · Faltas {3} · Descartados {4} · Silencio añadido {5} · Errores {6}</value></data>
+  <data name="DuplicationGeneralVolume" xml:space="preserve"><value>Volumen general de las copias</value></data>
+  <data name="DuplicationIndividualVolume" xml:space="preserve"><value>Volumen de la copia</value></data>
+  <data name="DuplicationMuteGeneral" xml:space="preserve"><value>Silenciar todas las copias</value></data>
+  <data name="DuplicationUnmuteGeneral" xml:space="preserve"><value>Reactivar todas las copias</value></data>
+  <data name="DuplicationMuteCopy" xml:space="preserve"><value>Silenciar copia</value></data>
+  <data name="DuplicationUnmuteCopy" xml:space="preserve"><value>Reactivar copia</value></data>
+  <data name="DuplicationResetLevels" xml:space="preserve"><value>Restaurar niveles seguros</value></data>
+  <data name="DuplicationPercent" xml:space="preserve"><value>{0:0.##} %</value></data>
+  <data name="DuplicationEffectiveVolume" xml:space="preserve"><value>Ganancia efectiva objetivo {0}</value></data>
 </root>

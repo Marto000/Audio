@@ -32,7 +32,27 @@
             </Grid>
             <TextBlock Text="{Binding SelectionHint}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}"
                        AutomationProperties.LiveSetting="Polite" />
-            <ItemsControl ItemsSource="{Binding Destinations}">
+            <Border Padding="10" Margin="0,6,0,6" CornerRadius="6" BorderThickness="1"
+                    BorderBrush="{DynamicResource BorderBrush}" IsEnabled="{Binding CanAdjustVolume}">
+                <StackPanel>
+                    <Label Content="{Binding GeneralVolumeLabel}" Target="{Binding ElementName=GeneralVolume}"
+                           Foreground="{DynamicResource TextBrush}" Padding="0,0,0,4" />
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding GeneralVolumeText}" MinWidth="52"
+                                   TextAlignment="Right" Margin="8,0,0,0" />
+                        <Slider x:Name="GeneralVolume" Minimum="0" Maximum="100" TickFrequency="1"
+                                IsSnapToTickEnabled="True" SmallChange="1" LargeChange="5"
+                                Value="{Binding GeneralVolumePercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                AutomationProperties.Name="{Binding GeneralVolumeLabel}"
+                                Foreground="{DynamicResource AccentBrush}" />
+                    </DockPanel>
+                    <WrapPanel>
+                        <Button Content="{Binding GeneralMuteLabel}" Command="{Binding ToggleGeneralMute}" />
+                        <Button Content="{Binding ResetLevelsLabel}" Command="{Binding ResetLevels}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+            <ItemsControl x:Name="DestinationRows" ItemsSource="{Binding Destinations}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Border Padding="10" Margin="0,4,0,4" BorderThickness="1" CornerRadius="6"
@@ -44,7 +64,21 @@
                                            AutomationProperties.LiveSetting="Polite" />
                                 <TextBlock Text="{Binding Format}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
                                 <TextBlock Text="{Binding Metrics}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+                                <Label Content="{Binding VolumeLabel}" Target="{Binding ElementName=CopyVolume}"
+                                       Foreground="{DynamicResource TextBrush}" Padding="0,6,0,4" />
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding VolumeText}" MinWidth="52"
+                                               TextAlignment="Right" Margin="8,0,0,0" />
+                                    <Slider x:Name="CopyVolume" Minimum="0" Maximum="100" TickFrequency="1"
+                                            IsSnapToTickEnabled="True" SmallChange="1" LargeChange="5"
+                                            Value="{Binding VolumePercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                            AutomationProperties.Name="{Binding AccessibleVolume}"
+                                            Foreground="{DynamicResource AccentBrush}" />
+                                </DockPanel>
+                                <TextBlock Text="{Binding EffectiveVolumeText}" Foreground="{DynamicResource MutedBrush}" />
                                 <WrapPanel>
+                                    <Button Content="{Binding MuteLabel}" Command="{Binding ToggleMute}"
+                                            AutomationProperties.Name="{Binding AccessibleMute}" />
                                     <Button Content="{Binding RemoveLabel}" Command="{Binding Remove}"
                                             AutomationProperties.Name="{Binding AccessibleRemove}" />
                                     <Button Content="{Binding StopLabel}" Command="{Binding Stop}"

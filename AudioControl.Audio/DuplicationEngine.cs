@@ -66,21 +66,24 @@ public sealed class DuplicationEngine : IAudioDuplication
 
             if (!IsEnabled)
                 return Rejected(DuplicationError.Disabled);
-            if (request.DestinationIds is null || string.IsNullOrWhiteSpace(request.SourceId))
+            if (request.Destinations is null || request.GeneralVolume is null || string.IsNullOrWhiteSpace(request.SourceId))
                 return Rejected(DuplicationError.InvalidEndpoints);
-            var ids = request.DestinationIds.Take(MaxDestinations + 1).ToArray();
-            if (ids.Length > MaxDestinations)
+            var destinations = request.Destinations.Take(MaxDestinations + 1).ToArray();
+            if (destinations.Length > MaxDestinations)
                 return Rejected(DuplicationError.TooManyDestinations);
-            if (ids.Length == 0 || ids.Any(string.IsNullOrWhiteSpace))
+            if (destinations.Length == 0 || destinations.Any(item => item is null ||
+                    string.IsNullOrWhiteSpace(item.EndpointId) || item.Volume is null) ||
+                destinations.Any(item => ReferenceEquals(item.Volume, request.GeneralVolume)) ||
+                destinations.DistinctBy(item => item.Volume).Count() != destinations.Length)
                 return Rejected(DuplicationError.InvalidEndpoints);
-            if (ids.Contains(request.SourceId, EndpointComparer))
+            if (destinations.Any(item => EndpointComparer.Equals(item.EndpointId, request.SourceId)))
                 return Rejected(DuplicationError.SameEndpoint);
-            if (ids.Distinct(EndpointComparer).Count() != ids.Length)
+            if (destinations.DistinctBy(item => item.EndpointId, EndpointComparer).Count() != destinations.Length)
                 return Rejected(DuplicationError.DuplicateDestination);
             if (token.IsCancellationRequested)
                 return Rejected(DuplicationError.Cancelled);
 
-            var session = new Session(request.SourceId, ids, token);
+            var session = new Session(request.SourceId, destinations, request.GeneralVolume, token);
             active = session;
             Publish(session);
             session.Worker = StartWorker(() => Run(session));
@@ -279,12 +282,13 @@ public sealed class DuplicationEngine : IAudioDuplication
 
     private sealed class Session
     {
-        public Session(string sourceId, string[] ids, CancellationToken externalToken)
+        public Session(string sourceId, DuplicationDestination[] destinations, DuplicationVolume generalVolume,
+            CancellationToken externalToken)
         {
             SourceId = sourceId;
             Stop = CancellationTokenSource.CreateLinkedTokenSource(externalToken);
             Token = Stop.Token;
-            Lanes = ids.Select(id => new DuplicationRenderLane(id, Token)).ToArray();
+            Lanes = destinations.Select(destination => new DuplicationRenderLane(destination, generalVolume, Token)).ToArray();
         }
 
         public string SourceId { get; }

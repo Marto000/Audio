@@ -159,7 +159,7 @@
   <data name="DuplicationDestination" xml:space="preserve"><value>Secondary output to add</value></data>
   <data name="DuplicationStart" xml:space="preserve"><value>Start duplication</value></data>
   <data name="DuplicationStop" xml:space="preserve"><value>Stop duplication</value></data>
-  <data name="DuplicationGuidance" xml:space="preserve"><value>Choose a source and up to {0} secondary outputs. Starting copies the full mix at 10% internal gain.</value></data>
+  <data name="DuplicationGuidance" xml:space="preserve"><value>Choose a source and up to {0} secondary outputs. The original mix keeps playing and each new copy starts at 10%.</value></data>
   <data name="DuplicationDisabled" xml:space="preserve"><value>Capture is disabled. Open experimental mode with --validate-duplication.</value></data>
   <data name="DuplicationStopped" xml:space="preserve"><value>Stopped</value></data>
   <data name="DuplicationPreparing" xml:space="preserve"><value>Preparing</value></data>
@@ -194,4 +194,13 @@
   <data name="DuplicationSourceFormat" xml:space="preserve"><value>Source · {0}</value></data>
   <data name="DuplicationRuntime" xml:space="preserve"><value>Time {0:hh\:mm\:ss} · Capture errors {1}</value></data>
   <data name="DuplicationDestinationMetrics" xml:space="preserve"><value>Buffer {0} / {1} frames · Overflows {2} · Underruns {3} · Dropped {4} · Silence added {5} · Errors {6}</value></data>
+  <data name="DuplicationGeneralVolume" xml:space="preserve"><value>Volume of all copies</value></data>
+  <data name="DuplicationIndividualVolume" xml:space="preserve"><value>Copy volume</value></data>
+  <data name="DuplicationMuteGeneral" xml:space="preserve"><value>Mute all copies</value></data>
+  <data name="DuplicationUnmuteGeneral" xml:space="preserve"><value>Unmute all copies</value></data>
+  <data name="DuplicationMuteCopy" xml:space="preserve"><value>Mute copy</value></data>
+  <data name="DuplicationUnmuteCopy" xml:space="preserve"><value>Unmute copy</value></data>
+  <data name="DuplicationResetLevels" xml:space="preserve"><value>Restore safe levels</value></data>
+  <data name="DuplicationPercent" xml:space="preserve"><value>{0:0.##}%</value></data>
+  <data name="DuplicationEffectiveVolume" xml:space="preserve"><value>Target effective gain {0}</value></data>
 </root>
