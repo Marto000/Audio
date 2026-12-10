@@ -11,7 +11,6 @@ internal sealed class CoreAudioDeviceSource : IAudioDeviceSource
     private const int NotFound = unchecked((int)0x80070490);
     private const int NoInterface = unchecked((int)0x80004002);
     private const int NotImplemented = unchecked((int)0x80004001);
-    private const uint InProcessServer = 1;
     private const uint ReadOnly = 0;
     private const short WideString = 31;
 
@@ -33,7 +32,7 @@ internal sealed class CoreAudioDeviceSource : IAudioDeviceSource
     private int observedTopologyVersion;
     private AudioReadIssues issues;
 
-    public CoreAudioDeviceSource(Action refresh, Action<string, Exception> report)
+    public CoreAudioDeviceSource(Action refresh, Action<string, Exception> report, Guid writeContext)
     {
         this.report = report;
         deviceNotifications = new DeviceNotifications(refresh, () =>
@@ -41,9 +40,8 @@ internal sealed class CoreAudioDeviceSource : IAudioDeviceSource
             Interlocked.Increment(ref topologyVersion);
             refresh();
         });
-        volumeNotifications = new VolumeNotifications(refresh);
-        var type = Type.GetTypeFromCLSID(EnumeratorClass, throwOnError: true)!;
-        enumerator = (CoreAudioInterop.IMMDeviceEnumerator)Activator.CreateInstance(type)!;
+        volumeNotifications = new VolumeNotifications(refresh, writeContext);
+        enumerator = CreateEnumerator();
     }
 
     public AudioDeviceSnapshot Read()
@@ -268,8 +266,6 @@ internal sealed class CoreAudioDeviceSource : IAudioDeviceSource
     }
 
     private static bool IsUnsupported(int result) => result is NoInterface or NotImplemented;
-    private static void Check(int result) => Marshal.ThrowExceptionForHR(result, new nint(-1));
-    private static void Release(object instance) => Marshal.ReleaseComObject(instance);
 
     [DllImport("ole32.dll", ExactSpelling = true)]
     private static extern int PropVariantClear(ref PropVariant value);
@@ -296,11 +292,12 @@ internal sealed class CoreAudioDeviceSource : IAudioDeviceSource
     }
 
     [ComVisible(true), ClassInterface(ClassInterfaceType.None)]
-    private sealed class VolumeNotifications(Action refresh) : CoreAudioInterop.IAudioEndpointVolumeCallback
+    private sealed class VolumeNotifications(Action refresh, Guid writeContext) : CoreAudioInterop.IAudioEndpointVolumeCallback
     {
         public int OnNotify(nint data)
         {
-            refresh();
+            if (!IsOwnVolumeNotification(data, writeContext))
+                refresh();
             return 0;
         }
     }

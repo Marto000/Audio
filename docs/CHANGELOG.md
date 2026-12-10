@@ -1,5 +1,19 @@
 ﻿# Historial de cambios
 
+## Fase 1B.1
+
+- Corregida una carrera al silenciar y reactivar. Una instantánea entregada durante la escritura podía invalidar la lectura confirmada incluso si no cambiaba el estado de silencio. La tarjeta conservaba «Silenciar» y la siguiente pulsación podía repetir el estado que Windows ya tenía.
+- La tarjeta sólo invalida esa lectura si observa un cambio de silencio. Cada pulsación alterna el estado leído del endpoint dentro de la operación serializada de Core Audio. El volumen permanece intacto.
+- Las pruebas reproducen la etiqueta incorrecta antes de la corrección con las tarjetas WPF de entrada y salida. La regresión incluye estado inicial silenciado, ciclos consecutivos, cambios externos, denegación de acceso y desconexión. Las escrituras de prueba usan dispositivos simulados.
+- El usuario confirmó satisfactoriamente las comprobaciones físicas pendientes de 1B y las ocho pruebas manuales de regresión de 1B.1. El cierre se verificó con restauración bloqueada, compilación Release y 56 pruebas automatizadas superadas.
+
+## Fase 1B
+
+- Control de volumen y silencio por dispositivo activo, con salida multimedia predeterminada destacada.
+- Agrupación de cambios rápidos del deslizador, verificación previa de estado y reconciliación con cambios externos.
+- Controles accesibles por teclado y pruebas con sesiones de audio simuladas y tarjetas WPF reales.
+- Procedimiento manual de pruebas con hardware. Las comprobaciones automatizadas en Windows se mantienen en modo de solo lectura.
+
 ## Fase 1A
 
 - Inventario de entrada y salida mediante Core Audio, con nombre, identificador, estado y roles predeterminados.

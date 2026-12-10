@@ -6,7 +6,7 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
   <data name="Home" xml:space="preserve"><value>Inicio</value></data>
   <data name="Settings" xml:space="preserve"><value>Preferencias</value></data>
-  <data name="HomeDescription" xml:space="preserve"><value>Consulta los dispositivos de audio que reconoce Windows.</value></data>
+  <data name="HomeDescription" xml:space="preserve"><value>Ajusta el volumen y el silencio de las entradas y salidas activas.</value></data>
   <data name="SettingsDescription" xml:space="preserve"><value>Los cambios se guardan en este equipo.</value></data>
   <data name="Language" xml:space="preserve"><value>Idioma</value></data>
   <data name="Theme" xml:space="preserve"><value>Tema</value></data>
@@ -38,4 +38,15 @@
   <data name="AudioUnmuted" xml:space="preserve"><value>desactivado</value></data>
   <data name="AudioNotAvailable" xml:space="preserve"><value>no disponible</value></data>
   <data name="AudioInactive" xml:space="preserve"><value>Dispositivos inactivos ({0})</value></data>
+  <data name="AudioFeatured" xml:space="preserve"><value>Salida multimedia predeterminada</value></data>
+  <data name="AudioNoFeatured" xml:space="preserve"><value>No hay una salida multimedia predeterminada activa.</value></data>
+  <data name="AudioVolumeControl" xml:space="preserve"><value>Volumen</value></data>
+  <data name="AudioMuteButton" xml:space="preserve"><value>Silenciar</value></data>
+  <data name="AudioUnmuteButton" xml:space="preserve"><value>Reactivar sonido</value></data>
+  <data name="AudioControlName" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="AudioWriteUnavailable" xml:space="preserve"><value>El dispositivo ya no está disponible. Comprueba su conexión.</value></data>
+  <data name="AudioWriteUnsupported" xml:space="preserve"><value>El dispositivo no admite esta operación.</value></data>
+  <data name="AudioWriteAccessDenied" xml:space="preserve"><value>Windows denegó el acceso para cambiar este ajuste.</value></data>
+  <data name="AudioWriteInvalidValue" xml:space="preserve"><value>El volumen debe estar entre 0 y 100 %.</value></data>
+  <data name="AudioWriteFailed" xml:space="preserve"><value>No se pudo aplicar el ajuste de audio. Vuelve a intentarlo.</value></data>
 </root>

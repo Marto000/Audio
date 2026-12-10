@@ -7,6 +7,7 @@
     <NeutralLanguage>es</NeutralLanguage>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="AudioControl.Tests" />
     <ProjectReference Include="../AudioControl.Core/AudioControl.Core.csproj" />
     <ProjectReference Include="../AudioControl.Audio/AudioControl.Audio.csproj" />
     <ProjectReference Include="../AudioControl.Infrastructure/AudioControl.Infrastructure.csproj" />

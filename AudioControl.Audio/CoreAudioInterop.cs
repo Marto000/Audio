@@ -7,7 +7,32 @@ namespace AudioControl.Audio;
 // Windows SDK interfaces. Keep preceding vtable slots even when this application does not call them.
 internal static class CoreAudioInterop
 {
-    internal static readonly Guid EnumeratorClass = new("BCDE0395-E52F-467C-8E3D-C4579291692E");
+    private static readonly Guid EnumeratorClass = new("BCDE0395-E52F-467C-8E3D-C4579291692E");
+    internal const uint InProcessServer = 1;
+
+    internal static IMMDeviceEnumerator CreateEnumerator()
+    {
+        var type = Type.GetTypeFromCLSID(EnumeratorClass, throwOnError: true)!;
+        return (IMMDeviceEnumerator)Activator.CreateInstance(type)!;
+    }
+
+    internal static IAudioEndpointVolume ActivateVolume(IMMDevice device)
+    {
+        var iid = typeof(IAudioEndpointVolume).GUID;
+        Check(device.Activate(in iid, InProcessServer, 0, out var service));
+        try { return (IAudioEndpointVolume)service; }
+        catch
+        {
+            Release(service);
+            throw;
+        }
+    }
+
+    internal static void Check(int result) => Marshal.ThrowExceptionForHR(result, new nint(-1));
+    internal static void Release(object instance) => Marshal.ReleaseComObject(instance);
+
+    internal static bool IsOwnVolumeNotification(nint data, Guid writeContext) =>
+        data != 0 && Marshal.PtrToStructure<Guid>(data) == writeContext;
 
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     internal interface IMMDeviceEnumerator
@@ -51,14 +76,14 @@ internal static class CoreAudioInterop
         [PreserveSig] int UnregisterControlChangeNotify(IAudioEndpointVolumeCallback callback);
         [PreserveSig] int GetChannelCount(out uint count);
         void ReservedSetMasterVolumeLevel();
-        void ReservedSetMasterVolumeLevelScalar();
+        [PreserveSig] int SetMasterVolumeLevelScalar(float scalar, in Guid eventContext);
         [PreserveSig] int GetMasterVolumeLevel(out float decibels);
         [PreserveSig] int GetMasterVolumeLevelScalar(out float scalar);
         void ReservedSetChannelVolumeLevel();
         void ReservedSetChannelVolumeLevelScalar();
         [PreserveSig] int GetChannelVolumeLevel(uint channel, out float decibels);
         [PreserveSig] int GetChannelVolumeLevelScalar(uint channel, out float scalar);
-        void ReservedSetMute();
+        [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool muted, in Guid eventContext);
         [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool muted);
     }
 

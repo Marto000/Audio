@@ -4,9 +4,9 @@
 | --- | --- | --- |
 | AudioControl.App | Ventana, navegación, ViewModel, traducciones, temas y composición en el arranque | Core, Audio, Infrastructure |
 | AudioControl.Core | Modelos y contratos de preferencias y dispositivos | Ninguna |
-| AudioControl.Audio | Adaptador de lectura Core Audio y monitor de dispositivos | Core |
+| AudioControl.Audio | Monitor de dispositivos y control de endpoints mediante Core Audio | Core |
 | AudioControl.Infrastructure | Preferencias JSON y registro local rotativo | Core |
-| AudioControl.Tests | Pruebas de persistencia y registro y del monitor con un origen simulado | Core, Audio, Infrastructure |
+| AudioControl.Tests | Pruebas de persistencia y registro, monitor y control simulados, y enlaces WPF | Core, Audio, Infrastructure, App |
 
 La vista enlaza propiedades y comandos del ViewModel. El ViewModel depende del contrato de preferencias y recibe una acción para aplicar el tema. App compone ambos al arrancar. La navegación alterna entre Inicio y Preferencias. Los archivos RESX contienen las cadenas, con español como idioma de reserva. Los diccionarios WPF exponen las mismas claves en ambos temas.
 
@@ -18,7 +18,17 @@ El adaptador obtiene los roles por dirección para Console, Multimedia y Communi
 
 El adaptador conserva sólo el enumerador y las interfaces de volumen de endpoints activos. Libera las colecciones, dispositivos, almacenes de propiedades, variantes e identificadores nativos tras leerlos. Ante cambios de topología libera y reconstruye las suscripciones de volumen. Al cerrar la ventana se cancela la observación, se espera al trabajador y se liberan las suscripciones antes de cerrar.
 
-El ViewModel recibe instantáneas de Core mediante el Dispatcher de WPF. Separa entradas y salidas, prioriza roles predeterminados y agrupa los endpoints inactivos. Las tarjetas muestran datos de solo lectura.
+El ViewModel recibe instantáneas de Core mediante el Dispatcher de WPF. Conserva una instancia de tarjeta editable por ID activo. La salida multimedia destacada y su tarjeta individual comparten esa instancia. Las tarjetas inactivas sólo muestran datos.
+
+### Control de endpoints
+
+Core expone `IAudioEndpointControl`, independiente de COM. El controlador de Audio serializa las escrituras en el grupo de hilos, abre una sesión COM breve por petición, relee el ajuste, comprueba que el endpoint sigue activo antes de llamar a Windows y libera la sesión. Volumen y silencio son operaciones independientes. Se omiten escrituras si el valor efectivo ya coincide con el solicitado.
+
+La tarjeta conserva el último valor seleccionado mientras el usuario ajusta el deslizador. Espera 120 ms desde el último cambio antes de enviarlo. Si hay una petición en curso, la última selección reemplaza a las intermedias que aún no se enviaron. Al cerrar normalmente, la ventana espera los ajustes pendientes de los endpoints que siguen activos. Al desaparecer un endpoint, se cancela su edición pendiente.
+
+El botón de silencio alterna el estado que devuelve Core Audio al ejecutar la operación, dentro del mismo bloqueo que protege la escritura. La tarjeta aplica el resultado salvo que haya observado un cambio del silencio durante la operación. Las instantáneas de otros datos no invalidan ese resultado. La tarjeta bloquea pulsaciones duplicadas mientras espera la respuesta.
+
+El monitor y el controlador comparten un GUID de contexto. El callback reconoce las notificaciones propias y la escritura solicita una lectura explícita. Las notificaciones externas siguen actualizando la lista. Los enlaces de WPF aplican las instantáneas como cambios de presentación. Las operaciones de Windows parten de interacciones del usuario.
 
 ### Preferencias
 

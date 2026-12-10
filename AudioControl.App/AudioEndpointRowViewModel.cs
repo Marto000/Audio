@@ -1,0 +1,204 @@
+﻿using System.ComponentModel;
+using System.Windows.Input;
+using System.Windows.Threading;
+using AudioControl.Core;
+
+namespace AudioControl.App;
+
+internal sealed class AudioEndpointRowViewModel : INotifyPropertyChanged
+{
+    internal static readonly TimeSpan VolumeDelay = TimeSpan.FromMilliseconds(120);
+    private readonly IAudioEndpointControl control;
+    private readonly Func<string, string> translate;
+    private readonly Action<string, Exception> report;
+    private readonly CancellationTokenSource lifetime = new();
+    private readonly DispatcherTimer timer;
+    private AudioDevice device;
+    private int? draft;
+    private int revision;
+    private long observed;
+    private long muteObservation;
+    private bool ready;
+    private bool detached;
+    private bool volumeUnsupported;
+    private bool muteUnsupported;
+    private bool muting;
+    private AudioWriteStatus? error;
+    private Task volumeTask = Task.CompletedTask;
+    private Task muteTask = Task.CompletedTask;
+
+    public AudioEndpointRowViewModel(AudioDevice device, AudioDeviceRow details, IAudioEndpointControl control,
+        Func<string, string> translate, Action<string, Exception> report, Dispatcher dispatcher)
+    {
+        this.device = device;
+        Details = details;
+        this.control = control;
+        this.translate = translate;
+        this.report = report;
+        timer = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = VolumeDelay };
+        timer.Tick += (_, _) => CommitDraft();
+        ToggleMute = new UiCommand(() =>
+        {
+            if (CanMute)
+                muteTask = ChangeMuteAsync();
+        });
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public AudioDeviceRow Details { get; private set; }
+    public ICommand ToggleMute { get; }
+    public bool CanVolume => !detached && device.State == AudioDeviceState.Active && !volumeUnsupported && device.VolumePercent.HasValue;
+    public bool CanMute => !detached && device.State == AudioDeviceState.Active && !muteUnsupported && !muting && device.IsMuted.HasValue;
+    public bool HasPendingEdit => draft.HasValue || muting;
+    public string VolumeLabel => string.Format(translate("AudioVolume"), draft is int pending ? $"{pending} %" :
+        FormatPercent(device.VolumePercent));
+    public string MuteLabel => device.IsMuted == true ? translate("AudioUnmuteButton") : translate("AudioMuteButton");
+    public string MuteState => string.Format(translate("AudioMute"), device.IsMuted switch
+    {
+        true => translate("AudioMuted"),
+        false => translate("AudioUnmuted"),
+        null => translate("AudioNotAvailable")
+    });
+    public string VolumeAccessName => string.Format(translate("AudioControlName"), translate("AudioVolumeControl"), Details.Name);
+    public string MuteAccessName => string.Format(translate("AudioControlName"), MuteLabel, Details.Name);
+    public string Error => error is { } status ? translate($"AudioWrite{status}") : "";
+
+    public int SliderValue
+    {
+        get => draft ?? device.VolumePercent ?? 0;
+        set
+        {
+            if (!CanVolume || value is < 0 or > 100 || value == SliderValue)
+                return;
+
+            draft = value;
+            revision++;
+            ready = false;
+            error = null;
+            timer.Stop();
+            timer.Start();
+            Changed();
+        }
+    }
+
+    public void Update(AudioDevice update, AudioDeviceRow details)
+    {
+        observed++;
+        if (device.IsMuted != update.IsMuted)
+            muteObservation++;
+        if (device == update && Details == details)
+            return;
+
+        device = update;
+        Details = details;
+        if (!CanVolume && draft.HasValue)
+        {
+            draft = null;
+            ready = false;
+            revision++;
+            timer.Stop();
+            error = AudioWriteStatus.Unsupported;
+        }
+
+        Changed();
+    }
+
+    public async Task FlushAsync()
+    {
+        CommitDraft();
+        await Task.WhenAll(volumeTask, muteTask);
+    }
+
+    public async Task DetachAsync()
+    {
+        detached = true;
+        timer.Stop();
+        lifetime.Cancel();
+        try { await Task.WhenAll(volumeTask, muteTask); }
+        finally { lifetime.Dispose(); }
+    }
+
+    private void CommitDraft()
+    {
+        timer.Stop();
+        if (!CanVolume || !draft.HasValue)
+            return;
+
+        ready = true;
+        if (volumeTask.IsCompleted)
+            volumeTask = ApplyVolumeAsync();
+    }
+
+    private async Task ApplyVolumeAsync()
+    {
+        while (ready && CanVolume && draft is int requested)
+        {
+            ready = false;
+            var submittedRevision = revision;
+            var submittedObservation = observed;
+            try
+            {
+                var result = await control.SetVolumeAsync(device.Id, requested, lifetime.Token);
+                if (detached || submittedRevision != revision)
+                    continue;
+
+                draft = null;
+                error = GetError(result.Status);
+                volumeUnsupported = result.Status == AudioWriteStatus.Unsupported;
+                // A snapshot delivered during the write may already contain a newer Windows value.
+                if (observed == submittedObservation && result.Value is int readback)
+                    device = device with { VolumePercent = readback };
+
+                Changed();
+            }
+            catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+            catch (Exception failure)
+            {
+                report("ui.audio.volume", failure);
+                if (!detached && submittedRevision == revision)
+                {
+                    draft = null;
+                    error = AudioWriteStatus.Failed;
+                    Changed();
+                }
+            }
+        }
+    }
+
+    private async Task ChangeMuteAsync()
+    {
+        var submittedObservation = muteObservation;
+        muting = true;
+        error = null;
+        Changed();
+        try
+        {
+            var result = await control.ToggleMuteAsync(device.Id, lifetime.Token);
+            if (detached)
+                return;
+
+            error = GetError(result.Status);
+            muteUnsupported = result.Status == AudioWriteStatus.Unsupported;
+            if (muteObservation == submittedObservation && result.Value is bool readback)
+                device = device with { IsMuted = readback };
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (Exception failure)
+        {
+            report("ui.audio.mute", failure);
+            error = AudioWriteStatus.Failed;
+        }
+        finally
+        {
+            muting = false;
+            if (!detached)
+                Changed();
+        }
+    }
+
+    private static AudioWriteStatus? GetError(AudioWriteStatus status) =>
+        status is AudioWriteStatus.Applied or AudioWriteStatus.Unchanged ? null : status;
+
+    private string FormatPercent(int? percent) => percent is int value ? $"{value} %" : translate("AudioNotAvailable");
+    private void Changed() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
+}

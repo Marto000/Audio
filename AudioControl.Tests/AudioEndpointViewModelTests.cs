@@ -1,0 +1,375 @@
+﻿using System.Threading.Channels;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+using AudioControl.App;
+using AudioControl.Core;
+
+namespace AudioControl.Tests;
+
+public sealed class AudioEndpointViewModelTests
+{
+    private static readonly AudioDevice Output = new("render", "Speakers", AudioDirection.Output,
+        AudioDeviceState.Active, AudioDeviceRoles.Multimedia, 60, false);
+    private static readonly AudioDeviceRow Details = new("render", "Speakers", "Active", "Default", "60 %", "Off");
+
+    [Fact]
+    public Task RealWpfBindingsDoNotWriteOnInitialOrExternalSnapshot() => OnDispatcher(async dispatcher =>
+    {
+        var control = new FakeControl();
+        var monitor = new FakeMonitor();
+        var view = new AudioDevicesViewModel(monitor, control, key => key, Rethrow, dispatcher);
+        view.Start();
+
+        var initial = WaitForFeaturedAsync(view);
+        monitor.Publish(Output);
+        var row = await initial;
+        try
+        {
+            var window = new MainWindow();
+            var card = Assert.IsType<DataTemplate>(window.FindResource("ActiveDeviceCard"));
+            var primary = Assert.IsAssignableFrom<FrameworkElement>(card.LoadContent());
+            var duplicate = Assert.IsAssignableFrom<FrameworkElement>(card.LoadContent());
+            primary.DataContext = row;
+            duplicate.DataContext = row;
+            var slider = Assert.IsType<Slider>(FindControl<Slider>(primary));
+            var mirrored = Assert.IsType<Slider>(FindControl<Slider>(duplicate));
+            await dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            Assert.Equal(60, slider.Value);
+            await row.FlushAsync();
+            Assert.Empty(control.Writes);
+            Assert.Equal(0, control.MuteWrites);
+
+            var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            row.PropertyChanged += (_, _) =>
+            {
+                if (row.SliderValue == 35)
+                    changed.TrySetResult();
+            };
+            monitor.Publish(Output with { VolumePercent = 35, IsMuted = true });
+            await changed.Task;
+            Assert.Equal(35, slider.Value);
+            Assert.Equal(35, mirrored.Value);
+            await row.FlushAsync();
+            Assert.Empty(control.Writes);
+            Assert.Equal(0, control.MuteWrites);
+            Assert.Equal(1, monitor.Observations);
+
+            slider.SetCurrentValue(Slider.ValueProperty, 38d);
+            slider.SetCurrentValue(Slider.ValueProperty, 39d);
+            await row.FlushAsync();
+            Assert.Equal(39, Assert.Single(control.Writes));
+            Assert.Equal(39, mirrored.Value);
+            window.Close();
+        }
+        finally { await view.StopAsync(); }
+    });
+
+    [Fact]
+    public Task RapidSelectionDuringWriteAppliesOnlyFirstAndLastValue() => OnDispatcher(async dispatcher =>
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var control = new FakeControl
+        {
+            BeforeResult = async (value, token) =>
+            {
+                if (value == 20)
+                {
+                    started.TrySetResult();
+                    await release.Task.WaitAsync(token);
+                }
+            }
+        };
+        var row = CreateRow(control, dispatcher);
+        try
+        {
+            row.SliderValue = 20;
+            await started.Task;
+            row.SliderValue = 21;
+            row.SliderValue = 22;
+            row.SliderValue = 23;
+            var flushing = row.FlushAsync();
+            release.TrySetResult();
+            await flushing;
+            Assert.Equal(new[] { 20, 23 }, control.Writes);
+            Assert.Equal(23, row.SliderValue);
+        }
+        finally { await row.DetachAsync(); }
+    });
+
+    [Fact]
+    public Task DetachAbandonsADraftBeforeItCanWrite() => OnDispatcher(async dispatcher =>
+    {
+        var control = new FakeControl();
+        var row = CreateRow(control, dispatcher);
+        row.SliderValue = 20;
+        await row.DetachAsync();
+
+        Assert.False(row.CanVolume);
+        Assert.Empty(control.Writes);
+    });
+
+    [Fact]
+    public Task NewObservationWinsOverAQueuedWriteResult() => OnDispatcher(async dispatcher =>
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var control = new FakeControl { BeforeResult = (_, token) => release.Task.WaitAsync(token) };
+        var row = CreateRow(control, dispatcher);
+        try
+        {
+            row.SliderValue = 20;
+            var flushing = row.FlushAsync();
+            row.Update(Output with { VolumePercent = 35 }, Details);
+            release.TrySetResult();
+            await flushing;
+
+            Assert.Equal(35, row.SliderValue);
+            Assert.Equal(20, Assert.Single(control.Writes));
+        }
+        finally { await row.DetachAsync(); }
+    });
+
+    [Fact]
+    public Task UnsupportedVolumeDisablesOnlyThatOperation() => OnDispatcher(async dispatcher =>
+    {
+        var control = new FakeControl { VolumeResult = AudioWriteStatus.Unsupported };
+        var row = CreateRow(control, dispatcher);
+        try
+        {
+            row.SliderValue = 30;
+            await row.FlushAsync();
+            Assert.False(row.CanVolume);
+            Assert.True(row.CanMute);
+            Assert.Equal("AudioWriteUnsupported", row.Error);
+
+            row.SliderValue = 40;
+            await row.FlushAsync();
+            Assert.Equal(30, Assert.Single(control.Writes));
+        }
+        finally { await row.DetachAsync(); }
+    });
+
+    [Theory]
+    [InlineData(AudioDirection.Output)]
+    [InlineData(AudioDirection.Input)]
+    public Task MuteReadbackSurvivesEarlierSnapshotAndButtonCanUnmute(AudioDirection direction) => OnDispatcher(async dispatcher =>
+    {
+        var complete = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var control = new FakeControl { BeforeMuteResult = (_, token) => complete.Task.WaitAsync(token) };
+        var device = Output with { Direction = direction };
+        var row = new AudioEndpointRowViewModel(device, Details, control, key => key, Rethrow, dispatcher);
+        try
+        {
+            var window = new MainWindow();
+            var card = Assert.IsType<DataTemplate>(window.FindResource("ActiveDeviceCard"));
+            var root = Assert.IsAssignableFrom<FrameworkElement>(card.LoadContent());
+            root.DataContext = row;
+            var button = Assert.IsType<Button>(FindControl<Button>(root));
+            await dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            Assert.True(button.IsEnabled);
+            button.Command.Execute(null);
+            Assert.False(button.IsEnabled);
+            row.Update(device with { DefaultRoles = AudioDeviceRoles.None }, Details);
+            complete.SetResult();
+            await row.FlushAsync();
+            Assert.True(button.IsEnabled);
+            Assert.Equal("AudioUnmuteButton", button.Content);
+            Assert.True(button.Command.CanExecute(null));
+            button.Command.Execute(null);
+            await row.FlushAsync();
+            Assert.Equal(new[] { true, false }, control.MuteRequests);
+            Assert.Equal(60, row.SliderValue);
+            Assert.Equal("AudioMuteButton", button.Content);
+            window.Close();
+        }
+        finally { await row.DetachAsync(); }
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task CanUnmuteWhenInitiallyMutedOrAfterAnExternalChange(bool initiallyMuted) => OnDispatcher(async dispatcher =>
+    {
+        var control = new FakeControl { EffectiveMute = true };
+        var row = new AudioEndpointRowViewModel(Output with { IsMuted = initiallyMuted }, Details,
+            control, key => key, Rethrow, dispatcher);
+        try
+        {
+            if (!initiallyMuted)
+                row.Update(Output with { IsMuted = true }, Details);
+
+            Assert.Equal("AudioUnmuteButton", row.MuteLabel);
+            Assert.Empty(control.MuteRequests);
+            row.ToggleMute.Execute(null);
+            await row.FlushAsync();
+            Assert.Equal("AudioMuteButton", row.MuteLabel);
+            Assert.False(Assert.Single(control.MuteRequests));
+        }
+        finally { await row.DetachAsync(); }
+    });
+
+    [Fact]
+    public Task ExternalMuteChangeDuringWriteWinsOverOlderReadback() => OnDispatcher(async dispatcher =>
+    {
+        var complete = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var control = new FakeControl { BeforeMuteResult = (_, token) => complete.Task.WaitAsync(token) };
+        var row = CreateRow(control, dispatcher);
+        try
+        {
+            row.ToggleMute.Execute(null);
+            row.ToggleMute.Execute(null);
+            Assert.True(Assert.Single(control.MuteRequests));
+            row.Update(Output with { IsMuted = true }, Details);
+            row.Update(Output, Details);
+            complete.SetResult();
+            await row.FlushAsync();
+            Assert.Equal("AudioMuteButton", row.MuteLabel);
+
+            // The controller can still reconcile a click when the observed state has gone stale.
+            row.ToggleMute.Execute(null);
+            await row.FlushAsync();
+            Assert.Equal(new[] { true, false }, control.MuteRequests);
+        }
+        finally { await row.DetachAsync(); }
+    });
+
+    [Fact]
+    public Task FailedUnmuteShowsErrorAndAllowsRetry() => OnDispatcher(async dispatcher =>
+    {
+        var control = new FakeControl { EffectiveMute = true, MuteResult = AudioWriteStatus.AccessDenied };
+        var row = new AudioEndpointRowViewModel(Output with { IsMuted = true }, Details,
+            control, key => key, Rethrow, dispatcher);
+        try
+        {
+            row.ToggleMute.Execute(null);
+            await row.FlushAsync();
+            Assert.Equal("AudioWriteAccessDenied", row.Error);
+            Assert.Equal("AudioUnmuteButton", row.MuteLabel);
+            Assert.True(row.CanMute);
+
+            control.MuteResult = AudioWriteStatus.Applied;
+            row.ToggleMute.Execute(null);
+            await row.FlushAsync();
+            Assert.Equal(new[] { false, false }, control.MuteRequests);
+            Assert.Equal("AudioMuteButton", row.MuteLabel);
+        }
+        finally { await row.DetachAsync(); }
+    });
+
+    [Fact]
+    public Task DetachCancelsPendingUnmute() => OnDispatcher(async dispatcher =>
+    {
+        var pending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var control = new FakeControl { EffectiveMute = true, BeforeMuteResult = (_, token) => pending.Task.WaitAsync(token) };
+        var row = new AudioEndpointRowViewModel(Output with { IsMuted = true }, Details,
+            control, key => key, Rethrow, dispatcher);
+        row.ToggleMute.Execute(null);
+        await row.DetachAsync();
+
+        Assert.False(row.CanMute);
+        Assert.True(control.EffectiveMute);
+        row.ToggleMute.Execute(null);
+        Assert.False(Assert.Single(control.MuteRequests));
+    });
+
+    private static void Rethrow(string _, Exception error) => throw new InvalidOperationException("Unexpected test failure", error);
+
+    private static AudioEndpointRowViewModel CreateRow(FakeControl control, Dispatcher dispatcher) =>
+        new(Output, Details, control, key => key, Rethrow, dispatcher);
+
+    private static async Task<AudioEndpointRowViewModel> WaitForFeaturedAsync(AudioDevicesViewModel view)
+    {
+        var ready = new TaskCompletionSource<AudioEndpointRowViewModel>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnChange(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+        {
+            if (view.Featured is { } row)
+                ready.TrySetResult(row);
+        }
+        view.PropertyChanged += OnChange;
+        try { return await ready.Task; }
+        finally { view.PropertyChanged -= OnChange; }
+    }
+
+    private static T? FindControl<T>(DependencyObject root) where T : Control
+    {
+        if (root is T control)
+            return control;
+
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+        {
+            if (FindControl<T>(VisualTreeHelper.GetChild(root, index)) is { } child)
+                return child;
+        }
+
+        return null;
+    }
+
+    private static async Task OnDispatcher(Func<Dispatcher, Task> test)
+    {
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            var dispatcher = Dispatcher.CurrentDispatcher;
+            dispatcher.InvokeAsync(async () =>
+            {
+                try { await test(dispatcher); done.TrySetResult(); }
+                catch (Exception error) { done.TrySetException(error); }
+                finally { dispatcher.InvokeShutdown(); }
+            });
+            Dispatcher.Run();
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+
+        await done.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    private sealed class FakeControl : IAudioEndpointControl
+    {
+        public List<int> Writes { get; } = [];
+        public List<bool> MuteRequests { get; } = [];
+        public int MuteWrites => MuteRequests.Count;
+        public Func<bool, CancellationToken, Task>? BeforeMuteResult { get; init; }
+        public Func<int, CancellationToken, Task>? BeforeResult { get; init; }
+        public AudioWriteStatus VolumeResult { get; init; } = AudioWriteStatus.Applied;
+
+        public async Task<AudioWriteResult<int>> SetVolumeAsync(string id, int percent, CancellationToken token)
+        {
+            Writes.Add(percent);
+            if (BeforeResult is not null)
+                await BeforeResult(percent, token);
+            return new(VolumeResult, VolumeResult == AudioWriteStatus.Applied ? percent : null);
+        }
+
+        public bool EffectiveMute { get; set; }
+        public AudioWriteStatus MuteResult { get; set; } = AudioWriteStatus.Applied;
+
+        public async Task<AudioWriteResult<bool>> ToggleMuteAsync(string id, CancellationToken token)
+        {
+            var muted = !EffectiveMute;
+            MuteRequests.Add(muted);
+            if (BeforeMuteResult is not null)
+                await BeforeMuteResult(muted, token);
+            if (MuteResult != AudioWriteStatus.Applied)
+                return new(MuteResult);
+
+            EffectiveMute = muted;
+            return new(AudioWriteStatus.Applied, muted);
+        }
+    }
+
+    private sealed class FakeMonitor : IAudioDeviceMonitor
+    {
+        private readonly Channel<AudioDeviceSnapshot> updates = Channel.CreateUnbounded<AudioDeviceSnapshot>();
+        public int Observations { get; private set; }
+        public void Publish(AudioDevice device) => updates.Writer.TryWrite(new([device]));
+        public void Refresh() { }
+        public IAsyncEnumerable<AudioDeviceSnapshot> WatchAsync(CancellationToken token)
+        {
+            Observations++;
+            return updates.Reader.ReadAllAsync(token);
+        }
+    }
+}

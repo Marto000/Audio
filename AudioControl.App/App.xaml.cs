@@ -23,7 +23,8 @@ public partial class App : Application
 
         IPreferencesStore store = new JsonPreferencesStore(directory, log);
         var monitor = new AudioDeviceMonitor(log.Write);
-        var shell = new ShellViewModel(store, ApplyTheme, monitor, log.Write, Dispatcher);
+        var control = new AudioEndpointController(monitor, log.Write);
+        var shell = new ShellViewModel(store, ApplyTheme, monitor, control, log.Write, Dispatcher);
         var window = new MainWindow { DataContext = shell };
         MainWindow = window;
 

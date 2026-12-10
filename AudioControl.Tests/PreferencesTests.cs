@@ -1,4 +1,5 @@
-﻿using AudioControl.Core;
+﻿using System.IO;
+using AudioControl.Core;
 using AudioControl.Infrastructure;
 
 namespace AudioControl.Tests;

@@ -106,6 +106,14 @@
           "xunit.extensibility.core": "[2.9.3]"
         }
       },
+      "audiocontrol.app": {
+        "type": "Project",
+        "dependencies": {
+          "AudioControl.Audio": "[1.0.0, )",
+          "AudioControl.Core": "[1.0.0, )",
+          "AudioControl.Infrastructure": "[1.0.0, )"
+        }
+      },
       "audiocontrol.audio": {
         "type": "Project",
         "dependencies": {

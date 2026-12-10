@@ -8,6 +8,10 @@ namespace AudioControl.App;
 internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
 {
     private readonly IAudioDeviceMonitor monitor;
+    private readonly IAudioEndpointControl control;
+    private readonly Dictionary<string, AudioEndpointRowViewModel> rows = new(StringComparer.Ordinal);
+    private readonly List<Task> retiring = [];
+    private bool interrupted;
     private readonly Func<string, string> translate;
     private readonly Action<string, Exception> report;
     private readonly Dispatcher dispatcher;
@@ -16,10 +20,11 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
     private AudioDeviceSnapshot? snapshot;
     private bool refreshing = true;
 
-    public AudioDevicesViewModel(IAudioDeviceMonitor monitor, Func<string, string> translate,
+    public AudioDevicesViewModel(IAudioDeviceMonitor monitor, IAudioEndpointControl control, Func<string, string> translate,
         Action<string, Exception> report, Dispatcher dispatcher)
     {
         this.monitor = monitor;
+        this.control = control;
         this.translate = translate;
         this.report = report;
         this.dispatcher = dispatcher;
@@ -32,6 +37,11 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
 
     public ICommand Refresh { get; }
     public string RefreshLabel => translate("AudioRefresh");
+    public string FeaturedHeading => translate("AudioFeatured");
+    public AudioEndpointRowViewModel? Featured { get; private set; }
+    public string FeaturedEmpty => Featured is null && snapshot is not null &&
+        !snapshot.Issues.HasFlag(AudioReadIssues.Unavailable) ? translate("AudioNoFeatured") : "";
+    public string InterruptedError => interrupted ? translate("AudioWriteUnavailable") : "";
     public string Status
     {
         get
@@ -57,18 +67,25 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
 
     public async Task StopAsync()
     {
-        lifetime.Cancel();
-        try
+        try { await Task.WhenAll(rows.Values.Select(row => row.FlushAsync()).ToArray()); }
+        finally
         {
-            if (watch is not null)
-                await watch;
+            lifetime.Cancel();
+            try
+            {
+                if (watch is not null)
+                    await watch;
+
+                await Task.WhenAll(retiring.Concat(rows.Values.Select(row => row.DetachAsync())));
+            }
+            finally { lifetime.Dispose(); }
         }
-        finally { lifetime.Dispose(); }
     }
 
     private void RequestRefresh()
     {
         refreshing = true;
+        interrupted = false;
         Changed();
         if (watch is null || watch.IsCompleted)
             Start();
@@ -84,9 +101,6 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
             {
                 await dispatcher.InvokeAsync(() =>
                 {
-                    if (snapshot is { } previous && previous.Issues == update.Issues && previous.Devices.SequenceEqual(update.Devices) && !refreshing)
-                        return;
-
                     snapshot = update;
                     refreshing = false;
                     UpdateLanguage();
@@ -114,6 +128,29 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
 
     public void UpdateLanguage()
     {
+        var active = (snapshot?.Devices ?? []).Where(device => device.State == AudioDeviceState.Active).ToArray();
+        var activeIds = active.Select(device => device.Id).ToHashSet(StringComparer.Ordinal);
+        retiring.RemoveAll(task => task.IsCompletedSuccessfully);
+        foreach (var id in rows.Keys.Where(id => !activeIds.Contains(id)).ToArray())
+        {
+            var row = rows[id];
+            interrupted |= row.HasPendingEdit;
+            retiring.Add(row.DetachAsync());
+            rows.Remove(id);
+        }
+
+        foreach (var device in active)
+        {
+            var details = CreateRow(device);
+            if (rows.TryGetValue(device.Id, out var row))
+                row.Update(device, details);
+            else
+                rows.Add(device.Id, new AudioEndpointRowViewModel(device, details, control, translate, report, dispatcher));
+        }
+
+        var multimedia = active.FirstOrDefault(device => device.Direction == AudioDirection.Output &&
+            device.DefaultRoles.HasFlag(AudioDeviceRoles.Multimedia));
+        Featured = multimedia is null ? null : rows[multimedia.Id];
         UpdateSection(Sections[0], AudioDirection.Output, "AudioOutputs", "AudioNoOutputs");
         UpdateSection(Sections[1], AudioDirection.Input, "AudioInputs", "AudioNoInputs");
         Changed();
@@ -127,7 +164,7 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
             .ThenBy(device => device.Name ?? device.Id, StringComparer.CurrentCultureIgnoreCase)
             .ToArray();
 
-        var active = devices.Where(device => device.State == AudioDeviceState.Active).Select(CreateRow).ToArray();
+        var active = devices.Where(device => device.State == AudioDeviceState.Active).Select(device => rows[device.Id]).ToArray();
         var inactive = devices.Where(device => device.State != AudioDeviceState.Active).Select(CreateRow).ToArray();
         var readFailures = AudioReadIssues.Unavailable | AudioReadIssues.PartialData;
         var showEmpty = snapshot is not null && (snapshot.Issues & readFailures) == 0 && active.Length == 0;
@@ -170,11 +207,11 @@ internal sealed class AudioDeviceSection : INotifyPropertyChanged
     public string Empty { get; private set; } = "";
     public string InactiveLabel { get; private set; } = "";
     public bool HasInactive => Inactive.Count > 0;
-    public IReadOnlyList<AudioDeviceRow> Active { get; private set; } = [];
+    public IReadOnlyList<AudioEndpointRowViewModel> Active { get; private set; } = [];
     public IReadOnlyList<AudioDeviceRow> Inactive { get; private set; } = [];
 
     public void Update(string heading, string empty, string inactiveLabel,
-        IReadOnlyList<AudioDeviceRow> active, IReadOnlyList<AudioDeviceRow> inactive)
+        IReadOnlyList<AudioEndpointRowViewModel> active, IReadOnlyList<AudioDeviceRow> inactive)
     {
         Heading = heading;
         Empty = empty;

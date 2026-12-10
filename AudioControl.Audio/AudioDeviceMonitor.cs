@@ -14,7 +14,12 @@ public sealed class AudioDeviceMonitor : IAudioDeviceMonitor
     private int watching;
 
     public AudioDeviceMonitor(Action<string, Exception> report)
-        : this(refresh => new CoreAudioDeviceSource(refresh, report), report) { }
+    {
+        this.report = report;
+        createSource = refresh => new CoreAudioDeviceSource(refresh, report, WriteContext);
+    }
+
+    internal Guid WriteContext { get; } = Guid.NewGuid();
 
     internal AudioDeviceMonitor(Func<Action, IAudioDeviceSource> createSource, Action<string, Exception> report)
     {

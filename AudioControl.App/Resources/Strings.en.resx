@@ -6,7 +6,7 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
   <data name="Home" xml:space="preserve"><value>Home</value></data>
   <data name="Settings" xml:space="preserve"><value>Preferences</value></data>
-  <data name="HomeDescription" xml:space="preserve"><value>View the audio devices that Windows recognizes.</value></data>
+  <data name="HomeDescription" xml:space="preserve"><value>Adjust volume and mute for active inputs and outputs.</value></data>
   <data name="SettingsDescription" xml:space="preserve"><value>Changes are saved on this computer.</value></data>
   <data name="Language" xml:space="preserve"><value>Language</value></data>
   <data name="Theme" xml:space="preserve"><value>Theme</value></data>
@@ -38,4 +38,15 @@
   <data name="AudioUnmuted" xml:space="preserve"><value>off</value></data>
   <data name="AudioNotAvailable" xml:space="preserve"><value>unavailable</value></data>
   <data name="AudioInactive" xml:space="preserve"><value>Inactive devices ({0})</value></data>
+  <data name="AudioFeatured" xml:space="preserve"><value>Default multimedia output</value></data>
+  <data name="AudioNoFeatured" xml:space="preserve"><value>There is no active default multimedia output.</value></data>
+  <data name="AudioVolumeControl" xml:space="preserve"><value>Volume</value></data>
+  <data name="AudioMuteButton" xml:space="preserve"><value>Mute</value></data>
+  <data name="AudioUnmuteButton" xml:space="preserve"><value>Unmute</value></data>
+  <data name="AudioControlName" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="AudioWriteUnavailable" xml:space="preserve"><value>The device is no longer available. Check its connection.</value></data>
+  <data name="AudioWriteUnsupported" xml:space="preserve"><value>The device does not support this operation.</value></data>
+  <data name="AudioWriteAccessDenied" xml:space="preserve"><value>Windows denied access to change this setting.</value></data>
+  <data name="AudioWriteInvalidValue" xml:space="preserve"><value>Volume must be between 0 and 100%.</value></data>
+  <data name="AudioWriteFailed" xml:space="preserve"><value>The audio setting could not be applied. Try again.</value></data>
 </root>

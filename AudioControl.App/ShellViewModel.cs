@@ -19,13 +19,13 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     private bool saveFailed;
 
     public ShellViewModel(IPreferencesStore store, Action<AppTheme> applyTheme, IAudioDeviceMonitor monitor,
-        Action<string, Exception> report, Dispatcher dispatcher)
+        IAudioEndpointControl control, Action<string, Exception> report, Dispatcher dispatcher)
     {
         this.store = store;
         this.applyTheme = applyTheme;
         preferences = store.Load();
         applyTheme(preferences.Theme);
-        AudioDevices = new AudioDevicesViewModel(monitor, Translate, report, dispatcher);
+        AudioDevices = new AudioDevicesViewModel(monitor, control, Translate, report, dispatcher);
 
         OpenHome = new UiCommand(() => Navigate(false));
         OpenSettings = new UiCommand(() => Navigate(true));
