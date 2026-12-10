@@ -21,6 +21,8 @@ En 2C.1 se añade el ejecutable aislado `AudioControl.RoutingProbe`. El diagnós
 
 El propietario completó externamente la auditoría de NuGet de 2C.1 con `dotnet list AudioControl.slnx package --vulnerable --include-transitive`. Ninguno de los seis proyectos presentó vulnerabilidades según los orígenes consultados, incluidas las dependencias transitivas.
 
+En 2C.2 App incluye el ejecutable de RoutingProbe como auxiliar sin referenciar su ensamblado. Se reutilizan .NET, WinRT, Core Audio y Job Objects de Windows. Los cambios de bloqueo corresponden a referencias entre proyectos. El setter se declaró a partir de hechos de ABI contrastados, sin reutilizar código ni binarios de las referencias. [Contrato y fuentes](AUDIO_ROUTING_RESEARCH.md#contrato-de-escritura-contrastado-para-2c2)
+
 MIT y Apache-2.0 permiten el uso en software propietario. Conserva los textos de licencia y avisos aplicables en cualquier distribución. Los paquetes de prueba quedan en el proyecto Tests. xUnit v2 está deprecado en NuGet. Su sustitución puede evaluarse como mantenimiento del entorno de pruebas.
 
 La primera restauración dentro del entorno restringido falló con NU1301 por el acceso de red a NuGet. La restauración autorizada completó la descarga con una caché local en `artifacts/nuget`. Los archivos `packages.lock.json` registran versiones y hashes.

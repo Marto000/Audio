@@ -45,6 +45,12 @@ Se conserva el mezclador oficial de Windows como alternativa mediante `ms-settin
 
 Clasificación **B, parcialmente viable**. Chrome confirmó persistencia de una asignación explícita tras una reapertura completa, con coincidencia en Consola y Multimedia y Comunicaciones en Predeterminado. El reproductor multimedia se detecta como sesión multiproceso. Su paquete y AUMID describen al PID reportado y el diagnóstico lo mantiene como ambiguo, sin consultar su política. El propietario confirmó la persistencia tras reiniciar y la restauración individual desde Configuración. Wallpaper Engine mantuvo su salida. Siguen por verificar la clave persistente exacta, las aplicaciones empaquetadas y la escritura privada. La [investigación de enrutamiento](AUDIO_ROUTING_RESEARCH.md) recoge ABI, fuentes, licencias, resultados y plan físico futuro.
 
+## Ensayo aislado del setter en 2C.2
+
+Se contrastó el slot 25, la firma x64 y el empaquetado del HSTRING con referencias independientes. La prueba se limita a Chrome Win32, sin paquete ni AUMID, con una sola identidad de proceso verificable y Windows 11 x64 26300.10248. El retorno a Predeterminado pasa HSTRING nulo por rol. El propietario confirmó la escritura privada y la restauración por rol en Chrome en 26300.10248 x64, junto con las 15 comprobaciones físicas de 2C.2. El cliente no ejecuta al arrancar ninguna operación privada. La escritura exige el modo de validación de esa ejecución y la acción **Aplicar prueba**.
+
+Se compara la política que vio el usuario con la lectura fresca. Una mutación entre Console y Multimedia puede dar confirmación parcial. La información del flujo después del intento permanece separada de la preferencia. El resultado nunca provoca reapertura ni restauración automática. [Investigación y fuentes de ABI](AUDIO_ROUTING_RESEARCH.md#contrato-de-escritura-contrastado-para-2c2)
+
 ## Compatibilidad de hardware
 
 | Tipo | Aspectos por validar |

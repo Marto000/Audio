@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Resources;
@@ -21,7 +21,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
 
     public ShellViewModel(IPreferencesStore store, Action<AppTheme> applyTheme, IAudioDeviceMonitor monitor,
         IAudioEndpointControl control, IDefaultAudioDeviceControl defaultControl, IAudioSessionMonitor sessionMonitor,
-        Action<string, Exception> report, Dispatcher dispatcher)
+        Action<string, Exception> report, Dispatcher dispatcher, IApplicationRouting? routing = null)
     {
         this.store = store;
         this.applyTheme = applyTheme;
@@ -30,7 +30,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
         var defaults = new DefaultAudioDevicesViewModel(defaultControl, monitor.Refresh, WindowsSoundSettings.Open, Translate, report);
         AudioDevices = new AudioDevicesViewModel(monitor, control, Translate, report, dispatcher, defaults);
 
-        Mixer = new MixerViewModel(sessionMonitor, Translate, report, dispatcher);
+        Mixer = new MixerViewModel(sessionMonitor, Translate, report, dispatcher, routing);
         AudioDevices.SnapshotChanged += Mixer.SetEndpoints;
         OpenHome = new UiCommand(() => Navigate(Screen.Home));
         OpenMixer = new UiCommand(() => Navigate(Screen.Mixer));

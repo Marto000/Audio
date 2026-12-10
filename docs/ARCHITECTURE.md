@@ -60,6 +60,14 @@ El ViewModel agrupa cambios de deslizador con una pausa de 120 ms y conserva el 
 
 La política consultada, el rol y la observación del endpoint activo se representan por separado. La reutilización de PID se comprueba por la marca de creación obtenida con un manejador de proceso de consulta limitada. Si el proceso cambia durante las consultas por rol, se descarta la atribución del candidato y sus resultados anteriores. El detalle de consola muestra por separado la identidad del proceso reportado y el motivo por el que quedó excluido de la consulta. La alternativa oficial abre el mezclador de Windows con una acción explícita. El diseño y las condiciones para un futuro servicio auxiliar se detallan en la [investigación de enrutamiento](AUDIO_ROUTING_RESEARCH.md).
 
+### Enrutamiento experimental de 2C.2
+
+Core define la solicitud y el resultado por rol. La identidad incluye PID, instante de creación, huella de la identidad de ejecutable y una instancia de sesión. El ViewModel determina el alcance con todas las sesiones del grupo, incluso si hay filtros. La selección de la interfaz es un borrador hasta la acción explícita. Los resultados del auxiliar se mantienen separados de las instantáneas de volumen y medidores. Se descartan respuestas si, mientras estaban pendientes, cambia el proceso al que pertenecía la tarjeta.
+
+App lanza el mismo ejecutable de RoutingProbe en modo auxiliar interno. Cada solicitud usa dos tuberías estándar locales con JSON limitado a 16 384 caracteres. El proyecto App sólo incorpora sus archivos de ejecución, sin cargar su ensamblado. Un Job Object con cierre por última referencia vincula la vida del hijo a App, también en caso de timeout o terminación de App. El proceso espera la solicitud antes de tocar COM. El cliente serializa las solicitudes, impone un plazo de ocho segundos y cierra el auxiliar al cancelar o cerrar.
+
+El auxiliar comparte el inventario, la normalización de endpoints, el sondeo de identidad y la factoría con 2C.1. El modo de prueba exige arranque explícito, revisión x64 e IID exactos, una observación compatible de Chrome Win32 y una política anterior legible. Antes de cada setter se verifica la continuidad del proceso, el estado del destino y la lectura vigente del rol. El cierre vuelve a leer ambos roles y obtiene una observación independiente del flujo. La API nativa y la política externa no ofrecen un bloqueo transaccional conjunto. Se conservan los efectos parciales y el usuario puede recuperar su preferencia desde Windows.
+
 ### Preferencias
 
 El almacén escribe un temporal en el mismo directorio, vacía el flujo y reemplaza el JSON. Las instancias concurrentes guardan instantáneas completas y prevalece la última escritura que tenga éxito. Un fallo de guardado deja la selección anterior activa y muestra un mensaje. Un fallo de lectura usa valores por defecto y conserva el archivo para diagnóstico.

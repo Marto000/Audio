@@ -28,7 +28,8 @@ internal readonly record struct NativePolicyRead(int HResult, string? DeviceInte
 
 internal sealed record RoutingCandidate(ApplicationKind Kind, TargetEligibility Eligibility, uint Pid,
     long Creation, IReadOnlyList<string> ActiveEndpoints, CandidateReason Reason = CandidateReason.None,
-    ProcessDetails? Details = null, bool ReportedPidOnly = false, int? ProcessHResult = null);
+    ProcessDetails? Details = null, bool ReportedPidOnly = false, int? ProcessHResult = null,
+    string? ExecutableHash = null, AudioSessionKey[]? SessionKeys = null);
 internal sealed record RoutingInventory(IReadOnlyList<RoutingCandidate> Candidates,
     IReadOnlyList<AudioDevice> Devices, bool Complete);
 internal sealed record PolicyObservation(ApplicationKind Kind, RoutingRole? Role, PolicyState State,
@@ -52,8 +53,8 @@ internal interface IRoutingPolicySession : IDisposable
 internal sealed class RoutingPolicyProbe(Func<IRoutingPolicySession> open, Func<uint, ProcessLifetime> processLifetime)
 {
     private static readonly RoutingRole[] Roles = [RoutingRole.Console, RoutingRole.Multimedia, RoutingRole.Communications];
-    private const string DeviceInterfacePrefix = @"\\?\SWD#MMDEVAPI#";
-    private const string RenderInterfaceSuffix = "#{e6327cad-dcec-4949-ae8a-991e976a79d2}";
+    internal const string DeviceInterfacePrefix = @"\\?\SWD#MMDEVAPI#";
+    internal const string RenderInterfaceSuffix = "#{e6327cad-dcec-4949-ae8a-991e976a79d2}";
     private const string RenderEndpointPrefix = "{0.0.0.00000000}.";
 
     public ProbeReport Run(Func<RoutingInventory>? getInventory)
@@ -151,10 +152,7 @@ internal sealed class RoutingPolicyProbe(Func<IRoutingPolicySession> open, Func<
             return new(target.Kind, role, PolicyState.Default, Compare(target, device?.Id), result.HResult, device?.Name);
         }
 
-        var id = result.DeviceInterfaceId;
-        if (id.StartsWith(DeviceInterfacePrefix, StringComparison.OrdinalIgnoreCase) &&
-            id.EndsWith(RenderInterfaceSuffix, StringComparison.OrdinalIgnoreCase))
-            id = id[DeviceInterfacePrefix.Length..^RenderInterfaceSuffix.Length];
+        var id = UnwrapEndpoint(result.DeviceInterfaceId);
 
         var endpoint = outputs.FirstOrDefault(device => EqualId(device.Id, id));
         if (endpoint?.State == AudioDeviceState.Active)
@@ -165,7 +163,12 @@ internal sealed class RoutingPolicyProbe(Func<IRoutingPolicySession> open, Func<
         return new(target.Kind, role, PolicyState.Unknown, HResult: result.HResult);
     }
 
-    private static bool IsRecognizedRenderEndpoint(string id) =>
+    internal static string UnwrapEndpoint(string value) =>
+        value.StartsWith(DeviceInterfacePrefix, StringComparison.OrdinalIgnoreCase) &&
+        value.EndsWith(RenderInterfaceSuffix, StringComparison.OrdinalIgnoreCase)
+            ? value[DeviceInterfacePrefix.Length..^RenderInterfaceSuffix.Length] : value;
+
+    internal static bool IsRecognizedRenderEndpoint(string id) =>
         id.StartsWith(RenderEndpointPrefix, StringComparison.OrdinalIgnoreCase) &&
         Guid.TryParseExact(id.AsSpan(RenderEndpointPrefix.Length), "B", out _);
 

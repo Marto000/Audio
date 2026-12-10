@@ -119,4 +119,33 @@
   <data name="MixerWriteUnconfirmed" xml:space="preserve"><value>Windows did not confirm the requested state.</value></data>
   <data name="MixerFilteredScope" xml:space="preserve"><value>Applies only to visible, controllable sessions ({0}).</value></data>
   <data name="MixerToggleMute" xml:space="preserve"><value>Toggle mute</value></data>
+  <data name="RoutingOpenSettings" xml:space="preserve"><value>Open Windows volume mixer</value></data>
+  <data name="RoutingSettingsFailed" xml:space="preserve"><value>Windows volume mixer could not be opened.</value></data>
+  <data name="RoutingInspect" xml:space="preserve"><value>Check output</value></data>
+  <data name="RoutingApply" xml:space="preserve"><value>Apply trial change</value></data>
+  <data name="RoutingOutput" xml:space="preserve"><value>Experimental output</value></data>
+  <data name="RoutingPolicy" xml:space="preserve"><value>{0} configured · {1}</value></data>
+  <data name="RoutingConsole" xml:space="preserve"><value>Console</value></data>
+  <data name="RoutingMultimedia" xml:space="preserve"><value>Multimedia</value></data>
+  <data name="RoutingEffective" xml:space="preserve"><value>Observed output · {0}</value></data>
+  <data name="RoutingNoStream" xml:space="preserve"><value>no active stream</value></data>
+  <data name="RoutingRestartPlayback" xml:space="preserve"><value>Playback or the application may need to be reopened.</value></data>
+  <data name="RoutingDefault" xml:space="preserve"><value>Default</value></data>
+  <data name="RoutingPending" xml:space="preserve"><value>Checking or verifying the output…</value></data>
+  <data name="RoutingAmbiguous" xml:space="preserve"><value>Routing is unavailable for groups with multiple processes or ambiguous sessions.</value></data>
+  <data name="RoutingIdentity" xml:space="preserve"><value>Routing is unavailable. A session with a verifiable identity is required.</value></data>
+  <data name="RoutingAppUnsupported" xml:space="preserve"><value>The routing trial supports desktop Chrome only in this phase.</value></data>
+  <data name="RoutingIncompatible" xml:space="preserve"><value>Routing is unavailable for this application, Windows build or audio interface.</value></data>
+  <data name="RoutingIdentityChanged" xml:space="preserve"><value>The session identity changed. Check the application again.</value></data>
+  <data name="RoutingDeviceUnavailable" xml:space="preserve"><value>Output unavailable</value></data>
+  <data name="RoutingDisabled" xml:space="preserve"><value>Read-only inspection. Experimental writes are disabled.</value></data>
+  <data name="RoutingPolicyUnknown" xml:space="preserve"><value>Windows did not return a verifiable policy.</value></data>
+  <data name="RoutingExternalChange" xml:space="preserve"><value>The policy changed since it was read. Review the current values before applying again.</value></data>
+  <data name="RoutingConfirmed" xml:space="preserve"><value>Preference confirmed for Console and Multimedia.</value></data>
+  <data name="RoutingPartial" xml:space="preserve"><value>Windows confirmed the change for one of the two roles.</value></data>
+  <data name="RoutingFailed" xml:space="preserve"><value>The change could not be verified. Check the policy before applying again.</value></data>
+  <data name="RoutingTimeout" xml:space="preserve"><value>The helper timed out. Check the policy to see what was applied.</value></data>
+  <data name="RoutingUnsupportedWindows" xml:space="preserve"><value>The trial requires Windows 11 x64 26300.10248.</value></data>
+  <data name="RoutingInterfaceUnavailable" xml:space="preserve"><value>The modern audio policy interface is unavailable.</value></data>
+  <data name="RoutingProcessNotEligible" xml:space="preserve"><value>The helper could not verify a single compatible Win32 identity for Chrome.</value></data>
 </root>

@@ -5,7 +5,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace AudioControl.RoutingProbe;
 
-internal sealed record ProcessDetails(string? Name, string? Package, string? Aumid);
+internal sealed record ProcessDetails(string? Name, string? Package, string? Aumid, bool Unpackaged = false);
 internal readonly record struct ProcessSnapshot(ProcessLifetime Lifetime, ProcessDetails? Details = null);
 
 internal static class ProbeProcess
@@ -24,7 +24,7 @@ internal static class ProbeProcess
             return new(new(ProcessState.Inaccessible, HResult: Win32HResult(Marshal.GetLastWin32Error())));
 
         var metadata = details ? ReadDetails(handle) :
-            packageOnly ? new(null, ReadAppModelString(handle, GetPackageFullName), null) : null;
+            packageOnly ? new(null, ReadAppModelString(handle, GetPackageFullName, out _), null) : null;
         return WaitForSingleObject(handle, 0) switch
         {
             0 => new(new(ProcessState.Exited)),
@@ -38,17 +38,21 @@ internal static class ProbeProcess
         var path = new StringBuilder(32768);
         var length = (uint)path.Capacity;
         var name = QueryFullProcessImageName(handle, 0, path, ref length) ? Path.GetFileName(path.ToString()) : null;
-        return new(name, ReadAppModelString(handle, GetPackageFullName), ReadAppModelString(handle, GetApplicationUserModelId));
+        var package = ReadAppModelString(handle, GetPackageFullName, out var packageResult);
+        var aumid = ReadAppModelString(handle, GetApplicationUserModelId, out var aumidResult);
+        return new(name, package, aumid, Unpackaged: packageResult == 15700 && aumidResult == 15703);
     }
 
-    private static string? ReadAppModelString(SafeProcessHandle handle, ReadIdentity read)
+    private static string? ReadAppModelString(SafeProcessHandle handle, ReadIdentity read, out int result)
     {
         uint length = 0;
-        if (read(handle, ref length, null) != 122 || length is 0 or > 32768)
+        result = read(handle, ref length, null);
+        if (result != 122 || length is 0 or > 32768)
             return null;
 
         var buffer = new StringBuilder((int)length);
-        return read(handle, ref length, buffer) == 0 && buffer.Length > 0 ? buffer.ToString() : null;
+        result = read(handle, ref length, buffer);
+        return result == 0 && buffer.Length > 0 ? buffer.ToString() : null;
     }
 
     private static int? Win32HResult(int code) => code == 0 ? null : unchecked((int)0x80070000) | (code & 0xFFFF);

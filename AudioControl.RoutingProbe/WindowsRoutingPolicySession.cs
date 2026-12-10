@@ -1,10 +1,11 @@
 using System.Runtime.InteropServices;
 using System.Security;
 using Microsoft.Win32;
+using AudioControl.Core;
 
 namespace AudioControl.RoutingProbe;
 
-internal sealed class WindowsRoutingPolicySession : IRoutingPolicySession
+internal sealed class WindowsRoutingPolicySession : IRoutingWriter
 {
     private const int NoInterface = unchecked((int)0x80004002);
     private const int ClassNotRegistered = unchecked((int)0x80040154);
@@ -13,12 +14,15 @@ internal sealed class WindowsRoutingPolicySession : IRoutingPolicySession
 
     private const string ClassName = "Windows.Media.Internal.AudioPolicyConfig";
     private const int GetPersistedEndpointSlot = 26;
+    private const int SetPersistedEndpointSlot = 25;
     private static readonly Guid Modern = new("AB3D4648-E242-459F-B02F-541C70306324");
     private static readonly Guid Downlevel = new("2A59116D-6C4F-45E0-A74F-707E3FEF9258");
 
     private nint factory;
     private bool initialized;
     private GetPersistedEndpoint? read;
+    private SetPersistedEndpoint? write;
+    public bool CanWrite => write is not null;
 
     public ProbeCapability Capability { get; private set; }
     public int InitializationResult { get; private set; }
@@ -42,12 +46,12 @@ internal sealed class WindowsRoutingPolicySession : IRoutingPolicySession
         }
     }
 
-    public static WindowsRoutingPolicySession Open(bool requestQuery, int? updateRevision)
+    public static WindowsRoutingPolicySession Open(bool requestQuery, int? updateRevision, bool requestWrite = false)
     {
         var session = new WindowsRoutingPolicySession();
         try
         {
-            session.Initialize(requestQuery, updateRevision);
+            session.Initialize(requestQuery, updateRevision, requestWrite);
             return session;
         }
         catch
@@ -57,7 +61,7 @@ internal sealed class WindowsRoutingPolicySession : IRoutingPolicySession
         }
     }
 
-    private void Initialize(bool requestQuery, int? updateRevision)
+    private void Initialize(bool requestQuery, int? updateRevision, bool requestWrite)
     {
         if (!OperatingSystem.IsWindows() || RuntimeInformation.OSArchitecture != Architecture.X64 ||
             RuntimeInformation.ProcessArchitecture != Architecture.X64)
@@ -111,6 +115,12 @@ internal sealed class WindowsRoutingPolicySession : IRoutingPolicySession
 
             read = Marshal.GetDelegateForFunctionPointer<GetPersistedEndpoint>(getter);
             Capability = ProbeCapability.Available;
+            if (requestWrite)
+            {
+                var setter = Marshal.ReadIntPtr(table, SetPersistedEndpointSlot * IntPtr.Size);
+                if (setter != 0)
+                    write = Marshal.GetDelegateForFunctionPointer<SetPersistedEndpoint>(setter);
+            }
         }
         finally { _ = WindowsDeleteString(runtimeClass); }
     }
@@ -139,9 +149,28 @@ internal sealed class WindowsRoutingPolicySession : IRoutingPolicySession
         }
     }
 
+    public int Write(uint pid, ApplicationOutputRole role, string? endpointId)
+    {
+        if (write is null || role is not (ApplicationOutputRole.Console or ApplicationOutputRole.Multimedia) ||
+            endpointId is not null && !RoutingPolicyProbe.IsRecognizedRenderEndpoint(endpointId))
+            return NotImplemented;
+
+        // A null HSTRING clears this application's preference for the requested role.
+        if (endpointId is null)
+            return write(factory, pid, 0, (int)role, 0);
+
+        var deviceInterface = RoutingPolicyProbe.DeviceInterfacePrefix + endpointId + RoutingPolicyProbe.RenderInterfaceSuffix;
+        var result = WindowsCreateString(deviceInterface, (uint)deviceInterface.Length, out var value);
+        if (result < 0)
+            return result;
+        try { return write(factory, pid, 0, (int)role, value); }
+        finally { _ = WindowsDeleteString(value); }
+    }
+
     public void Dispose()
     {
         read = null;
+        write = null;
         try
         {
             if (factory != 0)
@@ -175,6 +204,9 @@ internal sealed class WindowsRoutingPolicySession : IRoutingPolicySession
 
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     private delegate int GetPersistedEndpoint(nint instance, uint pid, int flow, int role, out nint endpoint);
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    private delegate int SetPersistedEndpoint(nint instance, uint pid, int flow, int role, nint endpoint);
 
     [DllImport("combase.dll", ExactSpelling = true)]
     private static extern int RoInitialize(uint mode);

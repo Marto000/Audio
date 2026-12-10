@@ -14,9 +14,8 @@ internal sealed class ProbeInventory(Action<string, Exception> report, bool verb
 
     public async Task<RoutingInventory> CaptureAsync(CancellationToken token)
     {
-        var devices = new AudioDeviceMonitor(report);
         var sessions = new AudioSessionMonitor(this, report);
-        var topology = await FirstAsync(devices.WatchAsync(token), token).ConfigureAwait(false);
+        var topology = await ReadDevicesAsync(report, token).ConfigureAwait(false);
         sessions.SetEndpoints(topology.Devices.Where(device => device.Direction == AudioDirection.Output &&
             device.State == AudioDeviceState.Active).Select(device => new AudioSessionEndpoint(device.Id, "")).ToArray());
 
@@ -84,7 +83,9 @@ internal sealed class ProbeInventory(Action<string, Exception> report, bool verb
         var kind = first.IsSystemSound ? ApplicationKind.SystemSounds :
             verified ? KindFor(evidence?.Key, current.Details) : ApplicationKind.Unattributed;
         return new(kind, eligibility, pid, evidence?.Lifetime.Creation ?? 0, active,
-            reason, details, reportedPidOnly, current.Lifetime.HResult);
+            reason, details, reportedPidOnly, current.Lifetime.HResult,
+            verified && evidence?.Key is { } key ? RoutingIdentity.ExecutableHashFor(key) : null,
+            sessions.Where(session => RoutingIdentity.FromSession(session) is not null).Select(session => session.Key).ToArray());
     }
 
     private static CandidateReason ReasonFor(AudioSession[] sessions, IdentityEvidence? evidence, ProcessLifetime current)
@@ -133,6 +134,9 @@ internal sealed class ProbeInventory(Action<string, Exception> report, bool verb
     }
 
     internal static ProcessLifetime ReadLifetime(uint pid) => ProbeProcess.Read(pid).Lifetime;
+
+    internal static Task<AudioDeviceSnapshot> ReadDevicesAsync(Action<string, Exception> report, CancellationToken token) =>
+        FirstAsync(new AudioDeviceMonitor(report).WatchAsync(token), token);
 
     private static async Task<T> FirstAsync<T>(IAsyncEnumerable<T> stream, CancellationToken token)
     {

@@ -12,6 +12,9 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
     private static readonly IReadOnlyDictionary<AudioSessionKey, int> NoPeaks = new Dictionary<AudioSessionKey, int>();
     private readonly IAudioSessionMonitor monitor;
     private readonly IAudioSessionControl? control;
+    private readonly IApplicationRouting? routing;
+    private readonly CancellationTokenSource routingLifetime = new();
+    private AudioDevice[] routingOutputs = [];
     private readonly DispatcherTimer volumeTimer;
     private readonly Dictionary<AudioSessionKey, MixerSessionRow> sessionRows = new();
     private readonly List<Task> writes = [];
@@ -36,9 +39,20 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
     private AudioSessionFilter stateFilter;
 
     public MixerViewModel(IAudioSessionMonitor monitor, Func<string, string> translate,
-        Action<string, Exception> report, Dispatcher dispatcher)
+        Action<string, Exception> report, Dispatcher dispatcher, IApplicationRouting? routing = null)
     {
         this.monitor = monitor;
+        this.routing = routing;
+        OpenWindowsMixer = new UiCommand(() =>
+        {
+            try { WindowsSoundSettings.OpenVolumeMixer(); }
+            catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException)
+            {
+                report("ui.audio.routing.settings", error);
+                WindowsMixerError = translate("RoutingSettingsFailed");
+                Changed(nameof(WindowsMixerError));
+            }
+        });
         control = monitor as IAudioSessionControl;
         volumeTimer = new DispatcherTimer(DispatcherPriority.Background, dispatcher)
         {
@@ -62,6 +76,9 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public ICommand Refresh { get; }
+    public ICommand OpenWindowsMixer { get; }
+    public string WindowsMixerLabel => translate("RoutingOpenSettings");
+    public string WindowsMixerError { get; private set; } = "";
     public string SearchLabel => translate("MixerSearch");
     public string EndpointLabel => translate("MixerEndpoint");
     public string StateLabel => translate("MixerState");
@@ -119,6 +136,7 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
         monitor.SetMeteringEnabled(false);
         CommitDraft();
         stopping = true;
+        routingLifetime.Cancel();
         try { await Task.WhenAll(writes); }
         finally
         {
@@ -128,7 +146,11 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
                 if (watch is not null)
                     await watch;
             }
-            finally { lifetime.Dispose(); }
+            finally
+            {
+                lifetime.Dispose();
+                routingLifetime.Dispose();
+            }
         }
     }
 
@@ -145,13 +167,20 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
 
     public void SetEndpoints(AudioDeviceSnapshot snapshot)
     {
-        var next = snapshot.Devices
+        var outputs = snapshot.Devices
             .Where(device => device.Direction == AudioDirection.Output && device.State == AudioDeviceState.Active)
-            .Select(device => new AudioSessionEndpoint(device.Id, device.Name ?? ""))
+            .Select(device => device with { VolumePercent = null, IsMuted = null })
             .OrderBy(device => device.Name, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(device => device.Id, StringComparer.Ordinal).ToArray();
+        var next = outputs.Select(device => new AudioSessionEndpoint(device.Id, device.Name ?? "")).ToArray();
+        var routesChanged = routing is not null && !routingOutputs.SequenceEqual(outputs);
+        routingOutputs = outputs;
         if (endpoints.SequenceEqual(next))
+        {
+            if (routesChanged)
+                UpdateGroups();
             return;
+        }
 
         endpoints = next;
         monitor.SetEndpoints(next);
@@ -240,9 +269,12 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
         foreach (var key in sessionRows.Keys.Where(key => !sessionKeys.Contains(key)).ToArray())
             sessionRows.Remove(key);
 
-        var keys = AudioSessionGrouping.Build(sessions).Select(group => group.Key).ToHashSet();
-        foreach (var key in rows.Keys.Where(key => !keys.Contains(key)).ToArray())
+        var allGroups = AudioSessionGrouping.Build(sessions).ToDictionary(group => group.Key);
+        foreach (var key in rows.Keys.Where(key => !allGroups.ContainsKey(key)).ToArray())
+        {
+            rows[key].Routing?.Update([], routingOutputs);
             rows.Remove(key);
+        }
 
         var filter = string.IsNullOrEmpty(endpointFilter) ? null : endpointFilter;
         var query = search.Trim();
@@ -256,13 +288,20 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
                 continue;
 
             if (!rows.TryGetValue(group.Key, out var row))
-                rows.Add(group.Key, row = new MixerGroupRow(this, translate));
+                rows.Add(group.Key, row = new MixerGroupRow(this, translate)
+                {
+                    Routing = routing is null ? null : new MixerRoutingRow(routing, translate, () => routingLifetime.Token,
+                        TrackRoutingTask, monitor.Refresh)
+                });
 
             row.Update(group, name, group.Sessions.Select(UpdateSessionRow).ToArray(), EndpointName,
                 filter is not null || stateFilter != AudioSessionFilter.All);
             row.UpdatePeaks(peaks);
             groups.Add(row);
         }
+
+        foreach (var (key, row) in rows)
+            row.Routing?.Update(allGroups[key].Sessions, routingOutputs);
 
         var ordered = groups.OrderBy(group => group.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
         if (!Groups.SequenceEqual(ordered))
@@ -271,6 +310,12 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
             Changed(nameof(Groups));
         }
         Changed(nameof(Empty));
+    }
+
+    private void TrackRoutingTask(Task task)
+    {
+        writes.RemoveAll(work => work.IsCompletedSuccessfully);
+        writes.Add(task);
     }
 
     private MixerSessionRow UpdateSessionRow(AudioSession session)
@@ -476,6 +521,7 @@ internal sealed class MixerSessionRow(MixerViewModel owner, Func<string, string>
 
 internal sealed class MixerGroupRow(MixerViewModel owner, Func<string, string> translate) : MixerControlRow(owner, translate)
 {
+    public MixerRoutingRow? Routing { get; init; }
     private AudioSessionGroup? group;
     private ReadOnlyMemory<byte> iconBytes;
     public bool IsExpanded { get; set; }

@@ -127,6 +127,7 @@ internal sealed class SessionWatch : IDisposable, ISessionVolume
         return Value = new(key, endpointName, sessionId, instanceId, processId, name, process?.Identity,
             system, multiProcess, exited, state, percent, muted)
         {
+            ProcessCreation = process?.CreationTime,
             ControlTarget = volume is not null && state is AudioStreamState.Active or AudioStreamState.Inactive
                 ? new(key, observation) : null
         };

@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -11,5 +11,11 @@
     <ProjectReference Include="../AudioControl.Core/AudioControl.Core.csproj" />
     <ProjectReference Include="../AudioControl.Audio/AudioControl.Audio.csproj" />
     <ProjectReference Include="../AudioControl.Infrastructure/AudioControl.Infrastructure.csproj" />
+    <ProjectReference Include="../AudioControl.RoutingProbe/AudioControl.RoutingProbe.csproj" ReferenceOutputAssembly="false" />
+    <Content Include="../AudioControl.RoutingProbe/bin/$(Configuration)/$(TargetFramework)/AudioControl.RoutingProbe.exe;
+                      ../AudioControl.RoutingProbe/bin/$(Configuration)/$(TargetFramework)/AudioControl.RoutingProbe.dll;
+                      ../AudioControl.RoutingProbe/bin/$(Configuration)/$(TargetFramework)/AudioControl.RoutingProbe.runtimeconfig.json;
+                      ../AudioControl.RoutingProbe/bin/$(Configuration)/$(TargetFramework)/AudioControl.RoutingProbe.deps.json"
+             Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

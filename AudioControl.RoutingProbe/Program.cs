@@ -3,6 +3,9 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using AudioControl.RoutingProbe;
 
+if (args is ["--routing-ipc"] or ["--routing-ipc", "--trial"])
+    return await RoutingHelper.RunAsync(args.Length == 2);
+
 if (args is ["--open-settings"])
 {
     try

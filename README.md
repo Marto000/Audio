@@ -123,6 +123,30 @@ Se hicieron seis arranques y cierres con audio real en solo lectura. Todos termi
 
 Cada muestra se tomó tras 12 s de estabilización y durante 10 s de medición. Inicio registró **146,5–146,7 MiB residentes**, **114,3–114,7 MiB privados** y **0 ms de CPU**. Mezclador con señal preexistente antes y después de la muestra registró **169,3–170,0 MiB residentes**, **129,7–130,5 MiB privados** y **78,1–93,8 ms de CPU**. Inicio tenía 22 hilos y 676–677 manejadores y Mezclador 26 hilos y 693–697 manejadores antes del cierre. La comprobación prolongada de recursos COM con aperturas y cierres de sesiones reales y la muestra de Mezclador sin señal siguen pendientes.
 
+### Enrutamiento experimental de Chrome (2C.2)
+
+Mezclador permite consultar la salida configurada de Chrome de escritorio en Windows 11 x64 **26300.10248**. El proceso auxiliar comprueba la interfaz moderna y exige una sesión atribuida a un único proceso verificado. La salida observada de un flujo se muestra por separado de la preferencia de Consola y Multimedia.
+
+El arranque normal conserva la consulta de solo lectura y **Abrir mezclador de Windows**. Las escrituras de validación quedan deshabilitadas por defecto. El único modo experimental se activa para esa ejecución con el argumento indicado abajo y requiere **Consultar salida**, elegir un destino y pulsar **Aplicar prueba**. La selección por teclado o ratón por sí sola no escribe una política. Comunicaciones queda fuera del cambio.
+
+#### Procedimiento de validación física del setter (2C.2)
+
+1. En Windows 11 x64 26300.10248, prepara Chrome de escritorio con una única identidad de audio compatible y dos salidas activas. Anota las preferencias originales de los tres roles, la salida general, la salida de Wallpaper Engine y sus niveles. El procedimiento inicial parte de Consola y Multimedia en el mismo estado, preferiblemente **Predeterminado**. Pausa la reproducción antes de cambiar de destino y usa niveles bajos al verificar el resultado.
+2. Ejecuta los comandos de **Desarrollo** y abre esta sesión de prueba sólo cuando el propietario autorice la escritura física.
+
+   ```powershell
+   dotnet run --project AudioControl.App/AudioControl.App.csproj -c Release --no-build --no-restore -- --validate-routing
+   ```
+
+3. En Mezclador, consulta Chrome, confirma la línea base, elige la otra salida y pulsa **Aplicar prueba**. Comprueba los resultados de Consola y Multimedia con el diagnóstico de solo lectura y en Configuración. Reanuda el audio a nivel bajo y verifica el endpoint activo. Si continúa en la salida anterior, recrea el flujo o vuelve a abrir Chrome manualmente. Comprueba que Comunicaciones, la salida general, el volumen, el silencio y Wallpaper Engine conservan su estado.
+4. Consulta otra vez. Restaura la elección original mediante **Predeterminado** o el dispositivo que anotaste. Verifica los tres roles y que, al elegir **Predeterminado**, Chrome vuelva a seguir la salida general. Si la escritura resulta parcial, falla o supera el plazo, consulta qué se aplicó y recupera la selección individual desde **Configuración > Sistema > Sonido > Mezclador de volumen**. Cierra la ejecución de prueba y usa el arranque normal.
+
+El propietario confirmó las **15 comprobaciones físicas de 2C.2** en Windows 11 x64 26300.10248. Validó el setter privado, el cambio de Chrome y la restauración a Predeterminado, Console y Multimedia, la conservación de Communications, volumen y silencio, y la independencia de las demás aplicaciones. También confirmó la protección de aplicaciones incompatibles, la alternativa oficial, el cierre del auxiliar y el reinicio sin escrituras involuntarias.
+
+#### Resultados de 2C.2
+
+Restauración bloqueada y Release correctos, con 166 pruebas superadas y sin fallos ni omisiones. En Windows 11 x64 26300.10248, tras 12 segundos de estabilización y durante 10 segundos de medición, Inicio registró **150,2 MiB residentes, 114,8 MiB privados y 0 ms de CPU**. Mezclador, con señal preexistente antes y después de la muestra, registró **183,0 MiB residentes, 144,6 MiB privados y 78,1 ms de CPU**. Una muestra anterior de 2C.2 registró 149,0 / 116,0 MiB y 0 ms en Inicio y 174,2 / 134,5 MiB y 46,9 ms en Mezclador. Son muestras puntuales. Los cierres de Inicio y Mezclador terminaron normalmente y no dejaron procesos auxiliares activos. La muestra de Mezclador sin señal se deja pendiente.
+
 ## Documentación
 
 - [Arquitectura](docs/ARCHITECTURE.md)

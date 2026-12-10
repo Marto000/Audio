@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using AudioControl.Audio;
 using AudioControl.Core;
 using AudioControl.Infrastructure;
@@ -26,7 +26,9 @@ public partial class App : Application
         var control = new AudioEndpointController(monitor, log.Write);
         var defaultControl = new DefaultAudioDeviceController(log.Write);
         var sessionMonitor = new AudioSessionMonitor(new WindowsAudioProcessResolver(), log.Write);
-        var shell = new ShellViewModel(store, ApplyTheme, monitor, control, defaultControl, sessionMonitor, log.Write, Dispatcher);
+        var routing = new RoutingProcessClient(e.Args is ["--validate-routing"]);
+        var shell = new ShellViewModel(store, ApplyTheme, monitor, control, defaultControl, sessionMonitor, log.Write,
+            Dispatcher, routing);
         var window = new MainWindow { DataContext = shell };
         MainWindow = window;
 

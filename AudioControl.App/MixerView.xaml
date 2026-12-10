@@ -94,6 +94,24 @@
                 </StackPanel>
             </Border>
         </DataTemplate>
+        <DataTemplate x:Key="RoutingControls">
+            <StackPanel Margin="0,6,0,10">
+                <WrapPanel>
+                    <Button Command="{Binding Inspect}" Content="{Binding InspectLabel}" Margin="0,0,8,4"
+                            Visibility="{Binding ShowInspect, Converter={StaticResource MeterVisibility}}" />
+                    <ComboBox ItemsSource="{Binding Options}" DisplayMemberPath="Name" SelectedValuePath="Id"
+                              SelectedValue="{Binding SelectedOutput, Mode=TwoWay}" IsEnabled="{Binding CanSelect}"
+                              Visibility="{Binding ShowTrial, Converter={StaticResource MeterVisibility}}"
+                              AutomationProperties.Name="{Binding OutputLabel}" Margin="0,0,8,4" MaxWidth="310" />
+                    <Button Command="{Binding Apply}" Content="{Binding ApplyLabel}" Margin="0,0,0,4"
+                            Visibility="{Binding ShowTrial, Converter={StaticResource MeterVisibility}}" />
+                </WrapPanel>
+                <TextBlock Text="{Binding Configured}" Style="{StaticResource MixerNotice}" />
+                <TextBlock Text="{Binding Effective}" Style="{StaticResource MixerNotice}" />
+                <TextBlock Text="{Binding Status}" Style="{StaticResource MixerNotice}" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock Text="{Binding PlaybackHint}" Style="{StaticResource MixerNotice}" />
+            </StackPanel>
+        </DataTemplate>
         <DataTemplate x:Key="ApplicationGroup">
             <Border Margin="0,0,0,10" Padding="14" Background="{DynamicResource SurfaceBrush}"
                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
@@ -125,6 +143,17 @@
                     <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Activity}" />
                     <TextBlock Text="{Binding Scope}" Style="{StaticResource MixerNotice}" Margin="0,4,0,0" />
                     <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SessionControls}" />
+                    <ContentControl Content="{Binding Routing}" ContentTemplate="{StaticResource RoutingControls}">
+                        <ContentControl.Style>
+                            <Style TargetType="ContentControl">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Routing}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ContentControl.Style>
+                    </ContentControl>
                     <Expander IsExpanded="{Binding IsExpanded, Mode=TwoWay}" Header="{Binding DetailsLabel}"
                               AutomationProperties.Name="{Binding DetailsAccessName}"
                               Foreground="{DynamicResource TextBrush}" HorizontalContentAlignment="Stretch">
@@ -164,7 +193,11 @@
                           SelectedValue="{Binding StateFilter, Mode=TwoWay}" AutomationProperties.Name="{Binding StateLabel}" />
             </StackPanel>
         </WrapPanel>
-        <Button Content="{Binding RefreshLabel}" Command="{Binding Refresh}" HorizontalAlignment="Left" />
+        <WrapPanel>
+            <Button Content="{Binding RefreshLabel}" Command="{Binding Refresh}" Margin="0,0,8,0" />
+            <Button Content="{Binding WindowsMixerLabel}" Command="{Binding OpenWindowsMixer}" />
+        </WrapPanel>
+        <TextBlock Text="{Binding WindowsMixerError}" Style="{StaticResource MixerNotice}" AutomationProperties.LiveSetting="Polite" />
         <TextBlock Text="{Binding Status}" Style="{StaticResource MixerNotice}" Margin="0,3,0,8"
                    AutomationProperties.LiveSetting="Polite" />
         <TextBlock Text="{Binding WriteNotice}" Style="{StaticResource MixerNotice}" AutomationProperties.LiveSetting="Polite" />

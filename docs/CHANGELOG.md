@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## Fase 2C.2
+
+- Consultas desde Mezclador y selector experimental de salida de Chrome con validación de identidad, política anterior y destino. La escritura queda deshabilitada al arrancar normalmente.
+- Auxiliar local acotado y aislado con Job Object, verificación por rol y diagnóstico diferenciado del flujo efectivo. Alternativa oficial desde Mezclador.
+- Asignación y restauración cubiertas por simulación. 166 pruebas superadas. El propietario confirmó las 15 comprobaciones físicas, incluido el setter, la restauración de Chrome, la conservación de Communications, volumen y silencio y el cierre del auxiliar.
+
 ## Fase 2C.1
 
 - Investigación de política de salida por aplicación, ABI, compatibilidad y distribución. Viabilidad parcial.

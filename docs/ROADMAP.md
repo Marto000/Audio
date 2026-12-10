@@ -9,7 +9,7 @@
 | 2A | Inventario y monitorización de sesiones de audio de solo lectura |
 | 2B | Control de volumen y silencio de sesiones y grupos implementado. 19 pruebas físicas confirmadas |
 | 2C.1 | Investigación y consulta experimental de solo lectura. Viabilidad parcial |
-| 2C.2 | Verificación cruzada de preferencia explícita, identidad y restauración en Windows. Requiere autorización |
+| 2C.2 | Selector experimental de Chrome con auxiliar aislado. 15 comprobaciones físicas confirmadas en 26300.10248 x64 |
 | 2C.3 | Integración de enrutamiento condicionada a la evidencia y a autorización |
 | 4 | Evaluación de duplicación de audio y compensación de latencia |
 | 5 | Perfiles, atajos, bandeja e inicio automático |

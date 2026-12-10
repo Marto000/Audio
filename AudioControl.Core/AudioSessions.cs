@@ -10,6 +10,7 @@ public interface IAudioProcessObservation : IDisposable
 {
     AudioApplicationIdentity Identity { get; }
     bool HasExited { get; }
+    long? CreationTime => null;
 }
 
 public interface IAudioProcessResolver
@@ -35,6 +36,7 @@ public sealed record AudioSession(
     bool? IsMuted)
 {
     public AudioSessionTarget? ControlTarget { get; init; }
+    public long? ProcessCreation { get; init; }
 }
 
 public sealed record AudioSessionInventory(IReadOnlyList<AudioSession> Sessions, bool HasErrors = false)

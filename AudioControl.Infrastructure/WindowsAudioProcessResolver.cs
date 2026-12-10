@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -53,9 +53,9 @@ public sealed class WindowsAudioProcessResolver : IAudioProcessResolver
             var display = localPath is not null ? ReadFilePresentation(localPath, stem) : new(stem, []);
             var identity = new AudioApplicationIdentity(key, display.Name, display.Icon);
             if (!canWait)
-                return new ProcessObservation(identity);
+                return new ProcessObservation(identity, created);
 
-            var observation = new ProcessObservation(identity, handle, exited);
+            var observation = new ProcessObservation(identity, created, handle, exited);
             handle = null!; // The wait handle now owns the process reference.
             return observation;
         }
@@ -141,9 +141,16 @@ public sealed class WindowsAudioProcessResolver : IAudioProcessResolver
         private readonly RegisteredWaitHandle? registration;
         private int hasExited;
 
-        public ProcessObservation(AudioApplicationIdentity identity) => Identity = identity;
+        public long? CreationTime { get; }
 
-        public ProcessObservation(AudioApplicationIdentity identity, SafeWaitHandle handle, Action exited) : this(identity)
+        public ProcessObservation(AudioApplicationIdentity identity, long creation)
+        {
+            Identity = identity;
+            CreationTime = creation;
+        }
+
+        public ProcessObservation(AudioApplicationIdentity identity, long creation, SafeWaitHandle handle, Action exited)
+            : this(identity, creation)
         {
             wait = new ProcessWait(handle);
             try

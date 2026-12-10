@@ -119,4 +119,33 @@
   <data name="MixerWriteUnconfirmed" xml:space="preserve"><value>Windows no confirmó el estado solicitado.</value></data>
   <data name="MixerFilteredScope" xml:space="preserve"><value>Se aplica solo a las sesiones visibles y compatibles ({0}).</value></data>
   <data name="MixerToggleMute" xml:space="preserve"><value>Alternar silencio</value></data>
+  <data name="RoutingOpenSettings" xml:space="preserve"><value>Abrir mezclador de Windows</value></data>
+  <data name="RoutingSettingsFailed" xml:space="preserve"><value>No se pudo abrir el mezclador de Windows.</value></data>
+  <data name="RoutingInspect" xml:space="preserve"><value>Consultar salida</value></data>
+  <data name="RoutingApply" xml:space="preserve"><value>Aplicar prueba</value></data>
+  <data name="RoutingOutput" xml:space="preserve"><value>Salida experimental</value></data>
+  <data name="RoutingPolicy" xml:space="preserve"><value>{0} configurada · {1}</value></data>
+  <data name="RoutingConsole" xml:space="preserve"><value>Consola</value></data>
+  <data name="RoutingMultimedia" xml:space="preserve"><value>Multimedia</value></data>
+  <data name="RoutingEffective" xml:space="preserve"><value>Salida observada · {0}</value></data>
+  <data name="RoutingNoStream" xml:space="preserve"><value>sin flujo activo</value></data>
+  <data name="RoutingRestartPlayback" xml:space="preserve"><value>Puede ser necesario reiniciar la reproducción o reabrir la aplicación.</value></data>
+  <data name="RoutingDefault" xml:space="preserve"><value>Predeterminado</value></data>
+  <data name="RoutingPending" xml:space="preserve"><value>Consultando o verificando la salida…</value></data>
+  <data name="RoutingAmbiguous" xml:space="preserve"><value>Enrutamiento no disponible para grupos con varios procesos o sesiones de atribución ambigua.</value></data>
+  <data name="RoutingIdentity" xml:space="preserve"><value>Enrutamiento no disponible. Falta una sesión con identidad verificable.</value></data>
+  <data name="RoutingAppUnsupported" xml:space="preserve"><value>La prueba de enrutamiento sólo admite Chrome de escritorio en esta fase.</value></data>
+  <data name="RoutingIncompatible" xml:space="preserve"><value>Enrutamiento no disponible para esta aplicación, versión de Windows o interfaz de audio.</value></data>
+  <data name="RoutingIdentityChanged" xml:space="preserve"><value>Cambió la identidad de la sesión. Vuelve a consultar la aplicación.</value></data>
+  <data name="RoutingDeviceUnavailable" xml:space="preserve"><value>Salida no disponible</value></data>
+  <data name="RoutingDisabled" xml:space="preserve"><value>Consulta disponible. Las escrituras experimentales están deshabilitadas.</value></data>
+  <data name="RoutingPolicyUnknown" xml:space="preserve"><value>Windows no devolvió una política verificable.</value></data>
+  <data name="RoutingExternalChange" xml:space="preserve"><value>La política cambió desde la última lectura. Revisa los valores actuales antes de volver a aplicar.</value></data>
+  <data name="RoutingConfirmed" xml:space="preserve"><value>Preferencia confirmada en Consola y Multimedia.</value></data>
+  <data name="RoutingPartial" xml:space="preserve"><value>Windows confirmó el cambio en uno de los dos roles.</value></data>
+  <data name="RoutingFailed" xml:space="preserve"><value>No se pudo verificar el cambio. Consulta la política antes de volver a aplicar.</value></data>
+  <data name="RoutingTimeout" xml:space="preserve"><value>El auxiliar excedió el tiempo de espera. Consulta la política para comprobar qué quedó aplicado.</value></data>
+  <data name="RoutingUnsupportedWindows" xml:space="preserve"><value>La prueba requiere Windows 11 x64 26300.10248.</value></data>
+  <data name="RoutingInterfaceUnavailable" xml:space="preserve"><value>La interfaz de política moderna no está disponible.</value></data>
+  <data name="RoutingProcessNotEligible" xml:space="preserve"><value>El auxiliar no pudo verificar una única identidad Win32 compatible para Chrome.</value></data>
 </root>
