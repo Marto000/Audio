@@ -1,4 +1,4 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using AudioControl.Core;
 using NAudio.CoreAudioApi.Interfaces;
 using static AudioControl.Audio.AudioSessionInterop;
@@ -8,9 +8,14 @@ using IAudioSessionEvents = AudioControl.Audio.AudioSessionInterop.IAudioSession
 
 namespace AudioControl.Audio;
 
-internal sealed class SessionWatch : IDisposable
+internal sealed class SessionWatch : IDisposable, ISessionVolume
 {
     private readonly IAudioSessionControl2 control;
+    private readonly Guid observation = Guid.NewGuid();
+    private readonly Guid writeContext = Guid.NewGuid();
+    private readonly Func<bool> endpointActive;
+    private readonly Action markDirty;
+    private readonly Action<IAudioSessionControl2> releaseControl;
     private readonly string? instanceId;
     private readonly Action<string, Exception> report;
     private readonly ISimpleAudioVolume? volume;
@@ -27,18 +32,22 @@ internal sealed class SessionWatch : IDisposable
     private int disconnected;
 
     public SessionWatch(IAudioSessionControl2 control, string? instanceId, IAudioProcessResolver resolver,
-        Action changed, Action<string, Exception> report)
+        Func<bool> endpointActive, Action changed, Action<string, Exception> report,
+        Action<IAudioSessionControl2>? releaseControl = null)
     {
         this.control = control;
         this.instanceId = instanceId;
         this.report = report;
+        this.endpointActive = endpointActive;
+        this.releaseControl = releaseControl ?? Release;
         volume = control as ISimpleAudioVolume;
         meter = control as IAudioMeterInformation;
-        callback = new SessionEvents(() =>
+        markDirty = () =>
         {
             if (Interlocked.Exchange(ref dirty, 1) == 0)
                 changed();
-        }, () =>
+        };
+        callback = new SessionEvents(markDirty, writeContext, () =>
         {
             Volatile.Write(ref disconnected, 1);
             changed();
@@ -116,7 +125,62 @@ internal sealed class SessionWatch : IDisposable
             name = null;
 
         return Value = new(key, endpointName, sessionId, instanceId, processId, name, process?.Identity,
-            system, multiProcess, exited, state, percent, muted);
+            system, multiProcess, exited, state, percent, muted)
+        {
+            ControlTarget = volume is not null && state is AudioStreamState.Active or AudioStreamState.Inactive
+                ? new(key, observation) : null
+        };
+    }
+
+    public void Reconcile() => markDirty();
+
+    public bool IsAvailable()
+    {
+        if (volume is null || Volatile.Read(ref disconnected) != 0 || process?.HasExited == true)
+            return false;
+
+        Check(control.GetState(out var state));
+        return state is AudioSessionState.AudioSessionStateActive or AudioSessionState.AudioSessionStateInactive;
+    }
+
+    public float ReadVolume()
+    {
+        Check(volume!.GetMasterVolume(out var scalar));
+        if (!float.IsFinite(scalar))
+            throw new COMException("Invalid audio session volume.");
+        return scalar;
+    }
+
+    public bool ReadMute()
+    {
+        Check(volume!.GetMute(out var muted));
+        return muted;
+    }
+
+    public void SetVolume(float value)
+    {
+        try
+        {
+            EnsureWritable();
+            Check(volume!.SetMasterVolume(value, in writeContext));
+        }
+        finally { markDirty(); }
+    }
+
+    public void SetMute(bool value)
+    {
+        try
+        {
+            EnsureWritable();
+            Check(volume!.SetMute(value, in writeContext));
+        }
+        finally { markDirty(); }
+    }
+
+    private void EnsureWritable()
+    {
+        if (!endpointActive() || !IsAvailable())
+            throw new COMException("Audio session is no longer available.");
     }
 
     public int? ReadPeak()
@@ -151,16 +215,21 @@ internal sealed class SessionWatch : IDisposable
         finally
         {
             try { process?.Dispose(); }
-            finally { Release(control); }
+            finally { releaseControl(control); }
         }
     }
 
     [ComVisible(true), ClassInterface(ClassInterfaceType.None)]
-    private sealed class SessionEvents(Action changed, Action disconnected) : IAudioSessionEvents
+    private sealed class SessionEvents(Action changed, Guid writeContext, Action disconnected) : IAudioSessionEvents
     {
         public int OnDisplayNameChanged(nint name, nint context) { changed(); return 0; }
         public int OnIconPathChanged(nint path, nint context) { changed(); return 0; }
-        public int OnSimpleVolumeChanged(float volume, bool muted, nint context) { changed(); return 0; }
+        public int OnSimpleVolumeChanged(float volume, bool muted, nint context)
+        {
+            if (!IsOwnVolumeNotification(context, writeContext))
+                changed();
+            return 0;
+        }
         public int OnChannelVolumeChanged(uint count, nint volumes, uint channel, nint context) { changed(); return 0; }
         public int OnGroupingParamChanged(nint group, nint context) { changed(); return 0; }
         public int OnStateChanged(AudioSessionState state)

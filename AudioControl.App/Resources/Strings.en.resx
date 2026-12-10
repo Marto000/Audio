@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <root>
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
   <resheader name="version"><value>2.0</value></resheader>
@@ -82,7 +82,7 @@
   <data name="DefaultRoleFailed" xml:space="preserve"><value>Windows error</value></data>
   <data name="DefaultRoleUnverified" xml:space="preserve"><value>Windows did not confirm the requested device</value></data>
   <data name="Mixer" xml:space="preserve"><value>Mixer</value></data>
-  <data name="MixerDescription" xml:space="preserve"><value>View playback sessions. Signal level is shown separately from session state.</value></data>
+  <data name="MixerDescription" xml:space="preserve"><value>Control playback sessions and see their signal levels.</value></data>
   <data name="MixerSearch" xml:space="preserve"><value>Search applications</value></data>
   <data name="MixerEndpoint" xml:space="preserve"><value>Output device</value></data>
   <data name="MixerState" xml:space="preserve"><value>Session state</value></data>
@@ -110,4 +110,13 @@
   <data name="MixerSilent" xml:space="preserve"><value>No signal detected</value></data>
   <data name="MixerNoMeter" xml:space="preserve"><value>Meter unavailable</value></data>
   <data name="MixerCount" xml:space="preserve"><value>{0} sessions</value></data>
+  <data name="MixerReset100" xml:space="preserve"><value>Set to 100%</value></data>
+  <data name="MixerSessionDetails" xml:space="preserve"><value>Session details</value></data>
+  <data name="MixerWritePending" xml:space="preserve"><value>Applying…</value></data>
+  <data name="MixerWriteSummary" xml:space="preserve"><value>Windows confirmed {0} of {1} session changes.</value></data>
+  <data name="MixerWriteUnavailable" xml:space="preserve"><value>This session is no longer available.</value></data>
+  <data name="MixerWriteFailed" xml:space="preserve"><value>Windows could not apply the change.</value></data>
+  <data name="MixerWriteUnconfirmed" xml:space="preserve"><value>Windows did not confirm the requested state.</value></data>
+  <data name="MixerFilteredScope" xml:space="preserve"><value>Applies only to visible, controllable sessions ({0}).</value></data>
+  <data name="MixerToggleMute" xml:space="preserve"><value>Toggle mute</value></data>
 </root>

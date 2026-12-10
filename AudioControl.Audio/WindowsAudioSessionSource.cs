@@ -1,6 +1,7 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using System.Threading.Channels;
 using AudioControl.Core;
+using NAudio.CoreAudioApi;
 using NAudio.CoreAudioApi.Interfaces;
 using static AudioControl.Audio.AudioSessionInterop;
 using static AudioControl.Audio.CoreAudioInterop;
@@ -32,7 +33,8 @@ internal sealed class WindowsAudioSessionSource(IAudioProcessResolver resolver, 
             {
                 if (!endpoints.TryGetValue(output.Id, out var watch))
                 {
-                    watch = new EndpointWatch(OpenManager(output.Id), resolver, changed, report);
+                    var id = output.Id;
+                    watch = new EndpointWatch(OpenManager(id), resolver, () => IsEndpointActive(id), changed, report);
                     endpoints.Add(output.Id, watch);
                     watch.Refresh();
                 }
@@ -52,6 +54,19 @@ internal sealed class WindowsAudioSessionSource(IAudioProcessResolver resolver, 
         }
 
         return new(sessions.AsReadOnly(), hasErrors);
+    }
+
+    public ISessionVolume? Resolve(AudioSessionTarget target) =>
+        endpoints.TryGetValue(target.Key.EndpointId, out var watch) && IsEndpointActive(target.Key.EndpointId)
+            ? watch.Resolve(target) : null;
+
+    private bool IsEndpointActive(string id)
+    {
+        if (enumerator.GetDevice(id, out var device) < 0)
+            return false;
+
+        try { return device.GetState(out var state) >= 0 && state == DeviceState.Active; }
+        finally { Release(device); }
     }
 
     public IReadOnlyDictionary<AudioSessionKey, int> ReadPeaks()
@@ -100,6 +115,7 @@ internal sealed class WindowsAudioSessionSource(IAudioProcessResolver resolver, 
     {
         private readonly IAudioSessionManager2 manager;
         private readonly IAudioProcessResolver resolver;
+        private readonly Func<bool> endpointActive;
         private readonly Action changed;
         private readonly Action<string, Exception> report;
         private readonly Dictionary<string, SessionWatch> sessions = new(StringComparer.Ordinal);
@@ -109,11 +125,12 @@ internal sealed class WindowsAudioSessionSource(IAudioProcessResolver resolver, 
         private bool registered;
         private bool importFailed;
 
-        public EndpointWatch(IAudioSessionManager2 manager, IAudioProcessResolver resolver, Action changed,
+        public EndpointWatch(IAudioSessionManager2 manager, IAudioProcessResolver resolver, Func<bool> endpointActive, Action changed,
             Action<string, Exception> report)
         {
             this.manager = manager;
             this.resolver = resolver;
+            this.endpointActive = endpointActive;
             this.changed = changed;
             this.report = report;
             callback = new SessionArrival(arrivals.Writer, changed, () =>
@@ -197,6 +214,15 @@ internal sealed class WindowsAudioSessionSource(IAudioProcessResolver resolver, 
             return new(values, hasErrors);
         }
 
+        public ISessionVolume? Resolve(AudioSessionTarget target)
+        {
+            if (!sessions.TryGetValue(target.Key.InstanceKey, out var session) || session.Value?.ControlTarget != target)
+                return null;
+
+            session.Reconcile();
+            return session;
+        }
+
         public void ReadPeaks(Dictionary<AudioSessionKey, int> peaks)
         {
             foreach (var session in sessions.Values)
@@ -231,7 +257,7 @@ internal sealed class WindowsAudioSessionSource(IAudioProcessResolver resolver, 
                 if (sessions.ContainsKey(key))
                     return;
 
-                var watch = new SessionWatch(session, instanceId, resolver, changed, report);
+                var watch = new SessionWatch(session, instanceId, resolver, endpointActive, changed, report);
                 sessions.Add(key, watch);
                 instance = null; // Ownership transferred to the watch.
             }

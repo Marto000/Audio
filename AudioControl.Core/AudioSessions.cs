@@ -1,4 +1,4 @@
-﻿namespace AudioControl.Core;
+namespace AudioControl.Core;
 
 public enum AudioStreamState { Inactive, Active, Expired, Unknown }
 public enum AudioSessionFilter { All, Active, Inactive, Expired }
@@ -32,9 +32,15 @@ public sealed record AudioSession(
     bool ProcessExited,
     AudioStreamState State,
     int? VolumePercent,
-    bool? IsMuted);
+    bool? IsMuted)
+{
+    public AudioSessionTarget? ControlTarget { get; init; }
+}
 
-public sealed record AudioSessionInventory(IReadOnlyList<AudioSession> Sessions, bool HasErrors = false);
+public sealed record AudioSessionInventory(IReadOnlyList<AudioSession> Sessions, bool HasErrors = false)
+{
+    public long Revision { get; init; }
+}
 public sealed record AudioMixerSnapshot(AudioSessionInventory Inventory, IReadOnlyDictionary<AudioSessionKey, int> Peaks);
 
 public interface IAudioSessionMonitor

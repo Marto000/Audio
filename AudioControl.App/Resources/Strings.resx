@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <root>
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
   <resheader name="version"><value>2.0</value></resheader>
@@ -82,7 +82,7 @@
   <data name="DefaultRoleFailed" xml:space="preserve"><value>error de Windows</value></data>
   <data name="DefaultRoleUnverified" xml:space="preserve"><value>Windows no confirmó el dispositivo solicitado</value></data>
   <data name="Mixer" xml:space="preserve"><value>Mezclador</value></data>
-  <data name="MixerDescription" xml:space="preserve"><value>Consulta las sesiones de reproducción. El medidor muestra la señal detectada por separado del estado de la sesión.</value></data>
+  <data name="MixerDescription" xml:space="preserve"><value>Controla las sesiones de reproducción y consulta sus niveles de señal.</value></data>
   <data name="MixerSearch" xml:space="preserve"><value>Buscar aplicaciones</value></data>
   <data name="MixerEndpoint" xml:space="preserve"><value>Dispositivo de salida</value></data>
   <data name="MixerState" xml:space="preserve"><value>Estado de sesión</value></data>
@@ -110,4 +110,13 @@
   <data name="MixerSilent" xml:space="preserve"><value>Sin señal detectada</value></data>
   <data name="MixerNoMeter" xml:space="preserve"><value>Medidor no disponible</value></data>
   <data name="MixerCount" xml:space="preserve"><value>{0} sesiones</value></data>
+  <data name="MixerReset100" xml:space="preserve"><value>Establecer al 100 %</value></data>
+  <data name="MixerSessionDetails" xml:space="preserve"><value>Detalles de sesiones</value></data>
+  <data name="MixerWritePending" xml:space="preserve"><value>Aplicando…</value></data>
+  <data name="MixerWriteSummary" xml:space="preserve"><value>Windows confirmó el ajuste en {0} de {1} sesiones.</value></data>
+  <data name="MixerWriteUnavailable" xml:space="preserve"><value>La sesión ya no está disponible.</value></data>
+  <data name="MixerWriteFailed" xml:space="preserve"><value>Windows no pudo aplicar el ajuste.</value></data>
+  <data name="MixerWriteUnconfirmed" xml:space="preserve"><value>Windows no confirmó el estado solicitado.</value></data>
+  <data name="MixerFilteredScope" xml:space="preserve"><value>Se aplica solo a las sesiones visibles y compatibles ({0}).</value></data>
+  <data name="MixerToggleMute" xml:space="preserve"><value>Alternar silencio</value></data>
 </root>

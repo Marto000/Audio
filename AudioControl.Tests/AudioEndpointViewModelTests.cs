@@ -1,4 +1,4 @@
-﻿using System.Threading.Channels;
+using System.Threading.Channels;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -480,7 +480,7 @@ public sealed class AudioEndpointViewModelTests
         return null;
     }
 
-    private static async Task OnDispatcher(Func<Dispatcher, Task> test)
+    internal static async Task OnDispatcher(Func<Dispatcher, Task> test)
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>

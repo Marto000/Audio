@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## Fase 2B
+
+- Control de volumen y silencio de sesiones individuales y grupos en Mezclador. Incluye detalle por sesión, alcance de filtros, estados mixtos, ajuste al 100 % y resultados parciales.
+- Operaciones serializadas y verificadas mediante `ISimpleAudioVolume`, con reconciliación por revisión y pruebas de la carrera de silenciamiento.
+- Pruebas automatizadas con sesiones simuladas, integración de solo lectura y validación física. El usuario confirmó satisfactoriamente las 19 pruebas físicas de 2B.
+- Ampliada la evaluación de política de salida por aplicación para una decisión posterior.
+
 ## Fase 2A
 
 - Mezclador de solo lectura con grupos de aplicaciones, detalles de sesión, iconos, búsqueda y filtros.

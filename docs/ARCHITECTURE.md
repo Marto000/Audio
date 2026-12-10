@@ -1,14 +1,14 @@
-﻿# Arquitectura
+# Arquitectura
 
 | Proyecto | Responsabilidad | Referencias internas |
 | --- | --- | --- |
 | AudioControl.App | Ventana, navegación, ViewModel, traducciones, temas y composición en el arranque | Core, Audio, Infrastructure |
-| AudioControl.Core | Modelos y contratos de preferencias y dispositivos | Ninguna |
-| AudioControl.Audio | Monitor de dispositivos y control de endpoints mediante Core Audio | Core |
+| AudioControl.Core | Modelos y contratos de preferencias, dispositivos y sesiones | Ninguna |
+| AudioControl.Audio | Monitorización y control de endpoints y sesiones mediante Core Audio | Core |
 | AudioControl.Infrastructure | Preferencias JSON, registro local y resolución local de identidad de procesos | Core |
 | AudioControl.Tests | Pruebas de persistencia y registro, monitor y control simulados, y enlaces WPF | Core, Audio, Infrastructure, App |
 
-La vista enlaza propiedades y comandos del ViewModel. El ViewModel depende del contrato de preferencias y recibe una acción para aplicar el tema. App compone ambos al arrancar. La navegación alterna entre Inicio y Preferencias. Los archivos RESX contienen las cadenas, con español como idioma de reserva. Los diccionarios WPF exponen las mismas claves en ambos temas.
+La vista enlaza propiedades y comandos del ViewModel. El ViewModel depende del contrato de preferencias y recibe una acción para aplicar el tema. App compone ambos al arrancar. La navegación alterna entre Inicio, Mezclador y Preferencias. Los archivos RESX contienen las cadenas, con español como idioma de reserva. Los diccionarios WPF exponen las mismas claves en ambos temas.
 
 ### Monitor de dispositivos
 
@@ -40,9 +40,19 @@ App comprueba la capacidad mediante activación COM en segundo plano. Los select
 
 El monitor de endpoints entrega los IDs de las salidas activas a un monitor de sesiones independiente. Éste conserva un administrador por salida y observadores por instancia. El trabajador MTA registra las notificaciones antes de enumerar, activa su entrega con `GetCount` y combina las referencias de la enumeración con las recibidas en `OnSessionCreated`. La cola acotada retiene un AddRef por referencia aceptada. El trabajador consume y libera esas referencias. Una saturación solicita reenumeración.
 
-Los eventos de sesión señalan sólo los cambios. El trabajador relee las propiedades cambiadas, observa cierres de procesos cuando tiene permiso y libera manejadores y suscripciones de sesiones retiradas. Al quitar una salida o cerrar, cancela sus suscripciones, drena las referencias pendientes y libera COM. La actualización manual reenumera y reintenta suscripciones fallidas. El medidor obtiene picos cada 125 ms mientras Mezclador está visible. Sus muestras no reenumeran sesiones y no se publican de nuevo si el valor permanece igual.
+Los eventos de sesión señalan sólo los cambios. El trabajador relee las propiedades cambiadas, observa cierres de procesos cuando tiene permiso y libera manejadores y suscripciones de sesiones retiradas. Al quitar una salida o cerrar, cancela sus suscripciones, drena las referencias pendientes y libera COM. La actualización manual reenumera y reintenta suscripciones fallidas. El medidor deja al menos 125 ms entre lecturas mientras Mezclador está visible y se suspende al minimizar la ventana. Sus muestras no reenumeran sesiones y no se publican de nuevo si el valor permanece igual.
 
 Core agrupa por identidad fiable o por sesión aislada y conserva cada registro individual. Infrastructure consulta el proceso por manejador y aplica una caché FIFO de 64 entradas para presentación, indexada por ruta y fecha de modificación. App renderiza los grupos y aplica el filtro de salida y estado sobre sus sesiones. El Dispatcher recibe las instantáneas y las muestras separadamente por identidad del inventario.
+
+### Control del Mezclador
+
+`IAudioSessionControl` admite una instancia individual o el conjunto fijo de instancias de un grupo. Cada destino incluye endpoint, clave de instancia y un identificador de observación nuevo por cada referencia vigilada. El origen resuelve la misma observación en la tabla de suscripciones y vuelve a comprobar disponibilidad antes del setter. Las operaciones de sesiones individuales y de grupos pasan por la misma cola del trabajador MTA. Las escrituras y verificaciones usan las referencias COM del monitor.
+
+Una operación de volumen modifica sólo el escalar de sesión. El silencio se decide leyendo el estado efectivo de los destinos dentro de la operación serializada. Se comprueba cada escritura y se vuelven a leer ambas propiedades de todos los destinos tras el último intento. El resultado identifica cambios confirmados, valores ya coincidentes, sesiones no disponibles, errores y estados no confirmados. Un fallo parcial deja visibles los valores efectivos que Windows permita consultar.
+
+El callback distingue el GUID propio de la observación. Los setters marcan sus sesiones para relectura y los eventos externos siguen marcándolas aunque lleguen durante una escritura. Las confirmaciones y las instantáneas de observación comparten una revisión creciente asignada por el trabajador. WPF descarta instantáneas anteriores a la última revisión aplicada. Esto protege el botón de reactivación de la carrera de 1B.1 y conserva los cambios externos posteriores.
+
+El ViewModel agrupa cambios de deslizador con una pausa de 120 ms y conserva el conjunto de destinos de la edición. Si se usa otro control o cambia un filtro, envía primero el ajuste pendiente con su alcance original. En el cierre normal espera los ajustes ya solicitados. Reutiliza las filas, los iconos y las colecciones cuando cambia únicamente el estado efectivo. Los estados de volumen y silencio del grupo se calculan sobre sus sesiones visibles compatibles a la precisión mostrada.
 
 ### Preferencias
 

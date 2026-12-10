@@ -1,9 +1,9 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using NAudio.CoreAudioApi.Interfaces;
 
 namespace AudioControl.Audio;
 
-// Public Windows SDK contracts. Reserved slots preserve layout and expose no audio setters.
+// Public Windows SDK contracts. Reserved slots preserve the layout of unused methods.
 internal static class AudioSessionInterop
 {
     internal delegate int ReadNativeString(out nint value);
@@ -71,9 +71,9 @@ internal static class AudioSessionInterop
     [ComImport, Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     internal interface ISimpleAudioVolume
     {
-        void ReservedSetMasterVolume();
+        [PreserveSig] int SetMasterVolume(float volume, in Guid context);
         [PreserveSig] int GetMasterVolume(out float volume);
-        void ReservedSetMute();
+        [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool muted, in Guid context);
         [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool muted);
     }
 

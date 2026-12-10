@@ -8,7 +8,9 @@ Usa **Tab** para enfocar los controles. En un deslizador, las flechas cambian el
 
 El cambio directo usa la interfaz privada IPolicyConfig, que Windows puede modificar o retirar. Si el cambio directo no está disponible o falla, **Configuración de sonido de Windows** abre la página oficial. Los controles de volumen y silencio siguen disponibles.
 
-**Mezclador** muestra las sesiones de reproducción de todas las salidas activas compatibles. Puedes buscar por aplicación o PID, filtrar por salida y estado y desplegar cada grupo para ver sus sesiones, procesos e identificadores. El volumen y el silencio son informativos. Una sesión activa puede permanecer sin señal. El medidor muestra el pico normalizado cuando Windows lo ofrece y se suspende al salir de Mezclador o minimizar la ventana.
+**Mezclador** muestra las sesiones de reproducción de todas las salidas activas compatibles. Puedes buscar por aplicación o PID, filtrar por salida y estado y desplegar cada grupo para ver sus sesiones, procesos e identificadores. Los deslizadores y botones ajustan el volumen de sesión de 0 a 100 % y el silencio. **Establecer al 100 %** aplica ese nivel con una pulsación. Silenciar y reactivar conservan el volumen. Despliega **Detalles de sesiones** para editar cada sesión por separado. Una sesión activa puede permanecer sin señal. El medidor muestra el pico normalizado cuando Windows lo ofrece y se suspende al salir de Mezclador o minimizar la ventana.
+
+Los valores de un grupo se muestran como **mixtos** cuando difieren entre sus sesiones compatibles. En ese caso el deslizador no muestra un nivel común hasta que elijas uno. El grupo reactiva si todas las sesiones que admiten la operación están silenciadas. En los demás casos, silencia las sesiones que admiten la operación. Puedes dirigir el ajuste a varias salidas a la vez. Con filtros de salida o de estado, el control afecta sólo a las sesiones visibles y compatibles, tal como indica la tarjeta. El conjunto de sesiones se fija al solicitar el ajuste. Windows puede recordar los valores de una sesión y heredarlos al volver a abrirla. Los cambios externos se reflejan automáticamente. [Sesiones de audio de Windows](https://learn.microsoft.com/windows/win32/coreaudio/audio-sessions) Si parte de la operación falla, la tarjeta informa cuántos resultados confirmó Windows y los detalles muestran los estados efectivos disponibles.
 
 ## Desarrollo
 
@@ -61,6 +63,19 @@ La comprobación automatizada con Windows se limita a activar y liberar COM, con
 
 La integración automatizada observa las sesiones ya existentes. El usuario confirmó satisfactoriamente las 15 pruebas físicas de 2A.
 
+### Validación manual de 2B
+
+1. Ejecuta los comandos de **Desarrollo** y abre **Mezclador**. Usa niveles bajos y anota los volúmenes y silencios originales. Prepara Chrome y una segunda aplicación con sesiones visibles. Mantén pausada la reproducción durante los ajustes que no requieran señal.
+2. Cambia unos puntos el volumen de Chrome y luego el de la segunda aplicación. Comprueba en **Configuración > Sistema > Sonido > Mezclador de volumen** que ambas mantienen niveles independientes. Verifica que el control general de la salida mantiene su valor.
+3. Silencia y reactiva cada aplicación varias veces, también desde un estado inicialmente silenciado en Windows. Comprueba la etiqueta del botón, el estado real y que el porcentaje se conserva. Cambia volumen y silencio desde Windows y observa la actualización automática.
+4. Abre **Detalles de sesiones** en un grupo con varias sesiones. Ajusta sólo una hasta observar volumen y silencio mixtos. Comprueba que el botón de grupo silencia todas las seleccionadas y que una segunda pulsación las reactiva. Cambia el volumen del grupo y verifica cada sesión. Repite con dos salidas si ya están disponibles para la aplicación.
+5. Activa los filtros de salida y de estado. Comprueba el alcance indicado en la tarjeta e intenta un ajuste de grupo. Verifica que las sesiones fuera del filtro conservan sus valores. Usa también **Tab**, las flechas, **Av Pág**/**Re Pág** y **Espacio**.
+6. Con la reproducción pausada y los auriculares quitados, pulsa **Establecer al 100 %** y verifica el porcentaje. Restituye un nivel seguro antes de reanudar. Repite la acción en una sesión individual.
+7. Cierra una aplicación mientras ajustas un grupo y desconecta una salida externa prescindible. Comprueba que se retiran los controles no disponibles y que las sesiones que siguen disponibles muestran su estado efectivo. Repite varias aperturas y cierres para observar si crecen sostenidamente la memoria privada o los manejadores.
+8. Vuelve a **Inicio**. Comprueba que sus dispositivos y controles siguen disponibles. Restablece manualmente los valores originales anotados cuando sea seguro.
+
+Las escrituras automatizadas usan sesiones simuladas. La integración física automatizada se limita a observar sesiones existentes, navegar, desplegar, actualizar y cerrar la aplicación.
+
 ### Resultados de la fase 1B
 
 - Restauración bloqueada y compilación Release correctas. 46 pruebas automatizadas superadas.
@@ -79,6 +94,13 @@ La integración automatizada observa las sesiones ya existentes. El usuario conf
 - Restauración bloqueada y compilación Release correctas. 98 pruebas automatizadas superadas.
 - La integración pasiva encontró 13 sesiones en seis salidas activas, agrupadas en seis grupos. Se verificaron los identificadores, volumen, silencio, nombres disponibles, iconos, filtros, actualización manual y cierre. Una sesión preexistente mostró señal.
 - Tras 12 segundos de estabilización y durante 10 segundos de medición, Inicio con medidores suspendidos registró 149,6 MiB residentes, 114,0 MiB privados y 0 ms de CPU. Mezclador visible con señal preexistente registró 173,3 MiB residentes, 132,3 MiB privados y 15,6 ms de CPU. La referencia de 1C era 144,1 MiB, 109,3 MiB y 500 ms. Son muestras puntuales. No se interrumpió la reproducción existente para obtener una muestra de silencio del sistema.
+
+### Resultados de la fase 2B
+
+- Restauración bloqueada y compilación Release correctas. 120 pruebas superadas, sin fallos ni omisiones. El usuario confirmó satisfactoriamente las 19 pruebas físicas de 2B.
+- En Windows 11 x64, compilación 26300, se observaron seis controles de grupo, siete deslizadores al desplegar los detalles de un grupo y los mismos siete tras actualizar. Se volvió a Inicio y se cerró la aplicación normalmente. Se observó señal preexistente antes y después de la muestra de Mezclador. La comprobación de fugas con ciclos físicos prolongados de sesiones sigue pendiente.
+- Tras 12 segundos de estabilización y durante 10 segundos de medición, dos muestras de Inicio registraron 148,8 / 145,9 MiB residentes, 112,5 / 114,0 MiB privados y 0 / 15,6 ms de CPU. Dos muestras de Mezclador con señal preexistente registraron 170,3 / 167,3 MiB residentes, 126,6 / 129,7 MiB privados y 93,8 / 140,6 ms de CPU. La cifra de CPU es el incremento en ese intervalo. La medida de Mezclador sin señal quedó pendiente para evitar modificar la reproducción existente.
+- Un cierre durante las mediciones superó la espera inicial de seis segundos y el proceso terminó después. Tres repeticiones de cierre directo desde Mezclador terminaron en 114 a 153 ms.
 
 ## Documentación
 

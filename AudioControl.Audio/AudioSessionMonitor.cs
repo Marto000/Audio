@@ -1,11 +1,11 @@
-﻿using System.Runtime.CompilerServices;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading.Channels;
 using AudioControl.Core;
 
 namespace AudioControl.Audio;
 
-public sealed class AudioSessionMonitor : IAudioSessionMonitor
+public sealed class AudioSessionMonitor : IAudioSessionMonitor, IAudioSessionControl
 {
     private static readonly TimeSpan MeterInterval = TimeSpan.FromMilliseconds(125);
     private static readonly IReadOnlyDictionary<AudioSessionKey, int> NoPeaks = new Dictionary<AudioSessionKey, int>();
@@ -14,6 +14,10 @@ public sealed class AudioSessionMonitor : IAudioSessionMonitor
     private readonly bool initializeCom;
     private readonly Channel<byte> signals = Channel.CreateBounded<byte>(1);
     private IReadOnlyList<AudioSessionEndpoint> endpoints = [];
+    private readonly object operationGate = new();
+    private readonly Queue<WriteRequest> operations = new();
+    private bool acceptingOperations;
+    private long revision;
     private int observing;
     private int inventoryDirty = 1;
     private int forceEnumeration = 1;
@@ -29,6 +33,37 @@ public sealed class AudioSessionMonitor : IAudioSessionMonitor
         this.createSource = createSource;
         this.report = report;
         this.initializeCom = initializeCom;
+    }
+
+    public Task<AudioSessionOperation> SetVolumeAsync(IReadOnlyList<AudioSessionTarget> targets, int percent) =>
+        Enqueue(targets, percent);
+
+    public Task<AudioSessionOperation> ToggleMuteAsync(IReadOnlyList<AudioSessionTarget> targets) =>
+        Enqueue(targets, null);
+
+    private Task<AudioSessionOperation> Enqueue(IReadOnlyList<AudioSessionTarget> targets, int? percent)
+    {
+        var request = new WriteRequest(targets.Distinct().ToArray(), percent);
+        lock (operationGate)
+        {
+            if (!acceptingOperations)
+                return Task.FromException<AudioSessionOperation>(new InvalidOperationException("The session monitor is unavailable."));
+            operations.Enqueue(request);
+        }
+        Signal();
+        return request.Completion.Task;
+    }
+
+    private WriteRequest? TakeOperation()
+    {
+        lock (operationGate)
+        {
+            if (!operations.TryDequeue(out var request))
+                return null;
+            if (operations.Count > 0)
+                Signal();
+            return request;
+        }
     }
 
     public void SetEndpoints(IReadOnlyList<AudioSessionEndpoint> value)
@@ -71,6 +106,8 @@ public sealed class AudioSessionMonitor : IAudioSessionMonitor
         if (initializeCom)
             worker.SetApartmentState(ApartmentState.MTA);
 
+        lock (operationGate)
+            acceptingOperations = true;
         worker.Start();
         try
         {
@@ -88,6 +125,7 @@ public sealed class AudioSessionMonitor : IAudioSessionMonitor
     private void Run(ChannelWriter<AudioMixerSnapshot> output, CancellationToken token)
     {
         IAudioSessionSource? source = null;
+        WriteRequest? current = null;
         var comInitialized = false;
         Exception? failure = null;
         using var timer = new Timer(_ =>
@@ -118,15 +156,23 @@ public sealed class AudioSessionMonitor : IAudioSessionMonitor
                 var publish = false;
                 if (enabled != measuring)
                 {
-                    timer.Change(enabled ? MeterInterval : Timeout.InfiniteTimeSpan,
-                        enabled ? MeterInterval : Timeout.InfiniteTimeSpan);
+                    timer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
                     measuring = enabled;
                     Interlocked.Exchange(ref meterDue, enabled ? 1 : 0);
                     peaks = NoPeaks;
                     publish = true;
                 }
 
-                if (Interlocked.Exchange(ref inventoryDirty, 0) != 0)
+                current = TakeOperation();
+                IReadOnlyList<AudioSessionWriteResult>? writes = null;
+                if (current is not null)
+                {
+                    writes = SessionVolumeOperation.Apply(current.Targets, current.Percent,
+                        target => Volatile.Read(ref endpoints).Any(endpoint => endpoint.Id == target.Key.EndpointId)
+                            ? source?.Resolve(target) : null, report);
+                }
+
+                if (Interlocked.Exchange(ref inventoryDirty, 0) != 0 || current is not null)
                 {
                     var force = Interlocked.Exchange(ref forceEnumeration, 0) != 0;
                     AudioSessionInventory next;
@@ -143,15 +189,18 @@ public sealed class AudioSessionMonitor : IAudioSessionMonitor
                         next = new([], HasErrors: true);
                     }
 
-                    if (inventory.HasErrors != next.HasErrors || !inventory.Sessions.SequenceEqual(next.Sessions))
-                        inventory = next;
+                    if (current is not null || inventory.Revision == 0 || inventory.HasErrors != next.HasErrors ||
+                        !inventory.Sessions.SequenceEqual(next.Sessions))
+                        inventory = next with { Revision = ++revision };
 
                     publish = true;
                 }
 
-                if (Interlocked.Exchange(ref meterDue, 0) != 0 && enabled && source is not null)
+                if (Interlocked.Exchange(ref meterDue, 0) != 0 && enabled && Volatile.Read(ref meterEnabled) != 0)
                 {
-                    var sample = source.ReadPeaks();
+                    var sample = source?.ReadPeaks() ?? NoPeaks;
+                    // Schedule from the end of the read, so a delayed write cannot cause a burst of meter updates.
+                    timer.Change(MeterInterval, Timeout.InfiniteTimeSpan);
                     if (Volatile.Read(ref meterEnabled) != 0 && !SamePeaks(peaks, sample))
                     {
                         peaks = sample;
@@ -164,12 +213,26 @@ public sealed class AudioSessionMonitor : IAudioSessionMonitor
 
                 if (publish)
                     output.TryWrite(new(inventory, peaks));
+
+                if (current is not null)
+                {
+                    current.Completion.TrySetResult(new(writes!, inventory));
+                    current = null;
+                }
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception error) { failure = error; }
         finally
         {
+            lock (operationGate)
+            {
+                acceptingOperations = false;
+                var error = failure ?? new InvalidOperationException("The session monitor has stopped.");
+                current?.Completion.TrySetException(error);
+                while (operations.TryDequeue(out var pending))
+                    pending.Completion.TrySetException(error);
+            }
             try { source?.Dispose(); }
             catch (Exception error) { failure ??= error; }
             finally
@@ -180,6 +243,12 @@ public sealed class AudioSessionMonitor : IAudioSessionMonitor
                 output.TryComplete(failure);
             }
         }
+    }
+
+    private sealed record WriteRequest(AudioSessionTarget[] Targets, int? Percent)
+    {
+        public TaskCompletionSource<AudioSessionOperation> Completion { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     private void InventoryChanged()
@@ -205,4 +274,5 @@ internal interface IAudioSessionSource : IDisposable
 {
     AudioSessionInventory Read(IReadOnlyList<AudioSessionEndpoint> endpoints, bool forceEnumeration);
     IReadOnlyDictionary<AudioSessionKey, int> ReadPeaks();
+    ISessionVolume? Resolve(AudioSessionTarget target) => null;
 }

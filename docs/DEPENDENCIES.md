@@ -1,4 +1,4 @@
-﻿# Dependencias y licencias
+# Dependencias y licencias
 
 | Uso | Paquetes resueltos | Licencia |
 | --- | --- | --- |
@@ -14,6 +14,8 @@ El adaptador reutiliza de NAudio 2.2.1 los tipos y claves de propiedades de Core
 La fase 1C añade un adaptador propio para la interfaz privada IPolicyConfig que ya proporciona Windows. Para contrastar su ABI se consultaron declaraciones públicas de EarTrumpet, bajo MIT con exclusiones explícitas en su archivo de licencia, y SoundSwitch, bajo GPLv3. No se incorporaron sus binarios ni se reutilizó su código de implementación. La declaración local contiene el identificador de la clase e interfaz, las posiciones reservadas y la única firma necesaria. Las licencias de esos proyectos no forman parte del producto. [EarTrumpet](https://github.com/File-New-Project/EarTrumpet/blob/master/EarTrumpet/Interop/MMDeviceAPI/IPolicyConfig.cs) · [SoundSwitch](https://github.com/Belphemur/SoundSwitch/blob/dev/SoundSwitch.Audio.Manager/Interop/Interface/Policy/IPolicyConfig.cs) · [Licencia de EarTrumpet](https://github.com/File-New-Project/EarTrumpet/blob/master/LICENSE) · [Licencia de SoundSwitch](https://github.com/Belphemur/SoundSwitch/blob/dev/README.md#license-gplv3)
 
 En 2A, Audio reutiliza las enumeraciones públicas de sesión de NAudio 2.2.1. Las declaraciones de Windows SDK de sólo lectura controlan directamente las referencias COM y el registro de callbacks. Infrastructure usa WPF del runtime de escritorio existente para transformar iconos locales en PNG de 16 × 16. Los proyectos mantienen las mismas versiones de NuGet. [Enumeración de sesiones](https://learn.microsoft.com/windows/win32/api/audiopolicy/nn-audiopolicy-iaudiosessionenumerator)
+
+En 2B se amplía la declaración pública local de `ISimpleAudioVolume` con los setters del SDK y su GUID de contexto por referencia. Se conservan las enumeraciones de NAudio 2.2.1, las versiones de paquetes y los archivos de bloqueo. Las referencias externas estudiadas para 2C se usan como documentación técnica. [Contrato público ISimpleAudioVolume](https://learn.microsoft.com/windows/win32/api/audioclient/nn-audioclient-isimpleaudiovolume)
 
 MIT y Apache-2.0 permiten el uso en software propietario. Conserva los textos de licencia y avisos aplicables en cualquier distribución. Los paquetes de prueba quedan en el proyecto Tests. xUnit v2 está deprecado en NuGet. Su sustitución puede evaluarse como mantenimiento del entorno de pruebas.
 
