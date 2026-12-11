@@ -130,7 +130,10 @@
                 <TextBlock Text="{Binding Microphone.Status}" Margin="0,8,0,8" TextWrapping="Wrap"
                            Foreground="{DynamicResource AccentBrush}" FontWeight="Bold" AutomationProperties.LiveSetting="Polite"
                            Visibility="{Binding Microphone.ShowActivity, Converter={StaticResource BooleanVisibility}}" />
+                <Button Content="{Binding ProfilesLabel}" Command="{Binding OpenProfiles}" />
                 <Button Content="{Binding Settings}" Command="{Binding OpenSettings}" />
+                <Button Content="{Binding TrayHideLabel}" Command="{Binding HideToTray}"
+                        Visibility="{Binding CanHideToTray, Converter={StaticResource BooleanVisibility}}" />
             </StackPanel>
         </Border>
         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
@@ -227,6 +230,42 @@
                     Visibility="{Binding DataContext.ShowMicrophone, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanVisibility}}" />
                 <local:DuplicationView DataContext="{Binding Duplication}"
                     Visibility="{Binding DataContext.ShowDuplication, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanVisibility}}" />
+                <Border Visibility="{Binding ShowProfiles, Converter={StaticResource BooleanVisibility}}"
+                        Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="10" Padding="20">
+                    <StackPanel DataContext="{Binding Profiles}">
+                        <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding Selected}"
+                                  DisplayMemberPath="Name" AutomationProperties.Name="{Binding ListLabel}"
+                                  MaxWidth="420" HorizontalAlignment="Stretch" Margin="0,0,0,12" />
+                        <Button Content="{Binding ApplyLabel}" Command="{Binding Apply}" HorizontalAlignment="Left"
+                                FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding SelectionStatus}" Style="{StaticResource OptionalText}"
+                                   Foreground="{DynamicResource AccentBrush}" />
+                        <TextBlock Text="{Binding NameLabel}" Margin="0,12,0,4" />
+                        <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MaxLength="64"
+                                 AutomationProperties.Name="{Binding NameLabel}" Margin="0,0,0,8"
+                                 Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextBrush}"
+                                 BorderBrush="{DynamicResource BorderBrush}" />
+                        <WrapPanel>
+                            <Button Content="{Binding CaptureLabel}" Command="{Binding Capture}" />
+                            <Button Content="{Binding UpdateLabel}" Command="{Binding Update}" />
+                            <Button Content="{Binding RemoveLabel}" Command="{Binding Remove}" />
+                        </WrapPanel>
+                        <Expander Header="{Binding OptionsLabel}" Foreground="{DynamicResource TextBrush}" Margin="0,8,0,8">
+                            <StackPanel Margin="16,8,0,0">
+                                <CheckBox Content="{Binding RolesLabel}" IsChecked="{Binding IncludeRoles}" Margin="0,0,0,12" />
+                                <TextBlock Text="{Binding ShortcutLabel}" TextWrapping="Wrap" />
+                                <TextBox Text="{Binding Shortcut, UpdateSourceTrigger=PropertyChanged}" MaxLength="48"
+                                         AutomationProperties.Name="{Binding ShortcutLabel}" Margin="0,4,0,8"
+                                         Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextBrush}"
+                                         BorderBrush="{DynamicResource BorderBrush}" />
+                                <Button Content="{Binding SaveShortcutLabel}" Command="{Binding SaveShortcut}" HorizontalAlignment="Left" />
+                            </StackPanel>
+                        </Expander>
+                        <TextBlock Text="{Binding Status}" Style="{StaticResource OptionalText}"
+                                   AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource AccentBrush}" />
+                    </StackPanel>
+                </Border>
                 <Border Visibility="{Binding ShowSettings, Converter={StaticResource BooleanVisibility}}"
                         Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
                         BorderThickness="1" CornerRadius="10" Padding="20">
@@ -243,6 +282,13 @@
                             <Button Content="{Binding Light}" Command="{Binding UseLight}" />
                             <Button Content="{Binding Dark}" Command="{Binding UseDark}" />
                         </WrapPanel>
+                        <StackPanel Margin="0,12,0,0" Visibility="{Binding ShowStartup, Converter={StaticResource BooleanVisibility}}">
+                            <TextBlock FontWeight="SemiBold" Text="{Binding StartupLabel}" />
+                            <TextBlock Text="{Binding StartupStatus}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                                       Foreground="{DynamicResource MutedBrush}" />
+                            <Button Content="{Binding StartupAction}" Command="{Binding ToggleStartup}"
+                                    IsEnabled="{Binding CanToggleStartup}" HorizontalAlignment="Left" Margin="0,8,0,0" />
+                        </StackPanel>
                         <TextBlock Text="{Binding Error}" TextWrapping="Wrap"
                                    AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource AccentBrush}" />
                     </StackPanel>

@@ -1,9 +1,10 @@
-﻿namespace AudioControl.Core;
+namespace AudioControl.Core;
 
 public enum AppLanguage { Spanish, English }
 public enum AppTheme { Light, Dark }
 
-public sealed record UserPreferences(AppLanguage Language = AppLanguage.Spanish, AppTheme Theme = AppTheme.Light);
+public sealed record UserPreferences(AppLanguage Language = AppLanguage.Spanish, AppTheme Theme = AppTheme.Light,
+    AudioProfile[]? Profiles = null);
 
 public interface IPreferencesStore
 {

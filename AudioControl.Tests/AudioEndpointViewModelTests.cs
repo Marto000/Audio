@@ -441,6 +441,49 @@ public sealed class AudioEndpointViewModelTests
         finally { await shell.Mixer.StopAsync(); }
     });
 
+    [Fact]
+    public Task DesktopOptionsWriteStartupOnlyWhenAskedAndKeepStateAfterFailure() => OnDispatcher(async dispatcher =>
+    {
+        var startup = new FakeStartup();
+        var reports = new List<string>();
+        var shell = new ShellViewModel(new FakePreferences(), _ => { }, new FakeMonitor(), new FakeControl(),
+            new FakeDefaults(), new FakeSessionMonitor(), (operation, _) => reports.Add(operation), dispatcher);
+        var hidden = false;
+        shell.AttachDesktop(startup, () => hidden = true);
+        Assert.Empty(startup.Writes);
+        shell.OpenProfiles.Execute(null);
+        Assert.True(shell.ShowProfiles);
+        shell.HideToTray.Execute(null);
+        Assert.True(hidden);
+
+        shell.ToggleStartup.Execute(null);
+        startup.Fail = true;
+        shell.ToggleStartup.Execute(null);
+        Assert.True(startup.Enabled);
+        Assert.Equal(["startup.write"], reports);
+        startup.Fail = false;
+        shell.ToggleStartup.Execute(null);
+        Assert.False(startup.Enabled);
+        Assert.Equal([true, false], startup.Writes);
+        await shell.Profiles.CloseAsync();
+    });
+
+    private sealed class FakeStartup : IStartupRegistration
+    {
+        public bool Enabled { get; private set; }
+        public bool Fail { get; set; }
+        public List<bool> Writes { get; } = [];
+        public bool IsEnabled() => Enabled;
+
+        public void SetEnabled(bool enabled)
+        {
+            if (Fail)
+                throw new UnauthorizedAccessException();
+            Writes.Add(enabled);
+            Enabled = enabled;
+        }
+    }
+
     private static string MixerTranslation(string key) => key switch
     {
         "AudioVolume" or "AudioMute" or "MixerPid" or "MixerPeak" => "{0}",

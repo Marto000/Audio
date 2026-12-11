@@ -26,9 +26,9 @@
 | 4F | Aplazada hasta revisión estratégica. Ensayo con el par de Steam inconcluyente. Salida virtual sin integrar |
 | 4G | Aplazada hasta revisión estratégica. Estudio de aislamiento de voz objetivo conservado |
 | 4H | Campaña de validación física. Aplazada hasta la fase final |
-| 5 | Perfiles, atajos, bandeja e inicio automático |
+| 5 | Perfiles locales, atajos configurables, bandeja e inicio automático opcional implementados. Validación física aplazada |
 
-El bloque 4 queda cerrado provisionalmente con procesamiento de micrófono experimental y validación física aplazada. El siguiente bloque independiente es el 5.
+El bloque 4 queda cerrado provisionalmente con procesamiento de micrófono experimental y validación física aplazada. El bloque 5 es independiente de 4F y 4G.
 
 Cada fase del bloque 3 incluye pruebas automatizadas. La aceptación definitiva del bloque 3 y el lanzamiento comercial requieren resolver los pendientes de G, J, M y N. Por decisión del propietario, las pruebas prolongadas se realizarán en la fase final del desarrollo. Una comprobación física intermedia requiere una necesidad de viabilidad y la autorización del propietario. [Registro de validación del bloque 3](BLOCK_3_VALIDATION.md)
 

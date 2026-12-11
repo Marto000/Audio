@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using AudioControl.Core;
 using AudioControl.Infrastructure;
 
@@ -49,6 +49,19 @@ public sealed class PreferencesTests : IDisposable
         File.WriteAllText(Path.Combine(directory, "preferences.json"), """{"Language":"English"}""");
 
         Assert.Equal(new UserPreferences(AppLanguage.English, AppTheme.Light), Store.Load());
+    }
+
+    [Fact]
+    public void RoundTripsProfilesInLocalPreferences()
+    {
+        var id = Guid.NewGuid();
+        var entry = new ProfileEndpoint("device", AudioDirection.Output, 43, false, AudioDeviceRoles.Multimedia);
+        Store.Save(new(Profiles: [new(id, "Work", [entry], "Ctrl+Alt+1")]));
+
+        var loaded = Assert.Single(Store.Load().Profiles!);
+        Assert.Equal(id, loaded.Id);
+        Assert.Equal("Ctrl+Alt+1", loaded.Shortcut);
+        Assert.Equal(entry, Assert.Single(loaded.Endpoints));
     }
 
     [Fact]

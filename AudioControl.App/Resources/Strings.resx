@@ -335,4 +335,34 @@ Estado técnico {7} · 0x{8:X8}</value></data>
   <data name="MicrophoneMs" xml:space="preserve"><value>{0:F0} ms</value></data>
   <data name="MicrophoneLimiter" xml:space="preserve"><value>Limitador digital</value></data>
   <data name="MicrophoneCeiling" xml:space="preserve"><value>Techo por muestra</value></data>
+  <data name="Profiles" xml:space="preserve"><value>Perfiles</value></data>
+  <data name="ProfilesDescription" xml:space="preserve"><value>Guarda y aplica niveles y silencios de tus dispositivos. Puedes incluir los dispositivos predeterminados en las opciones.</value></data>
+  <data name="ProfileName" xml:space="preserve"><value>Nombre del perfil</value></data>
+  <data name="ProfileCapture" xml:space="preserve"><value>Guardar como nuevo</value></data>
+  <data name="ProfileUpdate" xml:space="preserve"><value>Actualizar con estado actual</value></data>
+  <data name="ProfileRemove" xml:space="preserve"><value>Eliminar perfil</value></data>
+  <data name="ProfileApply" xml:space="preserve"><value>Aplicar perfil</value></data>
+  <data name="ProfileOptions" xml:space="preserve"><value>Opciones avanzadas</value></data>
+  <data name="ProfileRoles" xml:space="preserve"><value>Incluir dispositivos predeterminados al guardar</value></data>
+  <data name="ProfileShortcut" xml:space="preserve"><value>Atajo global del perfil (p. ej., Ctrl+Alt+1)</value></data>
+  <data name="ProfileSaveShortcut" xml:space="preserve"><value>Guardar atajo (vacío para quitarlo)</value></data>
+  <data name="ProfileIncompatible" xml:space="preserve"><value>Este perfil tiene un formato incompatible.</value></data>
+  <data name="ProfileShortcutConflict" xml:space="preserve"><value>Atajo no disponible o en uso. Elige otra combinación.</value></data>
+  <data name="ProfileShortcutInvalid" xml:space="preserve"><value>Usa Ctrl o Alt, con una letra, un número o F1–F11.</value></data>
+  <data name="ProfileShortcutSaved" xml:space="preserve"><value>Atajo actualizado.</value></data>
+  <data name="ProfileNameInvalid" xml:space="preserve"><value>Introduce un nombre único de 1 a 64 caracteres.</value></data>
+  <data name="ProfileNoDevices" xml:space="preserve"><value>El inventario de audio no está disponible o no contiene ajustes que guardar.</value></data>
+  <data name="ProfileApplying" xml:space="preserve"><value>Aplicando {0}…</value></data>
+  <data name="ProfileResult" xml:space="preserve"><value>{0} · Dispositivos completados: {1}. Ausentes: {2}. Con errores parciales o totales: {3}.</value></data>
+  <data name="ProfileSaved" xml:space="preserve"><value>Perfil guardado: {0}.</value></data>
+  <data name="ProfileRemoved" xml:space="preserve"><value>Perfil eliminado: {0}.</value></data>
+  <data name="TrayHide" xml:space="preserve"><value>Ocultar en la bandeja</value></data>
+  <data name="TrayShow" xml:space="preserve"><value>Mostrar AudioControl</value></data>
+  <data name="TrayExit" xml:space="preserve"><value>Salir</value></data>
+  <data name="Startup" xml:space="preserve"><value>Inicio con Windows</value></data>
+  <data name="StartupEnable" xml:space="preserve"><value>Activar inicio automático</value></data>
+  <data name="StartupDisable" xml:space="preserve"><value>Desactivar inicio automático</value></data>
+  <data name="StartupError" xml:space="preserve"><value>No se pudo consultar o cambiar el inicio automático.</value></data>
+  <data name="StartupOn" xml:space="preserve"><value>Activado para este usuario.</value></data>
+  <data name="StartupOff" xml:space="preserve"><value>Desactivado.</value></data>
 </root>

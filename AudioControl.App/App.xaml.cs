@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using System.Windows;
+using System.Windows.Interop;
 using Microsoft.Win32;
 using AudioControl.Audio;
 using AudioControl.Core;
@@ -88,6 +89,21 @@ public partial class App : Application
         }
         var window = new MainWindow { DataContext = shell };
         MainWindow = window;
+        var source = HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle());
+        WindowsProfileShortcuts? profileShortcuts = null;
+        DesktopTray? tray = null;
+
+        if (source is not null)
+        {
+            profileShortcuts = new WindowsProfileShortcuts(source, shell.Profiles.StartApply);
+            shell.Profiles.AttachShortcuts(profileShortcuts);
+            try { tray = new DesktopTray(source, window, shell); }
+            catch (Exception error) when (error is InvalidOperationException or System.Runtime.InteropServices.ExternalException)
+            {
+                log.Write("tray.initialize", error);
+            }
+        }
+        shell.AttachDesktop(new WindowsStartupRegistration(), tray is null ? null : tray.Hide);
 
         var closing = false;
         async void CloseWindow(object? sender, System.ComponentModel.CancelEventArgs args)
@@ -108,7 +124,9 @@ public partial class App : Application
 
             try
             {
-                await Task.WhenAll(shell.Microphone.CloseAsync(), shell.Duplication.CloseAsync(),
+                profileShortcuts?.Dispose();
+                tray?.Dispose();
+                await Task.WhenAll(shell.Profiles.CloseAsync(), shell.Microphone.CloseAsync(), shell.Duplication.CloseAsync(),
                     shell.AudioDevices.StopAsync(), shell.Mixer.StopAsync());
             }
             catch (Exception error) { log.Write("audio.close", error); }

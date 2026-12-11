@@ -335,4 +335,34 @@ Technical status {7} · 0x{8:X8}</value></data>
   <data name="MicrophoneMs" xml:space="preserve"><value>{0:F0} ms</value></data>
   <data name="MicrophoneLimiter" xml:space="preserve"><value>Digital limiter</value></data>
   <data name="MicrophoneCeiling" xml:space="preserve"><value>Sample ceiling</value></data>
+  <data name="Profiles" xml:space="preserve"><value>Profiles</value></data>
+  <data name="ProfilesDescription" xml:space="preserve"><value>Save and apply device levels and mute settings. You can include default devices under options.</value></data>
+  <data name="ProfileName" xml:space="preserve"><value>Profile name</value></data>
+  <data name="ProfileCapture" xml:space="preserve"><value>Save as new</value></data>
+  <data name="ProfileUpdate" xml:space="preserve"><value>Update from current audio</value></data>
+  <data name="ProfileRemove" xml:space="preserve"><value>Delete profile</value></data>
+  <data name="ProfileApply" xml:space="preserve"><value>Apply profile</value></data>
+  <data name="ProfileOptions" xml:space="preserve"><value>Advanced options</value></data>
+  <data name="ProfileRoles" xml:space="preserve"><value>Include default devices when saving</value></data>
+  <data name="ProfileShortcut" xml:space="preserve"><value>Global profile shortcut (e.g. Ctrl+Alt+1)</value></data>
+  <data name="ProfileSaveShortcut" xml:space="preserve"><value>Save shortcut (blank to remove)</value></data>
+  <data name="ProfileIncompatible" xml:space="preserve"><value>This profile has an incompatible format.</value></data>
+  <data name="ProfileShortcutConflict" xml:space="preserve"><value>Shortcut unavailable or in use. Choose another combination.</value></data>
+  <data name="ProfileShortcutInvalid" xml:space="preserve"><value>Use Ctrl or Alt with a letter, a number, or F1–F11.</value></data>
+  <data name="ProfileShortcutSaved" xml:space="preserve"><value>Shortcut updated.</value></data>
+  <data name="ProfileNameInvalid" xml:space="preserve"><value>Enter a unique name of 1 to 64 characters.</value></data>
+  <data name="ProfileNoDevices" xml:space="preserve"><value>The audio inventory is unavailable or has no settings to save.</value></data>
+  <data name="ProfileApplying" xml:space="preserve"><value>Applying {0}…</value></data>
+  <data name="ProfileResult" xml:space="preserve"><value>{0} · Devices completed: {1}. Missing: {2}. With partial or total errors: {3}.</value></data>
+  <data name="ProfileSaved" xml:space="preserve"><value>Profile saved: {0}.</value></data>
+  <data name="ProfileRemoved" xml:space="preserve"><value>Profile deleted: {0}.</value></data>
+  <data name="TrayHide" xml:space="preserve"><value>Hide to tray</value></data>
+  <data name="TrayShow" xml:space="preserve"><value>Show AudioControl</value></data>
+  <data name="TrayExit" xml:space="preserve"><value>Exit</value></data>
+  <data name="Startup" xml:space="preserve"><value>Start with Windows</value></data>
+  <data name="StartupEnable" xml:space="preserve"><value>Enable automatic startup</value></data>
+  <data name="StartupDisable" xml:space="preserve"><value>Disable automatic startup</value></data>
+  <data name="StartupError" xml:space="preserve"><value>Could not read or change automatic startup.</value></data>
+  <data name="StartupOn" xml:space="preserve"><value>Enabled for this user.</value></data>
+  <data name="StartupOff" xml:space="preserve"><value>Disabled.</value></data>
 </root>

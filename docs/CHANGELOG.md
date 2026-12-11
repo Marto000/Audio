@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## Bloque 5 · perfiles y escritorio
+
+- Perfiles locales de volumen y silencio con roles predeterminados opcionales. Aplicación por perfil, atajo global o bandeja. Los dispositivos ausentes se omiten, los perfiles incompatibles se identifican y los fallos parciales se comunican por dispositivo.
+- Acciones de mostrar y salir desde la bandeja e inicio automático por usuario, desactivado por defecto. Release y 417 pruebas superadas. Las pruebas nuevas usan simulaciones y datos temporales. Comprobación física aplazada.
+
 ## Cierre provisional del bloque 4
 
 - Referencia administrada de cancelación de eco limitada a simulación, con alineación fraccionaria, adaptación, bypass y recuperación. La suite de cierre pasó 406 pruebas, 11 de ellas de 4E. [Prototipo 4E](MICROPHONE_ECHO.md)

@@ -217,6 +217,12 @@ Si falla una salida, las copias sanas siguen funcionando y cada fila muestra su 
 
 3E pasó 306 pruebas con PCM sintético y el propietario confirmó la auditoría externa de NuGet de los seis proyectos sin vulnerabilidades detectadas. 3F pasó 326 pruebas, incluidas las de resistencia con 100 ciclos por combinación de origen y número de destinos. La verificación de cierre contrastó los seis proyectos con la caché oficial de NuGet y no detectó coincidencias con los avisos disponibles. El propietario comunicó 269 comprobaciones físicas positivas en 3G. El cierre es provisional y la aceptación definitiva del bloque y el lanzamiento comercial siguen sujetos a los requisitos pendientes de sincronización, recuperación, rendimiento y estabilidad prolongada. [Registro del cierre provisional de 3G](docs/BLOCK_3_VALIDATION.md#registro-del-cierre-provisional-de-3g)
 
+## Perfiles y escritorio
+
+En **Perfiles**, guarda los niveles y silencios de los dispositivos activos, o actualiza un perfil con el estado actual. **Opciones avanzadas** permite incluir los roles predeterminados y asignar un atajo global, como `Ctrl+Alt+1`. Usa un campo de atajo vacío para quitarlo. Al aplicar un perfil se resumen los dispositivos completados, ausentes y con errores. Los perfiles se guardan en las preferencias locales y se aplican solo mediante una acción explícita. Los perfiles excluyen las funciones de captura, duplicación y demás funciones experimentales.
+
+**Ocultar en la bandeja** mantiene disponibles los atajos. El menú de bandeja permite mostrar la ventana, aplicar un perfil o salir. **Preferencias** permite activar el inicio por usuario de Windows, desactivado por defecto. La activación registra el ejecutable sin argumentos en la clave Run del usuario. [Bandeja de Windows](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shell_notifyiconw) · [Atajos globales](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey) · [Inicio por usuario](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys)
+
 ## Micrófono experimental
 
 El bloque 4 tiene cierre provisional. El procesamiento se aplica experimentalmente al audio de captura en memoria para medir la señal procesada. La cancelación de eco queda en simulación. La salida virtual y el aislamiento de voz objetivo quedan aplazados hasta una revisión estratégica. La validación física queda para la campaña final.

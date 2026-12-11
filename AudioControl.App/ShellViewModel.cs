@@ -18,6 +18,11 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     private Screen currentScreen;
     private bool windowVisible;
     private bool saveFailed;
+    private readonly Action<string, Exception> report;
+    private IStartupRegistration? startup;
+    private bool? startupEnabled;
+    private bool startupFailed;
+    private Action? hideToTray;
 
     public ShellViewModel(IPreferencesStore store, Action<AppTheme> applyTheme, IAudioDeviceMonitor monitor,
         IAudioEndpointControl control, IDefaultAudioDeviceControl defaultControl, IAudioSessionMonitor sessionMonitor,
@@ -25,6 +30,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
         ProcessLoopbackCatalog? processCatalog = null, IMicrophoneCapture? microphone = null)
     {
         this.store = store;
+        this.report = report;
         this.applyTheme = applyTheme;
         preferences = store.Load();
         applyTheme(preferences.Theme);
@@ -43,6 +49,12 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
         OpenMixer = new UiCommand(() => Navigate(Screen.Mixer));
         OpenDuplication = new UiCommand(() => Navigate(Screen.Duplication));
         OpenSettings = new UiCommand(() => Navigate(Screen.Settings));
+        OpenProfiles = new UiCommand(() => Navigate(Screen.Profiles));
+        Profiles = new ProfileViewModel(preferences.Profiles, new AudioProfileService(control, defaultControl, report),
+            entries => Save(preferences with { Profiles = entries }), Translate);
+        AudioDevices.SnapshotChanged += Profiles.SetSnapshot;
+        ToggleStartup = new UiCommand(ChangeStartup);
+        HideToTray = new UiCommand(() => hideToTray?.Invoke());
         UseSpanish = new UiCommand(() => Save(preferences with { Language = AppLanguage.Spanish }));
         UseEnglish = new UiCommand(() => Save(preferences with { Language = AppLanguage.English }));
         UseLight = new UiCommand(() => Save(preferences with { Theme = AppTheme.Light }));
@@ -55,6 +67,22 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public MixerViewModel Mixer { get; }
     public DuplicationViewModel Duplication { get; }
     public MicrophoneViewModel Microphone { get; }
+    public ProfileViewModel Profiles { get; }
+    public ICommand OpenProfiles { get; }
+    public ICommand ToggleStartup { get; }
+    public ICommand HideToTray { get; }
+    public bool CanHideToTray => hideToTray is not null;
+    public bool ShowProfiles => currentScreen == Screen.Profiles;
+    public string ProfilesLabel => Translate("Profiles");
+    public string TrayHideLabel => Translate("TrayHide");
+    public string TrayShowLabel => Translate("TrayShow");
+    public string TrayExitLabel => Translate("TrayExit");
+    public bool ShowStartup => startup is not null;
+    public string StartupLabel => Translate("Startup");
+    public string StartupAction => Translate(startupEnabled == true ? "StartupDisable" : "StartupEnable");
+    public bool CanToggleStartup => startupEnabled.HasValue;
+    public string StartupStatus => Translate(startupFailed || startupEnabled is null ? "StartupError" :
+        startupEnabled.Value ? "StartupOn" : "StartupOff");
     public ICommand OpenMicrophone { get; }
     public bool ShowMicrophone => currentScreen == Screen.Microphone;
     public string MicrophoneLabel => Translate("MicrophoneSection");
@@ -74,13 +102,14 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public string MixerLabel => Translate("Mixer");
     public string Settings => Translate("Settings");
     public string DuplicationLabel => Translate("Duplication");
-    public string Heading => ShowMicrophone ? MicrophoneLabel : ShowMixer ? MixerLabel : ShowDuplication ? DuplicationLabel : ShowSettings ? Settings : Home;
+    public string Heading => ShowProfiles ? ProfilesLabel : ShowMicrophone ? MicrophoneLabel : ShowMixer ? MixerLabel : ShowDuplication ? DuplicationLabel : ShowSettings ? Settings : Home;
     public string Description => Translate(currentScreen switch
     {
         Screen.Microphone => "MicrophoneDescription",
         Screen.Mixer => "MixerDescription",
         Screen.Duplication => "DuplicationDescription",
         Screen.Settings => "SettingsDescription",
+        Screen.Profiles => "ProfilesDescription",
         _ => "HomeDescription"
     });
     public string Language => Translate("Language");
@@ -107,7 +136,49 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
         Refresh();
     }
 
-    private void Save(UserPreferences change)
+    public void AttachDesktop(IStartupRegistration platform, Action? hide)
+    {
+        startup = platform;
+        hideToTray = hide;
+        ReadStartup();
+    }
+
+    private void ChangeStartup()
+    {
+        if (startup is null || startupEnabled is not bool enabled)
+            return;
+        try
+        {
+            startup.SetEnabled(!enabled);
+            ReadStartup();
+        }
+        catch (Exception error) when (IsStartupFailure(error))
+        {
+            report("startup.write", error);
+            ReadStartup(writeFailed: true);
+        }
+    }
+
+    private void ReadStartup(bool writeFailed = false)
+    {
+        try
+        {
+            startupEnabled = startup!.IsEnabled();
+            startupFailed = writeFailed;
+        }
+        catch (Exception error) when (IsStartupFailure(error))
+        {
+            report("startup.read", error);
+            startupEnabled = null;
+            startupFailed = true;
+        }
+        Refresh();
+    }
+
+    private static bool IsStartupFailure(Exception error) =>
+        error is IOException or UnauthorizedAccessException or System.Security.SecurityException or InvalidOperationException;
+
+    private bool Save(UserPreferences change)
     {
         try
         {
@@ -124,6 +195,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
                 Mixer.UpdateLanguage();
                 Duplication.UpdateLanguage();
                 Microphone.UpdateLanguage();
+                Profiles.UpdateLanguage();
             }
             saveFailed = false;
         }
@@ -133,9 +205,10 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
         }
 
         Refresh();
+        return !saveFailed;
     }
 
     private void Refresh() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
 
-    private enum Screen { Home, Mixer, Duplication, Microphone, Settings }
+    private enum Screen { Home, Mixer, Duplication, Microphone, Settings, Profiles }
 }
