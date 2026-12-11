@@ -637,6 +637,83 @@ public sealed class DuplicationEngineTests(ITestOutputHelper output)
         await vm.CloseAsync();
     });
 
+    [Fact]
+    public async Task WorksWithFourClocksAndReacquiresAfterCaptureDiscontinuity()
+    {
+        var backend = new FakeBackend
+        {
+            CaptureClockPpm = 80,
+            RenderFactory = id => new(MonoFloat)
+            {
+                SimulatedClockPpm = id switch { "output-1" => -500, "output-2" => 0, "output-3" => 250, _ => 900 }
+            }
+        };
+        var engine = new DuplicationEngine(backend);
+        var request = Request(4);
+        var destinations = request.Destinations.ToArray();
+        destinations[3] = destinations[3] with { DelayMs = 150 };
+        try
+        {
+            await StartAll(engine, request with { Destinations = destinations, LatencyProfile = DuplicationLatencyProfile.Stable });
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+            while (engine.Snapshot.Destinations.Any(item => item.Synchronization.RelativeDriftPpm is null))
+                await Task.Delay(20, timeout.Token);
+            var view = engine.Snapshot;
+            Assert.Equal(DuplicationClockState.Reliable, view.SourceClock.State);
+            Assert.Equal(215, view.Destinations[3].Synchronization.TargetBufferMs);
+            Assert.Equal(16800, view.Destinations[3].Metrics.CapacityFrames);
+            Assert.InRange(view.Destinations[0].Synchronization.RelativeDriftPpm!.Value, -600, -560);
+            Assert.InRange(view.Destinations[3].Synchronization.RelativeDriftPpm!.Value, 800, 840);
+
+            Volatile.Write(ref backend.Capture.DiscontinueNextPacket, 1);
+            await Eventually(() => engine.Snapshot.Destinations.All(item => item.Synchronization.Discontinuities == 1));
+            Assert.All(engine.Snapshot.Destinations, item => Assert.Null(item.Synchronization.RelativeDriftPpm));
+            Assert.Equal(DuplicationState.Running, engine.Snapshot.State);
+        }
+        finally { await engine.StopAsync().WaitAsync(Timeout); }
+        AssertReleased(backend, 4);
+    }
+
+    [Fact]
+    public Task SynchronizationOptionsAreFixedDuringPlaybackAndResetTogether() =>
+        AudioEndpointViewModelTests.OnDispatcher(async dispatcher =>
+        {
+            var backend = new FakeBackend();
+            var engine = new DuplicationEngine(backend);
+            var vm = new DuplicationViewModel(engine, key => key, dispatcher);
+            var view = new DuplicationView { DataContext = vm };
+            var source = new AudioDevice(SourceId, "Speakers", AudioDirection.Output, AudioDeviceState.Active, 0, null, null);
+            vm.SetEndpoints(new([source, source with { Id = "output-1" }]));
+            vm.SourceId = source.Id;
+            vm.CandidateId = "output-1";
+            vm.Add.Execute(null);
+            var profiles = Assert.IsType<ComboBox>(view.FindName("LatencyProfile"));
+            await dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            Assert.Equal(DuplicationLatencyProfile.Balanced, profiles.SelectedValue);
+            profiles.SelectedIndex = 0;
+            vm.AutomaticCompensation = false;
+            vm.Destinations[0].DelayMs = 150;
+            try
+            {
+                vm.Start.Execute(null);
+                await Eventually(() => engine.Snapshot.Destinations is [{ Synchronization.Primed: true }]);
+                Assert.False(vm.ResetSynchronization.CanExecute(null));
+                vm.Destinations[0].DelayMs = 0;
+                Assert.Equal(150, vm.Destinations[0].DelayMs);
+                Assert.Equal(175, Destination(engine, 1).Synchronization.TargetBufferMs);
+                Assert.Equal(DuplicationCompensationState.Disabled, Destination(engine, 1).Synchronization.State);
+                Assert.Equal(0, Destination(engine, 1).Synchronization.CorrectionPpm);
+                vm.Stop.Execute(null);
+                await Eventually(() => vm.ResetSynchronization.CanExecute(null));
+                vm.ResetSynchronization.Execute(null);
+                Assert.Equal(DuplicationLatencyProfile.Balanced, vm.LatencyProfile);
+                Assert.True(vm.AutomaticCompensation);
+                Assert.Equal(0, vm.Destinations[0].DelayMs);
+            }
+            finally { await vm.CloseAsync().WaitAsync(Timeout); }
+            AssertReleased(backend, 1);
+        });
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
@@ -644,7 +721,7 @@ public sealed class DuplicationEngineTests(ITestOutputHelper output)
     [InlineData(4)]
     public async Task RepeatedCyclesAndOptionalSyntheticMeasurement(int count)
     {
-        var backend = new FakeBackend();
+        var backend = new FakeBackend { CaptureClockPpm = 0, RenderFactory = _ => new(MonoFloat) { SimulatedClockPpm = 0 } };
         var engine = new DuplicationEngine(backend);
         var measure = Environment.GetEnvironmentVariable("AUDIOCONTROL_MEASURE_DUPLICATION_TEST") == "1";
         var handlesBefore = measure ? HandlesAfterCollection() : 0;
@@ -689,8 +766,11 @@ public sealed class DuplicationEngineTests(ITestOutputHelper output)
             output.WriteLine($"Synthetic testhost, {count} destinations, resident {resident / (11 * 1048576):F2} MiB, " +
                 $"private {privateMemory / (11 * 1048576):F2} MiB, CPU {(process.TotalProcessorTime - cpu).TotalMilliseconds:F2} ms, " +
                 $"threads {threads.Min()}–{threads.Max()}, handles {handles.Min()}–{handles.Max()}, " +
-                $"buffered {buffered.Min()}–{buffered.Max()}, capacity {metrics.Sum(item => item.Metrics.CapacityFrames)}, " +
-                $"overflows {metrics.Sum(item => item.Metrics.OverflowEvents)}, dropped {metrics.Sum(item => item.Metrics.DroppedFrames)}");
+                $"buffered {buffered.Min()}–{buffered.Max()} (mean {buffered.Average():F0}), capacity {metrics.Sum(item => item.Metrics.CapacityFrames)}, " +
+                $"overflows {metrics.Sum(item => item.Metrics.OverflowEvents)}, dropped {metrics.Sum(item => item.Metrics.DroppedFrames)}, " +
+                $"silence {metrics.Sum(item => item.Metrics.MissingFrames)}, " +
+                $"estimated drift [{string.Join(", ", metrics.Select(item => item.Synchronization.RelativeDriftPpm?.ToString("F1")))}], " +
+                $"applied correction [{string.Join(", ", metrics.Select(item => item.Synchronization.CorrectionPpm.ToString("F1")))}]");
         }
         finally { await engine.StopAsync().WaitAsync(Timeout); }
         AssertReleased(backend, count);
@@ -768,6 +848,7 @@ public sealed class DuplicationEngineTests(ITestOutputHelper output)
         public DuplicationError CaptureOpenError { get; init; }
         public ManualResetEventSlim? CaptureStartGate { get; init; }
         public bool InitialSignal { get; init; } = true;
+        public int? CaptureClockPpm { get; init; }
         public TaskCompletionSource CaptureEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public IDisposable AcquireSession()
@@ -784,7 +865,7 @@ public sealed class DuplicationEngineTests(ITestOutputHelper output)
             Captures++;
             if (CaptureOpenError != DuplicationError.None)
                 throw new DuplicationFailure(CaptureOpenError);
-            Capture = new FakeCapture(CaptureEntered, CaptureStartGate) { SupplySignal = InitialSignal };
+            Capture = new FakeCapture(CaptureEntered, CaptureStartGate) { SupplySignal = InitialSignal, SimulatedClockPpm = CaptureClockPpm };
             return Capture;
         }
 
@@ -811,7 +892,19 @@ public sealed class DuplicationEngineTests(ITestOutputHelper output)
     private abstract class FakeStream(DuplicationFormat format) : IDuplicationStream
     {
         private readonly int thread = Environment.CurrentManagedThreadId;
+        private readonly ulong clockOrigin = DuplicationTime.Now;
+        public int? SimulatedClockPpm { get; init; }
         public DuplicationFormat Format { get; } = format;
+
+        public DuplicationClockSample? ReadClock()
+        {
+            CheckThread();
+            if (SimulatedClockPpm is not int ppm)
+                return null;
+            var now = DuplicationTime.Now;
+            var frames = (now - clockOrigin) / (double)DuplicationTime.UnitsPerSecond * Format.SampleRate * (1 + ppm * 1e-6);
+            return new((ulong)Math.Round(frames), (ulong)Format.SampleRate, now);
+        }
         public int Capacity => Format.SampleRate / 200;
         public int Disposed { get; private set; }
         public int ThreadViolations { get; private set; }
@@ -848,6 +941,7 @@ public sealed class DuplicationEngineTests(ITestOutputHelper output)
     {
         private bool emittedPacket;
         public volatile bool SupplySignal;
+        public int DiscontinueNextPacket;
 
         public override void Start()
         {
@@ -869,6 +963,7 @@ public sealed class DuplicationEngineTests(ITestOutputHelper output)
                 return 0;
             }
             emittedPacket = true;
+            discontinuity = Interlocked.Exchange(ref DiscontinueNextPacket, 0) != 0;
             for (var i = 0; i < Capacity; i++)
                 BinaryPrimitives.WriteSingleLittleEndian(buffer.AsSpan(i * sizeof(float)), 1f);
             return Capacity;

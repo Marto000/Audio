@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## Fase 3D
+
+- Compensación por reloj y ocupación con PI y remuestreo adaptativo continuo. Tres perfiles de latencia, retardo manual por copia y métricas digitales en Sincronización.
+- Simulaciones comparativas de 30 minutos, 2 horas y 8 horas virtuales. Pasaron 287 pruebas y NuGet no informó vulnerabilidades en los seis proyectos. El propietario confirmó las 18 comprobaciones físicas mínimas. Las pruebas prolongadas y la caracterización acústica instrumental quedan en 3G.
+
 ## Fase 3C
 
 - Volumen y silencio digital general e individual, restauración de niveles seguros y lectura de la ganancia objetivo en Duplicación.

@@ -19,13 +19,14 @@ internal interface IDuplicationStream : IDisposable
     void CheckEndpoint();
 }
 
-internal interface IDuplicationCapture : IDuplicationStream
+internal interface IDuplicationCapture : IDuplicationStream, IDuplicationDeviceClock
 {
     int Capture(byte[] buffer, out bool silent, out bool discontinuity);
 }
 
-internal interface IDuplicationRender : IDuplicationStream
+internal interface IDuplicationRender : IDuplicationStream, IDuplicationDeviceClock
 {
+    double? StreamMaximumMs => null;
     int WritableFrames { get; }
     void Render(byte[] buffer, int frames);
 }
@@ -72,7 +73,8 @@ public sealed class DuplicationEngine : IAudioDuplication
             if (destinations.Length > MaxDestinations)
                 return Rejected(DuplicationError.TooManyDestinations);
             if (destinations.Length == 0 || destinations.Any(item => item is null ||
-                    string.IsNullOrWhiteSpace(item.EndpointId) || item.Volume is null) ||
+                    string.IsNullOrWhiteSpace(item.EndpointId) || item.Volume is null ||
+                    item.DelayMs is < 0 or > DuplicationSynchronizationLimits.MaximumDelayMs) ||
                 destinations.Any(item => ReferenceEquals(item.Volume, request.GeneralVolume)) ||
                 destinations.DistinctBy(item => item.Volume).Count() != destinations.Length)
                 return Rejected(DuplicationError.InvalidEndpoints);
@@ -83,7 +85,7 @@ public sealed class DuplicationEngine : IAudioDuplication
             if (token.IsCancellationRequested)
                 return Rejected(DuplicationError.Cancelled);
 
-            var session = new Session(request.SourceId, destinations, request.GeneralVolume, token);
+            var session = new Session(request, destinations, token);
             active = session;
             Publish(session);
             session.Worker = StartWorker(() => Run(session));
@@ -190,7 +192,7 @@ public sealed class DuplicationEngine : IAudioDuplication
             }
 
             foreach (var lane in session.Lanes)
-                workers.Add(StartWorker(() => lane.Run(backend, format, () => OnDestinationChanged(session, lane))));
+                workers.Add(StartWorker(() => lane.Run(backend, format, () => session.SourceClock, () => OnDestinationChanged(session, lane))));
 
             Distribute(session, capture, buffer);
         }
@@ -200,6 +202,7 @@ public sealed class DuplicationEngine : IAudioDuplication
     private void Distribute(Session session, IDuplicationCapture capture, byte[] buffer)
     {
         long nextCheck = 0;
+        var sourceClock = new DuplicationClockEstimator(capture.Format.SampleRate);
         while (!session.Token.IsCancellationRequested && session.Lanes.Any(lane => !lane.IsTerminal))
         {
             for (var packet = 0; packet < 16 && !session.Token.IsCancellationRequested; packet++)
@@ -207,6 +210,11 @@ public sealed class DuplicationEngine : IAudioDuplication
                 var (frames, silent, discontinuity) = Read(capture, buffer);
                 if (frames == 0)
                     break;
+                if (discontinuity)
+                {
+                    sourceClock.Reset();
+                    session.SourceClock = sourceClock.Read(DuplicationTime.Now);
+                }
                 foreach (var lane in session.Lanes)
                     lane.Feed(buffer, frames, silent, discontinuity);
             }
@@ -214,6 +222,9 @@ public sealed class DuplicationEngine : IAudioDuplication
             if (session.Clock.ElapsedMilliseconds >= nextCheck && !session.Token.IsCancellationRequested)
             {
                 capture.CheckEndpoint();
+                var now = DuplicationTime.Now;
+                sourceClock.Observe(capture.ReadClock(), now);
+                session.SourceClock = sourceClock.Read(now);
                 lock (gate)
                     Publish(session);
                 nextCheck = session.Clock.ElapsedMilliseconds + 250;
@@ -255,7 +266,7 @@ public sealed class DuplicationEngine : IAudioDuplication
     {
         var destinations = Array.AsReadOnly(session.Lanes.Select(lane => lane.VisibleView).ToArray());
         Volatile.Write(ref snapshot, new(session.State, destinations, session.Error, session.SourceFormat,
-            session.Clock.Elapsed, session.Error == DuplicationError.CaptureFailed ? 1 : 0));
+            session.Clock.Elapsed, session.Error == DuplicationError.CaptureFailed ? 1 : 0, session.SourceClock));
     }
 
     internal static void ValidateStream(IDuplicationStream stream)
@@ -282,13 +293,23 @@ public sealed class DuplicationEngine : IAudioDuplication
 
     private sealed class Session
     {
-        public Session(string sourceId, DuplicationDestination[] destinations, DuplicationVolume generalVolume,
-            CancellationToken externalToken)
+        private sealed record SourceClockReading(DuplicationClockMetrics Metrics);
+        private SourceClockReading sourceClock = new(default(DuplicationClockMetrics));
+
+        public Session(DuplicationRequest request, DuplicationDestination[] destinations, CancellationToken externalToken)
         {
-            SourceId = sourceId;
+            SourceId = request.SourceId;
             Stop = CancellationTokenSource.CreateLinkedTokenSource(externalToken);
             Token = Stop.Token;
-            Lanes = destinations.Select(destination => new DuplicationRenderLane(destination, generalVolume, Token)).ToArray();
+            var settings = DuplicationLatencySettings.For(request.LatencyProfile);
+            Lanes = destinations.Select(destination => new DuplicationRenderLane(destination, request.GeneralVolume,
+                settings, request.AutomaticCompensation, Token)).ToArray();
+        }
+
+        public DuplicationClockMetrics SourceClock
+        {
+            get => Volatile.Read(ref sourceClock).Metrics;
+            set => Volatile.Write(ref sourceClock, new(value));
         }
 
         public string SourceId { get; }

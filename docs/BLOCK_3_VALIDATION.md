@@ -55,3 +55,19 @@ Las pruebas automatizadas de 3B ya cubren la distribución, las conversiones, el
 | Verificar acceso por teclado, estados y porcentajes en ambos idiomas y temas | Pendiente |
 
 La cobertura automatizada de 3C usa PCM sintético. El resultado acústico, la latencia perceptible y el comportamiento con controladores y relojes reales se comprobarán en 3G.
+
+## Comprobaciones físicas mínimas de 3D
+
+El propietario confirmó 18 comprobaciones del ensayo, agrupadas en reproducción con y sin compensación, disponibilidad de los relojes, estabilidad inicial de la ocupación, ausencia de cortes o distorsión grave, ausencia de crecimiento perceptible del desfase, retardo adicional de 50 ms y restauración de los ajustes. El resultado corresponde a observaciones funcionales y auditivas comunicadas por el propietario.
+
+## Pendientes de 3D para 3G
+
+| Comprobación | Estado |
+| --- | --- |
+| Dos salidas cableadas independientes, relojes disponibles y estabilidad inicial con y sin compensación | Ensayo mínimo confirmado. Repetición prolongada pendiente |
+| Comparar ocupación, faltas, descartes y corrección en reproducciones prolongadas | Pendiente |
+| Comparar los tres perfiles y el retardo 0–150 ms con varios formatos y controladores | Pendiente |
+| Medir objetivamente latencia acústica y desfase entre salidas con una referencia común | Pendiente |
+| Probar cuatro destinos físicos, jitter, relojes degradados, rampas de volumen y reconexión con el motor activo | Pendiente |
+
+La [comprobación mínima de 3D](AUDIO_SYNCHRONIZATION.md#validación-física-mínima-propuesta) usa observación auditiva y métricas digitales. La prueba prolongada y la caracterización acústica instrumental se mantienen en 3G.

@@ -203,4 +203,26 @@
   <data name="DuplicationResetLevels" xml:space="preserve"><value>Restore safe levels</value></data>
   <data name="DuplicationPercent" xml:space="preserve"><value>{0:0.##}%</value></data>
   <data name="DuplicationEffectiveVolume" xml:space="preserve"><value>Target effective gain {0}</value></data>
+  <data name="DuplicationSynchronization" xml:space="preserve"><value>Synchronization</value></data>
+  <data name="DuplicationLatencyProfile" xml:space="preserve"><value>Latency profile</value></data>
+  <data name="DuplicationProfileLow" xml:space="preserve"><value>Low latency</value></data>
+  <data name="DuplicationProfileBalanced" xml:space="preserve"><value>Balanced</value></data>
+  <data name="DuplicationProfileStable" xml:space="preserve"><value>Stable</value></data>
+  <data name="DuplicationAutomaticCompensation" xml:space="preserve"><value>Compensate clock drift automatically</value></data>
+  <data name="DuplicationResetSynchronization" xml:space="preserve"><value>Reset synchronization</value></data>
+  <data name="DuplicationManualDelay" xml:space="preserve"><value>Additional delay (ms)</value></data>
+  <data name="DuplicationMilliseconds" xml:space="preserve"><value>{0:0} ms</value></data>
+  <data name="DuplicationSourceClock" xml:space="preserve"><value>Source clock · {0}</value></data>
+  <data name="DuplicationClockUnavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="DuplicationClockAcquiring" xml:space="preserve"><value>Measuring</value></data>
+  <data name="DuplicationClockReliable" xml:space="preserve"><value>Reliable</value></data>
+  <data name="DuplicationClockInvalid" xml:space="preserve"><value>Unreliable reading</value></data>
+  <data name="DuplicationCompensationDisabled" xml:space="preserve"><value>Off</value></data>
+  <data name="DuplicationCompensationBufferOnly" xml:space="preserve"><value>Buffer-based</value></data>
+  <data name="DuplicationCompensationClockAndBuffer" xml:space="preserve"><value>Clock and buffer</value></data>
+  <data name="DuplicationCompensationLimited" xml:space="preserve"><value>At correction limit</value></data>
+  <data name="DuplicationSyncDetails" xml:space="preserve"><value>Clock {0} · Compensation {1} · Relative drift {2} ppm · Correction {3:F1} ppm · Discontinuities {4}
+Buffer {5:F1} / {6:F1} ms · WASAPI queue {7} ms · Estimated queued playback {8} ms
+WASAPI reported maximum {9} ms · PCM processing, latest blocks {10:F3} ms</value></data>
+  <data name="DuplicationClockDetails" xml:space="preserve"><value>{0}, {1:F2} Hz effective and {2:F2} ms timing variation</value></data>
 </root>

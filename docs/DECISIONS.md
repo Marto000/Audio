@@ -73,6 +73,10 @@ El nivel digital se aplica al renderizar los cuadros. Esto permite ajustar tambi
 
 El porcentaje y el silencio se publican juntos en una sola palabra atómica. Se consume el estado más reciente por bloque y la carga no depende del número de ajustes anteriores. La restauración aplica primero el 10 % a los destinos y luego el 100 % general, conservando el silencio de cada control. [Ganancia digital](AUDIO_DUPLICATION_ENGINE.md#ganancia-digital-en-3c)
 
+## Compensación temporal en 3D
+
+Se eligió PI por destino con aporte de deriva por QPC cuando ambas referencias son fiables. La ocupación permanece disponible como señal de realimentación. El rango de arranque de ±1.000 ppm se amplió hasta ±1.250 ppm para recuperar margen de cola en los extremos simulados. El paso de interpolación cambia con fase continua. El retardo manual se fija al arrancar y se suma al objetivo del perfil con un presupuesto PCM acotado. [Algoritmo y límites](AUDIO_SYNCHRONIZATION.md)
+
 ## Compatibilidad de hardware
 
 | Tipo | Aspectos por validar |

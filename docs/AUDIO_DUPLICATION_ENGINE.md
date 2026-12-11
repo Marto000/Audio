@@ -22,7 +22,7 @@ Los trabajadores adquieren y liberan sus referencias COM en el mismo hilo. El mu
 
 | Aspecto | Formato admitido en captura y reproducción |
 | --- | --- |
-| Frecuencia | 44,1 o 48 kHz. Conversión nominal con interpolación lineal y fase entera entre paquetes. |
+| Frecuencia | 44,1 o 48 kHz. Conversión con interpolación lineal y fase fija entre paquetes. La relación puede ajustarse por destino en 3D. |
 | Canales | Mono o estéreo. Mono se replica en L/R. Estéreo a mono usa la media de L/R. |
 | PCM entero | Little endian, con signo de 16, 24 o 32 bits. Se acepta además PCM de 24 bits válidos alineados a la izquierda en un contenedor de 32 bits. |
 | IEEE Float | 32 bits. Las muestras no finitas se tratan como cero y los valores finitos se limitan antes de aplicar la ganancia. |
@@ -32,9 +32,9 @@ El formato de mezcla de cualquiera de las salidas puede impedir el inicio del or
 
 ## Límites, métricas y ciclo de vida
 
-- Cada cola conserva hasta **200 ms**, como máximo **9.600 cuadros o 75 KiB** en flotante estéreo. Cuatro colas suman **38.400 cuadros y 300 KiB** en ese formato. Los bloques temporales se validan frente a un segundo de su formato. Con un origen y cuatro destinos, el límite de colas y bloques PCM administrados es **2.227.200 bytes**, aproximadamente **2,12 MiB**. Los búferes nativos de Windows, las pilas de hilos y las estructuras de control tienen su propio coste.
+- Sin retardo manual, cada cola conserva hasta **200 ms**, como máximo **9.600 cuadros o 75 KiB** en flotante estéreo. Cuatro colas suman **38.400 cuadros y 300 KiB** en ese formato. Los bloques temporales se validan frente a un segundo de su formato. Con un origen y cuatro destinos, el límite de colas y bloques PCM administrados es **2.227.200 bytes**, aproximadamente **2,12 MiB** con retardos de cero. Con 150 ms por destino el techo es **2.457.600 bytes** o **2,34 MiB**. Los búferes nativos de Windows, las pilas de hilos y las estructuras de control tienen su propio coste.
 - El máximo de cuatro acota la memoria, el número de trabajadores y el coste de convertir cada paquete en el hilo de captura. El límite se gobierna en `DuplicationEngine` y la interfaz lee el límite del contrato. Antes de aumentarlo, volver a calcular el presupuesto de PCM y medir carga, pérdida de cuadros, latencia, recuperación y cierre con el nuevo número de salidas físicas.
-- Cada destino reúne 20 ms de cuadros antes de emitir muestras de la copia. Si faltan cuadros, completa con silencio y vuelve a llenar la cola. Si se llena, descarta sus cuadros más antiguos. Una discontinuidad de captura vacía las colas y reinicia sus interpoladores. El nivel inicial por destino es **0,10** en amplitud, equivalente a **−20 dB**.
+- Cada destino reúne 25, 45 o 65 ms de cuadros según el perfil, más su retardo manual, antes de emitir muestras de la copia. Si faltan cuadros, completa con silencio y vuelve a llenar la cola. Si se llena, descarta sus cuadros más antiguos. Una discontinuidad de captura vacía las colas y reinicia sus interpoladores. El nivel inicial por destino es **0,10** en amplitud, equivalente a **−20 dB**.
 - Una copia lenta puede acumular faltas o descartes propios. Un fallo de render o desconexión detiene esa copia, muestra su error y mantiene las demás. Si falla el origen o terminan todas las copias, se cierra la captura. La parada general y el cierre de ventana esperan el desmontaje de los trabajadores. Un controlador atascado en una llamada nativa puede retrasar el cierre general.
 - Las métricas por salida muestran ocupación y capacidad, faltas, desbordamientos, cuadros descartados, cuadros de silencio añadidos y errores. La vista general muestra el formato del origen, el tiempo y los errores de captura. La ocupación describe la cola interna. El retardo audible incluye también Windows, los controladores y los dispositivos.
 
@@ -119,4 +119,4 @@ La muestra de referencia de 2C.3 registró 168,78 MiB residentes, 131,58 MiB pri
 
 ## Trabajo posterior
 
-La interpolación actual convierte frecuencias nominales. Para 3D, medir la ocupación y el tiempo de render de cada destino junto con sus relojes, y comprobar la sincronización con medición acústica separada. Mantener el avance de la rampa asociado a los cuadros de salida cuando se introduzca la compensación de deriva.
+3D ajusta el paso del conversor con estimación de relojes y ocupación. La rampa conserva su base en cuadros de salida. La latencia acústica requiere una comprobación separada en hardware. [Sincronización experimental](AUDIO_SYNCHRONIZATION.md)

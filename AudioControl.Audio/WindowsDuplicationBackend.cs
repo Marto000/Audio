@@ -119,6 +119,8 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
         private void CheckStream(int result) => WindowsDuplicationBackend.CheckEndpoint(result, disconnected);
         protected void CheckIo(int result) => WindowsDuplicationBackend.CheckEndpoint(result, disconnected, ioError);
 
+        protected virtual void ReleaseAdditionalServices() { }
+
         public void Dispose()
         {
             try
@@ -126,6 +128,7 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
                 // Invalidation can make Stop return a failure. The references still need to go away.
                 if (started)
                     _ = Client.Stop();
+                ReleaseAdditionalServices();
                 if (service is not null)
                     Release(service);
                 if (client is not null)
@@ -144,6 +147,8 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
     private sealed class CaptureStream() : Stream(DuplicationError.SourceDisconnected, DuplicationError.CaptureFailed), IDuplicationCapture
     {
         private IAudioCaptureClient? capture;
+        private DuplicationClockSample? packetClock;
+        public DuplicationClockSample? ReadClock() => packetClock;
         protected override object OpenService() => capture = GetStreamService<IAudioCaptureClient>();
 
         public int Capture(byte[] buffer, out bool silent, out bool discontinuity)
@@ -153,7 +158,7 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
             if (available == 0)
                 return 0;
 
-            CheckIo(capture.GetBuffer(out var data, out var frames, out var flags, out _, out _));
+            CheckIo(capture.GetBuffer(out var data, out var frames, out var flags, out var position, out var timestamp));
             try
             {
                 if (frames > (uint)(buffer.Length / Format.FrameBytes))
@@ -161,6 +166,8 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
 
                 silent = (flags & AudioClientBufferFlags.Silent) != 0;
                 discontinuity = (flags & AudioClientBufferFlags.DataDiscontinuity) != 0;
+                packetClock = frames > 0 && (flags & AudioClientBufferFlags.TimestampError) == 0
+                    ? new(position, (ulong)Format.SampleRate, timestamp) : null;
                 if (frames != 0 && !silent)
                     Marshal.Copy(data, buffer, 0, (int)frames * Format.FrameBytes);
                 return (int)frames;
@@ -176,6 +183,10 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
     private sealed class RenderStream() : Stream(DuplicationError.DestinationDisconnected, DuplicationError.PlaybackFailed), IDuplicationRender
     {
         private IAudioRenderClient? render;
+        private IAudioClock? clock;
+        private ulong frequency;
+        public double? StreamMaximumMs { get; private set; }
+
         protected override object OpenService() => render = GetStreamService<IAudioRenderClient>();
 
         public override void Start()
@@ -185,6 +196,26 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
             CheckIo(render!.GetBuffer(frames, out _));
             CheckIo(render.ReleaseBuffer(frames, AudioClientBufferFlags.Silent));
             base.Start();
+            if (Client.GetStreamLatency(out var latency) == 0 && latency >= 0)
+                StreamMaximumMs = latency / 10_000d;
+            var iid = typeof(IAudioClock).GUID;
+            if (Client.GetService(in iid, out var service) == 0)
+            {
+                if (service is IAudioClock acquired && acquired.GetFrequency(out frequency) == 0 && frequency > 0)
+                    clock = acquired;
+                else if (service is not null)
+                    Release(service);
+            }
+        }
+
+        public DuplicationClockSample? ReadClock() =>
+            clock is not null && clock.GetPosition(out var position, out var timestamp) == 0
+                ? new(position, frequency, timestamp) : null;
+
+        protected override void ReleaseAdditionalServices()
+        {
+            if (clock is not null)
+                Release(clock);
         }
 
         public int WritableFrames
@@ -285,7 +316,7 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
         [PreserveSig] int Initialize(AudioClientShareMode shareMode, AudioClientStreamFlags flags, long duration,
             long periodicity, nint format, nint sessionGuid);
         [PreserveSig] int GetBufferSize(out uint frames);
-        void ReservedGetStreamLatency();
+        [PreserveSig] int GetStreamLatency(out long latency);
         [PreserveSig] int GetCurrentPadding(out uint frames);
         void ReservedIsFormatSupported();
         [PreserveSig] int GetMixFormat(out nint format);
@@ -295,6 +326,13 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
         void ReservedReset();
         void ReservedSetEventHandle();
         [PreserveSig] int GetService(in Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object service);
+    }
+
+    [ComImport, Guid("CD63314F-3FBA-4A1B-812C-EF96358728E7"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioClock
+    {
+        [PreserveSig] int GetFrequency(out ulong frequency);
+        [PreserveSig] int GetPosition(out ulong position, out ulong counterPosition);
     }
 
     [ComImport, Guid("C8ADBD64-E71E-48A0-A4DE-185C395CD317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

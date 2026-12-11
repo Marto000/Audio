@@ -8,22 +8,30 @@ internal sealed class DuplicationPcmBuffer
 {
     private readonly DuplicationFormat source;
     private readonly DuplicationFormat destination;
+    private const long PhaseScale = 1_000_000;
     private readonly float[] samples;
+    private readonly long destinationPhase;
+    private readonly double inverseDestinationPhase;
+    private long step;
     private int head;
     private long phase;
     private bool previous;
     private float left;
     private float right;
 
-    public DuplicationPcmBuffer(DuplicationFormat source, DuplicationFormat destination, int capacityFrames)
+    public DuplicationPcmBuffer(DuplicationFormat source, DuplicationFormat destination, int capacityFrames, int delayMs = 0)
     {
         if (!source.Supported || !destination.Supported || capacityFrames <= 0 ||
-            capacityFrames > destination.SampleRate / 5)
+            delayMs is < 0 or > DuplicationSynchronizationLimits.MaximumDelayMs ||
+            capacityFrames > destination.SampleRate * (DuplicationLatencySettings.BufferMs + delayMs) / 1000)
             throw new ArgumentOutOfRangeException(nameof(capacityFrames));
 
         this.source = source;
         this.destination = destination;
         Capacity = capacityFrames;
+        destinationPhase = destination.SampleRate * PhaseScale;
+        inverseDestinationPhase = 1d / destinationPhase;
+        step = source.SampleRate * PhaseScale;
         samples = new float[capacityFrames * destination.Channels];
     }
 
@@ -33,6 +41,12 @@ internal sealed class DuplicationPcmBuffer
     public long Missing { get; private set; }
     public long Overflows { get; private set; }
     public long Underflows { get; private set; }
+
+    public void SetCorrection(double ppm)
+    {
+        var correction = double.IsFinite(ppm) ? Math.Clamp(ppm, -DuplicationDriftController.LimitPpm, DuplicationDriftController.LimitPpm) : 0;
+        step = (long)Math.Round(source.SampleRate * PhaseScale / (1 + correction * 1e-6));
+    }
 
     public void Add(ReadOnlySpan<byte> pcm, int frames, bool silent, bool discontinuity)
     {
@@ -59,19 +73,19 @@ internal sealed class DuplicationPcmBuffer
             if (!previous)
             {
                 Append(nextLeft, nextRight);
-                phase = source.SampleRate;
+                phase = step;
                 previous = true;
             }
             else
             {
-                // Integer phase keeps the nominal conversion ratio across packet boundaries.
-                while (phase <= destination.SampleRate)
+                // The new step affects the interval after the next output, without clearing the phase.
+                while (phase <= destinationPhase)
                 {
-                    var fraction = (float)phase / destination.SampleRate;
+                    var fraction = (float)(phase * inverseDestinationPhase);
                     Append(left + (nextLeft - left) * fraction, right + (nextRight - right) * fraction);
-                    phase += source.SampleRate;
+                    phase += step;
                 }
-                phase -= destination.SampleRate;
+                phase -= destinationPhase;
             }
 
             left = nextLeft;

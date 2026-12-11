@@ -52,6 +52,20 @@
                     </WrapPanel>
                 </StackPanel>
             </Border>
+            <Expander Header="{Binding SynchronizationLabel}" Margin="0,6,0,6" Foreground="{DynamicResource TextBrush}">
+                <StackPanel Margin="10,4">
+                    <Label Content="{Binding ProfilesLabel}" Target="{Binding ElementName=LatencyProfile}"
+                           Foreground="{DynamicResource TextBrush}" Padding="0,0,0,4" />
+                    <ComboBox x:Name="LatencyProfile" ItemsSource="{Binding LatencyProfiles}" DisplayMemberPath="Name" SelectedValuePath="Mode"
+                              SelectedValue="{Binding LatencyProfile, Mode=TwoWay}" IsEnabled="{Binding CanSelect}"
+                              AutomationProperties.Name="{Binding ProfilesLabel}" />
+                    <CheckBox Content="{Binding CompensationLabel}" IsChecked="{Binding AutomaticCompensation}"
+                              IsEnabled="{Binding CanSelect}" Foreground="{DynamicResource TextBrush}" Margin="0,7,0,0" />
+                    <Button Content="{Binding ResetSynchronizationLabel}" Command="{Binding ResetSynchronization}"
+                            HorizontalAlignment="Left" />
+                    <TextBlock Text="{Binding SourceClockText}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+                </StackPanel>
+            </Expander>
             <ItemsControl x:Name="DestinationRows" ItemsSource="{Binding Destinations}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
@@ -76,6 +90,21 @@
                                             Foreground="{DynamicResource AccentBrush}" />
                                 </DockPanel>
                                 <TextBlock Text="{Binding EffectiveVolumeText}" Foreground="{DynamicResource MutedBrush}" />
+                                <Expander Header="{Binding SynchronizationLabel}" Margin="0,4,0,0" Foreground="{DynamicResource TextBrush}">
+                                    <StackPanel Margin="10,4">
+                                        <Label Content="{Binding DelayLabel}" Target="{Binding ElementName=ManualDelay}"
+                                               Foreground="{DynamicResource TextBrush}" Padding="0,0,0,4" />
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding DelayText}" Margin="8,0,0,0" />
+                                            <Slider x:Name="ManualDelay" Minimum="0" Maximum="{Binding MaximumDelayMs}" TickFrequency="1"
+                                                    IsSnapToTickEnabled="True" SmallChange="1" LargeChange="10"
+                                                    Value="{Binding DelayMs, Mode=TwoWay}" IsEnabled="{Binding CanEditDelay}"
+                                                    AutomationProperties.Name="{Binding DelayLabel}" />
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding SynchronizationText}" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource MutedBrush}" />
+                                    </StackPanel>
+                                </Expander>
                                 <WrapPanel>
                                     <Button Content="{Binding MuteLabel}" Command="{Binding ToggleMute}"
                                             AutomationProperties.Name="{Binding AccessibleMute}" />
