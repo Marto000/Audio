@@ -43,6 +43,10 @@ La primera restauración dentro del entorno restringido falló con NU1301 por el
 
 3F conserva paquetes, versiones, licencias y archivos de bloqueo. Usa las primitivas de tiempo, cancelación y canales de .NET y la notificación de energía ya disponible en Windows Desktop. Los cambios de WASAPI usan interfaces públicas existentes. La auditoría inicial de 3F con `dotnet list AudioControl.slnx package --vulnerable --include-transitive --no-restore` no informó vulnerabilidades directas ni transitivas en los seis proyectos. Al repetirla para el cierre sobre `7f4e906`, el entorno denegó el acceso a `api.nuget.org:443`. Se cotejaron las versiones restauradas, incluidas las transitivas, con las páginas oficiales de avisos base y de actualización conservadas en la caché local de NuGet. Se usaron los rangos de versión del SDK instalado. No hubo coincidencias en los seis proyectos con los avisos disponibles hasta el **10 de diciembre de 2026 a las 17:29 UTC**.
 
+## Redistribución local en el bloque 6
+
+El ZIP incluye NAudio.Core y NAudio.Wasapi 2.2.1, los runtime packs oficiales de .NET y Windows Desktop fijados y los textos de licencia y avisos correspondientes en `licencias`. Los avisos agregados se copian del SDK fijado y complementan los que incluye el runtime. Los archivos de bloqueo públicos son independientes de los de desarrollo. [Licencia de NAudio](https://github.com/naudio/NAudio/blob/v2.2.1/license.txt) · [Avisos de WPF](https://github.com/dotnet/wpf/blob/v10.0.13/THIRD-PARTY-NOTICES.TXT)
+
 ## Micrófono en 4A
 
 Se conservan los manifiestos y archivos de bloqueo. Se reutilizan WASAPI público, NAudio.Wasapi 2.2.1, NAudio.Core transitivo y las primitivas estándar de .NET. El comando de auditoría directa y transitiva terminó con código 0, pero `NU1900` indica que NuGet no pudo consultar `api.nuget.org:443`. La auditoría externa queda **no concluyente**. Las opciones de reducción de ruido, voz, eco y controladores se estudiaron sin incorporar paquetes, modelos ni binarios. [Investigación y licencias](MICROPHONE_RESEARCH.md)

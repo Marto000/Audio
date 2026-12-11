@@ -217,6 +217,14 @@ Si falla una salida, las copias sanas siguen funcionando y cada fila muestra su 
 
 3E pasó 306 pruebas con PCM sintético y el propietario confirmó la auditoría externa de NuGet de los seis proyectos sin vulnerabilidades detectadas. 3F pasó 326 pruebas, incluidas las de resistencia con 100 ciclos por combinación de origen y número de destinos. La verificación de cierre contrastó los seis proyectos con la caché oficial de NuGet y no detectó coincidencias con los avisos disponibles. El propietario comunicó 269 comprobaciones físicas positivas en 3G. El cierre es provisional y la aceptación definitiva del bloque y el lanzamiento comercial siguen sujetos a los requisitos pendientes de sincronización, recuperación, rendimiento y estabilidad prolongada. [Registro del cierre provisional de 3G](docs/BLOCK_3_VALIDATION.md#registro-del-cierre-provisional-de-3g)
 
+## Paquete local para Windows 11 x64
+
+Desde la raíz, ejecuta `./scripts/empaquetar.ps1`. Requiere el SDK fijado en `global.json` y acceso a los paquetes bloqueados o a una caché que los incluya. La versión de la aplicación y del runtime se definen en `Directory.Build.props`. El script genera en `artifacts/distribution` un ZIP autónomo sin firmar y su SHA-256. La reproducción usa Windows PowerShell, el mismo SDK, las versiones fijadas y el contenido de la entrega. `-ProbarInstalacion` comprueba instalación y actualización en un directorio temporal del empaquetado.
+
+Extrae todo el ZIP y abre `app/AudioControl.App.exe`, o ejecuta `./Instalar.ps1 -Instalar` desde la carpeta extraída. El instalador conserva la ruta de ejecución bajo `%LOCALAPPDATA%\Programs\AudioControl`, deja una copia de la versión anterior y mantiene fuera de esa ruta las preferencias y los perfiles. Si usas el modo portable con inicio automático, conserva la ruta del ejecutable o vuelve a configurar el inicio al moverlo.
+
+La edición empaquetada deshabilita la duplicación, el micrófono experimental y el enrutamiento experimental por aplicación. El paquete omite el auxiliar RoutingProbe y las herramientas de pruebas. Sigue pendiente la validación en equipos limpios y la firma de distribución. [Publicación autónoma de .NET](https://learn.microsoft.com/en-us/dotnet/core/deploying/)
+
 ## Perfiles y escritorio
 
 En **Perfiles**, guarda los niveles y silencios de los dispositivos activos, o actualiza un perfil con el estado actual. **Opciones avanzadas** permite incluir los roles predeterminados y asignar un atajo global, como `Ctrl+Alt+1`. Usa un campo de atajo vacío para quitarlo. Al aplicar un perfil se resumen los dispositivos completados, ausentes y con errores. Los perfiles se guardan en las preferencias locales y se aplican solo mediante una acción explícita. Los perfiles excluyen las funciones de captura, duplicación y demás funciones experimentales.

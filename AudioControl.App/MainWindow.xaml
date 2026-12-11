@@ -125,8 +125,10 @@
                            Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,32" />
                 <Button Content="{Binding Home}" Command="{Binding OpenHome}" />
                 <Button Content="{Binding MixerLabel}" Command="{Binding OpenMixer}" />
-                <Button Content="{Binding DuplicationLabel}" Command="{Binding OpenDuplication}" />
-                <Button Content="{Binding MicrophoneLabel}" Command="{Binding OpenMicrophone}" />
+                <Button Content="{Binding DuplicationLabel}" Command="{Binding OpenDuplication}"
+                        Visibility="{Binding ShowExperimentalTools, Converter={StaticResource BooleanVisibility}}" />
+                <Button Content="{Binding MicrophoneLabel}" Command="{Binding OpenMicrophone}"
+                        Visibility="{Binding ShowExperimentalTools, Converter={StaticResource BooleanVisibility}}" />
                 <TextBlock Text="{Binding Microphone.Status}" Margin="0,8,0,8" TextWrapping="Wrap"
                            Foreground="{DynamicResource AccentBrush}" FontWeight="Bold" AutomationProperties.LiveSetting="Polite"
                            Visibility="{Binding Microphone.ShowActivity, Converter={StaticResource BooleanVisibility}}" />

@@ -1,0 +1,155 @@
+[CmdletBinding()]
+param([switch]$ProbarInstalacion)
+
+$ErrorActionPreference = 'Stop'
+$root = (Get-Item -LiteralPath (Split-Path -Parent $PSScriptRoot)).FullName
+Push-Location -LiteralPath $root
+try {
+    [xml]$settings = Get-Content -LiteralPath 'Directory.Build.props' -Raw
+    $version = $settings.SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+    $runtime = $settings.SelectSingleNode('/Project/PropertyGroup/AudioControlRuntimeVersion').InnerText
+    $sdk = (Get-Content -LiteralPath 'global.json' -Raw | ConvertFrom-Json).sdk.version
+    $sdkLine = dotnet --list-sdks | Where-Object { $_ -match "^$([regex]::Escape($sdk)) \[.+\]$" }
+    if ($LASTEXITCODE -ne 0 -or !$sdkLine -or $sdkLine -notmatch '\[(.+)\]$') {
+        throw "Se requiere el SDK .NET $sdk."
+    }
+    $sdkNotices = Join-Path (Split-Path -Parent $Matches[1]) 'ThirdPartyNotices.txt'
+
+    $project = 'AudioControl.App/AudioControl.App.csproj'
+    $properties = @('-p:PublicDistribution=true', '-p:SelfContained=true')
+    & dotnet restore $project -r win-x64 --locked-mode @properties
+    if ($LASTEXITCODE -ne 0) { throw 'Fallo en la restauracion bloqueada.' }
+
+    $assets = Get-Content -LiteralPath 'AudioControl.App/obj/public/project.assets.json' -Raw | ConvertFrom-Json
+    $hashes = Get-Content -LiteralPath 'packaging/runtime-hashes.json' -Raw | ConvertFrom-Json
+    $packs = @{}
+    foreach ($package in $hashes.PSObject.Properties) {
+        $id = $package.Name
+        $candidate = $assets.packageFolders.PSObject.Properties.Name | ForEach-Object {
+            Join-Path $_ "$id/$runtime"
+        } | Where-Object { Test-Path -LiteralPath (Join-Path $_ "$id.$runtime.nupkg") } | Select-Object -First 1
+        if (!$candidate -or (Get-FileHash -LiteralPath (Join-Path $candidate "$id.$runtime.nupkg")).Hash -ne $package.Value) {
+            throw "Paquete de runtime ausente o con SHA-256 incorrecto: $id/$runtime"
+        }
+        $packs[$id] = $candidate
+    }
+
+    $output = Join-Path $root 'artifacts/distribution'
+    $work = Join-Path $output ('.stage-' + [Guid]::NewGuid().ToString('N'))
+    $payload = Join-Path $work 'package'
+    $app = Join-Path $payload 'app'
+    $licenses = Join-Path $payload 'licencias'
+    $null = [IO.Directory]::CreateDirectory($licenses)
+    & dotnet publish $project -c Release -r win-x64 --no-restore @properties "-p:PathMap=$root=/_/AudioControl" -o $app
+    if ($LASTEXITCODE -ne 0) { throw 'Fallo en la publicacion local.' }
+
+    $dumpTool = Join-Path $app 'createdump.exe'
+    if (Test-Path -LiteralPath $dumpTool) { Remove-Item -LiteralPath $dumpTool }
+
+    $core = $packs['microsoft.netcore.app.runtime.win-x64']
+    $desktop = $packs['microsoft.windowsdesktop.app.runtime.win-x64']
+    Copy-Item -LiteralPath (Join-Path $core 'LICENSE.TXT') -Destination (Join-Path $licenses 'NET-Runtime-LICENSE.txt')
+    Copy-Item -LiteralPath (Join-Path $core 'THIRD-PARTY-NOTICES.TXT') -Destination (Join-Path $licenses 'NET-Runtime-THIRD-PARTY-NOTICES.txt')
+    Copy-Item -LiteralPath (Join-Path $desktop 'LICENSE') -Destination (Join-Path $licenses 'NET-Desktop-LICENSE.txt')
+    Copy-Item -LiteralPath $sdkNotices -Destination (Join-Path $licenses 'NET-Distribucion-ThirdPartyNotices.txt')
+    Copy-Item -LiteralPath 'packaging/NAudio-LICENSE.txt' -Destination $licenses
+    Copy-Item -LiteralPath 'packaging/Instalar.ps1','packaging/LEEME.txt' -Destination $payload
+
+    foreach ($file in @('AudioControl.App.exe','AudioControl.App.dll','hostfxr.dll','hostpolicy.dll','coreclr.dll',
+        'PresentationFramework.dll','NAudio.Wasapi.dll','NAudio.Core.dll','en/AudioControl.App.resources.dll')) {
+        if (!(Test-Path -LiteralPath (Join-Path $app $file) -PathType Leaf)) { throw "Falta $file" }
+    }
+    foreach ($file in Get-ChildItem -LiteralPath $app -File -Recurse) {
+        if ($file.Name -match 'RoutingProbe|Tests\.|testhost|^xunit|^Microsoft\.TestPlatform|\.(pdb|csproj|nupkg)$' -or
+            ($file.Extension -ieq '.exe' -and $file.Name -ine 'AudioControl.App.exe')) {
+            throw "Archivo excluido en el paquete: $($file.Name)"
+        }
+    }
+    $runtimeConfig = Get-Content -LiteralPath (Join-Path $app 'AudioControl.App.runtimeconfig.json') -Raw | ConvertFrom-Json
+    $frameworks = $runtimeConfig.runtimeOptions.includedFrameworks
+    foreach ($framework in @('Microsoft.NETCore.App','Microsoft.WindowsDesktop.App')) {
+        if (!($frameworks | Where-Object { $_.name -eq $framework -and $_.version -eq $runtime })) {
+            throw "Runtime autonomo incorrecto: $framework"
+        }
+    }
+
+    [string[]]$paths = Get-ChildItem -LiteralPath $payload -Recurse -File | ForEach-Object {
+        $_.FullName.Substring($payload.Length + 1).Replace('\', '/')
+    }
+    [Array]::Sort($paths, [StringComparer]::Ordinal)
+    $lines = foreach ($name in $paths) {
+        "$( (Get-FileHash -LiteralPath (Join-Path $payload $name)).Hash )  $name"
+    }
+    [IO.File]::WriteAllText((Join-Path $payload 'MANIFEST.sha256'), ($lines -join "`n") + "`n")
+
+    $zipName = "AudioControl-$version-win-x64.zip"
+    $temporaryZip = Join-Path $work $zipName
+    Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem
+    $archive = [IO.Compression.ZipFile]::Open($temporaryZip, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($name in @('MANIFEST.sha256') + $paths) {
+            $entry = $archive.CreateEntry($name, [IO.Compression.CompressionLevel]::Optimal)
+            $entry.LastWriteTime = [DateTimeOffset]::new(2000, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
+            $entry.ExternalAttributes = 0
+            $inputFile = [IO.File]::OpenRead((Join-Path $payload $name))
+            try {
+                $entryStream = $entry.Open()
+                try { $inputFile.CopyTo($entryStream) }
+                finally { $entryStream.Dispose() }
+            }
+            finally { $inputFile.Dispose() }
+        }
+    }
+    finally { $archive.Dispose() }
+
+    $extracted = Join-Path $work 'verified'
+    [IO.Compression.ZipFile]::ExtractToDirectory($temporaryZip, $extracted)
+    $installer = Join-Path $extracted 'Instalar.ps1'
+    & $installer
+
+    $exe = Join-Path $extracted 'app/AudioControl.App.exe'
+    $process = [Diagnostics.Process]::new()
+    $process.StartInfo.FileName = $exe
+    $process.StartInfo.Arguments = '--version'
+    $process.StartInfo.UseShellExecute = $false
+    $process.StartInfo.CreateNoWindow = $true
+    $process.StartInfo.RedirectStandardOutput = $true
+    try {
+        $null = $process.Start()
+        $reportedVersion = $process.StandardOutput.ReadToEndAsync()
+        if (!$process.WaitForExit(15000)) {
+            $process.Kill()
+            throw 'El ejecutable no termino la comprobacion de version.'
+        }
+        if ($process.ExitCode -ne 0 -or $reportedVersion.GetAwaiter().GetResult().Trim() -ne $version) {
+            throw 'El ejecutable autonomo no devolvio la version esperada.'
+        }
+    }
+    finally { $process.Dispose() }
+
+    if ($ProbarInstalacion) {
+        $installation = Join-Path $work 'install-test'
+        & $installer -Instalar -RaizInstalacion $installation
+        & $installer -Instalar -RaizInstalacion $installation
+        if (!(Test-Path -LiteralPath (Join-Path $installation 'AudioControl/app/AudioControl.App.exe'))) {
+            throw 'La prueba de actualizacion no conservo la ruta del ejecutable.'
+        }
+    }
+
+    $zip = Join-Path $output $zipName
+    Move-Item -LiteralPath $temporaryZip -Destination $zip -Force
+    $sha = (Get-FileHash -LiteralPath $zip).Hash
+    [IO.File]::WriteAllText("$zip.sha256", "$sha  $zipName`n")
+    Write-Host "$zip"
+    Write-Host "SHA-256 $sha"
+}
+finally {
+    Pop-Location
+    if ($work -and (Test-Path -LiteralPath $work)) {
+        $resolved = (Resolve-Path -LiteralPath $work).Path
+        if ((Split-Path -Parent $resolved) -eq $output -and
+            (Split-Path -Leaf $resolved) -match '^\.stage-[a-f0-9]{32}$') {
+            Remove-Item -LiteralPath $resolved -Recurse -Force
+        }
+    }
+}

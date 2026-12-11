@@ -1,0 +1,17 @@
+AudioControl para Windows 11 x64
+
+Portable: extrae el ZIP completo y abre app\AudioControl.App.exe.
+Verificar: desde la carpeta extraída, ejecuta .\Instalar.ps1.
+Instalar o actualizar: cierra AudioControl y ejecuta .\Instalar.ps1 -Instalar.
+La instalación usa %LOCALAPPDATA%\Programs\AudioControl. Este modo
+conserva la ruta del ejecutable durante las actualizaciones y deja una
+copia de la instalación anterior en una carpeta hermana.
+
+Ambos modos guardan preferencias, perfiles y registros en
+%LOCALAPPDATA%\AudioControl. No borres esa carpeta al actualizar.
+
+Compilación local sin firma. Usa el SHA-256 entregado por un canal de
+confianza para comprobar el ZIP antes de extraerlo. El manifiesto interior
+comprueba la integridad de los archivos extraídos.
+
+El paquete incluye el runtime de escritorio y los avisos en licencias.

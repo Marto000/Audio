@@ -6,11 +6,16 @@
     <UseWPF>true</UseWPF>
     <NeutralLanguage>es</NeutralLanguage>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(PublicDistribution)' == 'true'">
+    <DefineConstants>$(DefineConstants);AUDIOCONTROL_PUBLIC</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="AudioControl.Tests" />
     <ProjectReference Include="../AudioControl.Core/AudioControl.Core.csproj" />
     <ProjectReference Include="../AudioControl.Audio/AudioControl.Audio.csproj" />
     <ProjectReference Include="../AudioControl.Infrastructure/AudioControl.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(PublicDistribution)' != 'true'">
     <ProjectReference Include="../AudioControl.RoutingProbe/AudioControl.RoutingProbe.csproj" ReferenceOutputAssembly="false" />
     <Content Include="../AudioControl.RoutingProbe/bin/$(Configuration)/$(TargetFramework)/AudioControl.RoutingProbe.exe;
                       ../AudioControl.RoutingProbe/bin/$(Configuration)/$(TargetFramework)/AudioControl.RoutingProbe.dll;

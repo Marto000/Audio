@@ -44,10 +44,10 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
         AudioDevices.SnapshotChanged += Duplication.SetEndpoints;
         Microphone = new MicrophoneViewModel(microphone, Translate, dispatcher);
         AudioDevices.SnapshotChanged += Microphone.SetEndpoints;
-        OpenMicrophone = new UiCommand(() => Navigate(Screen.Microphone));
+        OpenMicrophone = new UiCommand(() => Navigate(Screen.Microphone), () => ShowExperimentalTools);
         OpenHome = new UiCommand(() => Navigate(Screen.Home));
         OpenMixer = new UiCommand(() => Navigate(Screen.Mixer));
-        OpenDuplication = new UiCommand(() => Navigate(Screen.Duplication));
+        OpenDuplication = new UiCommand(() => Navigate(Screen.Duplication), () => ShowExperimentalTools);
         OpenSettings = new UiCommand(() => Navigate(Screen.Settings));
         OpenProfiles = new UiCommand(() => Navigate(Screen.Profiles));
         Profiles = new ProfileViewModel(preferences.Profiles, new AudioProfileService(control, defaultControl, report),
@@ -84,7 +84,8 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public string StartupStatus => Translate(startupFailed || startupEnabled is null ? "StartupError" :
         startupEnabled.Value ? "StartupOn" : "StartupOff");
     public ICommand OpenMicrophone { get; }
-    public bool ShowMicrophone => currentScreen == Screen.Microphone;
+    public bool ShowExperimentalTools => !App.PublicDistribution;
+    public bool ShowMicrophone => ShowExperimentalTools && currentScreen == Screen.Microphone;
     public string MicrophoneLabel => Translate("MicrophoneSection");
     public ICommand OpenHome { get; }
     public ICommand OpenDuplication { get; }
@@ -96,7 +97,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public ICommand UseDark { get; }
     public bool ShowHome => currentScreen == Screen.Home;
     public bool ShowMixer => currentScreen == Screen.Mixer;
-    public bool ShowDuplication => currentScreen == Screen.Duplication;
+    public bool ShowDuplication => ShowExperimentalTools && currentScreen == Screen.Duplication;
     public bool ShowSettings => currentScreen == Screen.Settings;
     public string Home => Translate("Home");
     public string MixerLabel => Translate("Mixer");

@@ -27,6 +27,7 @@
 | 4G | Aplazada hasta revisión estratégica. Estudio de aislamiento de voz objetivo conservado |
 | 4H | Campaña de validación física. Aplazada hasta la fase final |
 | 5 | Perfiles locales, atajos configurables, bandeja e inicio automático opcional implementados. Validación física aplazada |
+| 6 | Preparación comercial local. Paquete autónomo y portable Windows 11 x64, instalación local por usuario, verificación y avisos. Distribución comercial y validación física pendientes |
 
 El bloque 4 queda cerrado provisionalmente con procesamiento de micrófono experimental y validación física aplazada. El bloque 5 es independiente de 4F y 4G.
 

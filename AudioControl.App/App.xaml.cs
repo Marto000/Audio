@@ -10,9 +10,27 @@ namespace AudioControl.App;
 
 public partial class App : Application
 {
+    internal static bool PublicDistribution
+    {
+        get
+        {
+#if AUDIOCONTROL_PUBLIC
+            return true;
+#else
+            return false;
+#endif
+        }
+    }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args is ["--version"])
+        {
+            Console.WriteLine(typeof(App).Assembly.GetName().Version!.ToString(3));
+            Shutdown();
+            return;
+        }
 
         var directory = System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AudioControl");
@@ -29,14 +47,14 @@ public partial class App : Application
         var control = new AudioEndpointController(monitor, log.Write);
         var defaultControl = new DefaultAudioDeviceController(log.Write);
         var sessionMonitor = new AudioSessionMonitor(new WindowsAudioProcessResolver(), log.Write);
-        var routingAccess = RoutingEnrollment.Resolve(
+        var routingAccess = PublicDistribution ? RoutingAccess.Disabled : RoutingEnrollment.Resolve(
             e.Args.Contains("--disable-routing", StringComparer.Ordinal) ||
                 Environment.GetEnvironmentVariable(RoutingEnrollment.DisableVariable) == "1",
             e.Args.Contains("--validate-routing", StringComparer.Ordinal), RoutingEnrollment.NormalWritesApproved);
         var routing = routingAccess == RoutingAccess.Disabled ? null :
             new RoutingProcessClient(routingAccess == RoutingAccess.Experimental);
         var processCatalog = new ProcessLoopbackCatalog((uint)Environment.ProcessId);
-        var duplicationEnabled = e.Args.Contains("--validate-duplication", StringComparer.Ordinal);
+        var duplicationEnabled = !PublicDistribution && e.Args.Contains("--validate-duplication", StringComparer.Ordinal);
         var diagnostics = Channel.CreateBounded<DuplicationDiagnostic>(new BoundedChannelOptions(32)
         {
             SingleReader = true,
@@ -49,7 +67,7 @@ public partial class App : Application
             await foreach (var item in diagnostics.Reader.ReadAllAsync())
                 log.WriteDuplication(item);
         }) : Task.CompletedTask;
-        var microphoneEnabled = MicrophoneEngine.ValidationRequested(e.Args);
+        var microphoneEnabled = !PublicDistribution && MicrophoneEngine.ValidationRequested(e.Args);
         var microphone = new MicrophoneEngine(microphoneEnabled);
         var shell = new ShellViewModel(store, ApplyTheme, monitor, control, defaultControl, sessionMonitor, log.Write,
             Dispatcher, routing, duplication, processCatalog, microphone);
