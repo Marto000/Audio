@@ -14,13 +14,13 @@
 | 3A | Motor experimental de duplicación. Seis comprobaciones físicas mínimas confirmadas |
 | 3B | Duplicación multidispositivo de una fuente y hasta cuatro destinos. Validación simulada completa y pruebas físicas en 3G |
 | 3C | Volumen digital general e independiente, silencios y retorno a niveles seguros. Validación simulada, con pruebas físicas en 3G |
-| 3D | Latencia por perfil, retardo manual y compensación de deriva. Simulaciones comparativas completadas y validación física pendiente |
+| 3D | Latencia por perfil, retardo manual y compensación de deriva. Simulaciones comparativas completadas. Caracterización acústica instrumental pendiente |
 | 3E | Duplicación por árbol de una aplicación de identidad verificada. Pruebas simuladas y validación física en 3G |
-| 3F | Cierre técnico verificado. Supervisión de trabajadores, aislamiento de fallos y recuperación manual. Pruebas físicas pendientes en 3G |
-| 3G | Validación física integral y regresiones. Pendiente de ejecución |
+| 3F | Cierre técnico verificado. Supervisión de trabajadores, aislamiento de fallos y recuperación manual. Resultados físicos en el registro de 3G |
+| 3G | 3G: validación funcional realizada; cierre provisional con evidencias y pruebas prolongadas pendientes. |
 | 4 (propuesta) | Procesamiento de micrófono, reducción de ruido mediante IA, detección vocal, cancelación de eco y estudio de integración con un micrófono virtual. Pendiente de aprobación |
 | 5 | Perfiles, atajos, bandeja e inicio automático |
 
-Cada fase del bloque 3 incluye pruebas automatizadas. La validación física exhaustiva se agrupa en 3G. Una comprobación física intermedia requiere una necesidad de viabilidad y la autorización del propietario. [Registro de validación del bloque 3](BLOCK_3_VALIDATION.md)
+Cada fase del bloque 3 incluye pruebas automatizadas. La aceptación definitiva del bloque 3 y el lanzamiento comercial requieren resolver los pendientes de G, J, M y N. Por decisión del propietario, las pruebas prolongadas se realizarán en la fase final del desarrollo. Una comprobación física intermedia requiere una necesidad de viabilidad y la autorización del propietario. [Registro de validación del bloque 3](BLOCK_3_VALIDATION.md)
 
 La fase 1A incluye integración de solo lectura en Windows y simulación automatizada de cambios. Queda pendiente comprobar las notificaciones tras conexiones y desconexiones físicas y cambios externos de rol, volumen y silencio. El usuario confirmó las comprobaciones físicas pendientes de 1B y las ocho pruebas manuales de regresión de 1B.1. El usuario confirmó satisfactoriamente las 13 pruebas físicas de 1C. 2A incluye integración pasiva con sesiones reales. El usuario confirmó satisfactoriamente las 15 pruebas físicas de 2A. El usuario confirmó satisfactoriamente las 19 pruebas físicas de 2B. 2C.1 confirmó el getter moderno en 26300.10248 x64 y una asignación explícita de Chrome que persistió tras reabrirlo y reiniciar Windows. Se verificó la restauración desde Configuración. Las escrituras privadas y la compatibilidad con aplicaciones empaquetadas siguen pendientes. La secuencia posterior es provisional.

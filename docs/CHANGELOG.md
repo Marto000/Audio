@@ -1,10 +1,16 @@
 # Historial de cambios
 
+## Fase 3G · cierre provisional
+
+- 3G: validación funcional realizada; cierre provisional con evidencias y pruebas prolongadas pendientes. El propietario comunicó 269 comprobaciones físicas positivas.
+- G, J y M conservan validaciones parciales. N queda aplazado por decisión del propietario a la fase final del desarrollo. Los pendientes son requisitos de aceptación definitiva y lanzamiento comercial. [Registro de validación](BLOCK_3_VALIDATION.md#registro-del-cierre-provisional-de-3g)
+- Restauración bloqueada y compilación Release correctas. Pasaron 326 pruebas automatizadas. La auditoría externa de NuGet quedó bloqueada por falta de acceso al origen de avisos.
+
 ## Fase 3F · cierre técnico
 
 - Estados de funcionamiento parcial y detención pendiente, supervisión de progreso y recuperación manual tras liberar todos los recursos.
 - Exclusión mantenida durante bloqueos y callbacks tardíos, invalidación de formato o servicio y parada tras suspensión, reanudación o cierre. Diagnósticos locales acotados y mensajes de recuperación en español e inglés.
-- Restauración bloqueada y Release correctas, con 326 pruebas superadas. La resistencia simulada completó 400 ciclos con 124 fallos inyectados y cero fallos de reinicio. El contraste con la caché oficial de avisos de NuGet no detectó coincidencias en los seis proyectos. La validación física sigue pendiente en 3G. [Verificación de dependencias](DEPENDENCIES.md)
+- Restauración bloqueada y Release correctas, con 326 pruebas superadas. La resistencia simulada completó 400 ciclos con 124 fallos inyectados y cero fallos de reinicio. El contraste con la caché oficial de avisos de NuGet no detectó coincidencias en los seis proyectos. Los resultados físicos se recogen en el cierre de 3G. [Verificación de dependencias](DEPENDENCIES.md)
 
 ## Fase 3E
 

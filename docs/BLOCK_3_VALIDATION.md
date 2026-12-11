@@ -1,6 +1,10 @@
 # Validación física del bloque 3
 
-Cada fase se verifica con pruebas automatizadas y PCM sintético. Las pruebas físicas exhaustivas se concentran en 3G. Una comprobación física intermedia requiere que sea imprescindible para resolver una duda de viabilidad y que el propietario la autorice.
+Cada fase se verifica con pruebas automatizadas y PCM sintético. Una comprobación física intermedia requiere que sea imprescindible para resolver una duda de viabilidad y que el propietario la autorice.
+
+**3G: validación funcional realizada; cierre provisional con evidencias y pruebas prolongadas pendientes**.
+
+Las secciones de 3A a 3E conservan el registro previo a la batería integral. El [registro del cierre provisional](#registro-del-cierre-provisional-de-3g) recoge los resultados comunicados y los requisitos vigentes de aceptación.
 
 ## Comprobaciones físicas mínimas de 3A
 
@@ -84,7 +88,7 @@ Estas comprobaciones quedan pendientes. Los adaptadores simulados verifican el f
 
 ## Batería integral de 3G
 
-**Estado.** Pendiente de ejecución física. Las observaciones mínimas de 3A y 3D constan arriba. 3E pasó 306 pruebas y 3F pasó 326. La evidencia de ambas fases corresponde a verificación automatizada. Registra como pendiente cualquier caso sin hardware, tiempo o autorización disponible.
+El procedimiento siguiente se conserva como referencia para las comprobaciones físicas y la documentación de evidencias. Los resultados comunicados y los pendientes figuran al final de esta batería.
 
 ### Preparación y registro
 
@@ -113,3 +117,79 @@ Estas comprobaciones quedan pendientes. Los adaptadores simulados verifican el f
 | O. Seguridad, privacidad y accesibilidad · físico y observación local | Intenta seleccionar AudioControl y un destino original del árbol. Revisa los archivos locales, ejecuta sin privilegios adicionales, repite el arranque normal y recorre controles con teclado, lector, español/inglés y tema claro/oscuro. | Se bloquean selecciones inseguras. Existen sólo diagnósticos acotados y sin PCM o datos de procesos. La interfaz básica explica el estado y la profesional muestra códigos. No se requieren cambios automáticos del sistema ni conexiones del motor. |
 
 Al finalizar, restaura manualmente las preferencias y niveles que se hayan cambiado, comprueba los originales y vuelve a Inicio, Mezclador y Configuración para verificar que sus controles siguen respondiendo. Conserva la lista de pendientes. La aceptación física de 3G requiere los resultados del propietario y la resolución documentada de los fallos que afecten a seguridad, aislamiento, continuidad o recuperación.
+## Registro del cierre provisional de 3G
+
+### Resultados físicos comunicados por el propietario
+
+El propietario comunicó **269 comprobaciones físicas positivas**. Las observaciones físicas de este registro proceden del propietario. El agente ejecutó la verificación técnica automatizada sobre el código de `3681b84`.
+
+| Bloque | Positivas comunicadas | Estado |
+| --- | ---: | --- |
+| A. Dispositivos | 15/15 | Comprobaciones comunicadas positivas |
+| B. Mezclador | 16/16 | Comprobaciones comunicadas positivas |
+| C. Enrutamiento individual | 16/16 | Comprobaciones comunicadas positivas |
+| D. Duplicación de dispositivo | 17/17 | Comprobaciones comunicadas positivas |
+| E. Varias salidas | 18/18 | Comprobaciones comunicadas positivas |
+| F. Ganancia y silencio | 24/24 | Comprobaciones comunicadas positivas |
+| G. Sincronización | 19/19 | Validación parcial. Pendiente de evidencia instrumental |
+| H. Captura por aplicación | 26/26 | Comprobaciones comunicadas positivas |
+| I. Desconexiones e invalidaciones | 23/23 | Comprobaciones comunicadas positivas |
+| J. Recuperación | 22/22 | Validación parcial. Pendiente de evidencia sobre el servicio de audio |
+| K. Suspensión | 17/17 | Comprobaciones comunicadas positivas |
+| L. Cierre | 20/20 | Comprobaciones comunicadas positivas |
+| M. Rendimiento | 8/8 | Validación parcial. Pendiente de repetición y métricas |
+| N. Estabilidad prolongada | Aplazado | Pendiente en la fase final del desarrollo |
+| O. Seguridad, privacidad y accesibilidad | 28/28 | Comprobaciones funcionales comunicadas positivas |
+
+### Rendimiento físico comunicado
+
+Las mediciones se realizaron tras 12 segundos de estabilización y aproximadamente 10 segundos de observación.
+
+| Escenario | RAM media (MiB) | RAM máxima (MiB) | Memoria privada (MiB) | CPU (ms) | CPU del equipo (%) | Hilos | Handles |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| M1 Reposo | 163,59 | 164 | 125,21 | 0 | 0 | 20–21 | 727–730 |
+| M2 Dispositivo, 1 destino | 212,23 | 212,71 | 152,91 | 187,5 | 0,116 | 23–24 | 820–823 |
+| M3 Dispositivo, 4 destinos | 219,73 | 219,74 | 160,22 | 125 | 0,077 | 23 | 853 |
+| M4 Aplicación, 1 destino | 222,24 | 222,70 | 162,13 | 93,75 | 0,058 | 16–20 | 761–769 |
+| M5 Aplicación, 4 destinos | 226,80 | 226,80 | 167,32 | 0 | 0 | 17 | 759 |
+| M6 Tras detener | 227,96 | 227,96 | 164,39 | 0 | 0 | 16 | 778 |
+
+El propietario confirmó reproducción activa en todos los escenarios correspondientes, incluidos los cuatro destinos de M5, ausencia de cortes o distorsiones, ocupación acotada de búferes y ausencia de descartes recurrentes. M5 requiere repetición porque registró 0 ms de CPU. M6 conserva 39,18 MiB de memoria privada adicionales respecto a M1. Estas mediciones no demuestran ni descartan fugas de memoria. Faltan tiempos físicos de inicio y parada y métricas numéricas de búferes. Los valores se limitan al equipo medido.
+
+### Seguridad, privacidad y accesibilidad
+
+El propietario confirmó las 28 comprobaciones de O.
+
+- Funcionamiento sin privilegios administrativos y sin capturas automáticas. Duplicación bloqueada en el modo normal e inicio manual en el modo de validación.
+- Protección contra autocaptura, selección del mismo dispositivo, selección del destino original de la aplicación e identidades ambiguas.
+- Ganancia inicial del 10 % y conservación de dispositivos predeterminados, volúmenes y silencios.
+- Almacenamiento local y funcionamiento sin Internet.
+- Navegación por teclado, foco visible y compatibilidad funcional inicial con Narrador.
+- Español e inglés, temas claro y oscuro, estados de error comprensibles, funcionamiento de todas las secciones y restauración de ajustes.
+
+La inspección comunicada encontró `preferences.json` (50 bytes) y `logs/errors.log` (657 bytes), con un total observado de 707 bytes. En la carpeta inspeccionada no se encontraron grabaciones ni volcados PCM. La consulta puntual de conexiones TCP no devolvió resultados. El alcance se limita a estas comprobaciones funcionales y observaciones locales.
+
+### Registro de errores observado
+
+El propietario inspeccionó `errors.log` y comunicó seis entradas.
+
+| Entradas | Evento | Estado | Motivo | Recuperación |
+| ---: | --- | --- | --- | --- |
+| 3 | `Source.Open` | `Stopping` | `ProcessIdentityChanged` | Sin dato comunicado |
+| 2 | `Engine.Recovery` | `Error` | `ProcessIdentityChanged` | `recovery=False` |
+| 1 posterior | `Engine.Recovery` | `Running` | `None` | `recovery=True` |
+
+En las entradas inspeccionadas no se observaron nombres de aplicaciones, PID, rutas personales ni contenido de audio. Los eventos son compatibles con las pruebas de cambios de identidad y recuperación. Falta correlación demostrada con una prueba concreta. Los dos intentos fallidos quedan registrados como observaciones y su clasificación como defectos requiere evidencia adicional.
+
+### Requisitos pendientes de aceptación definitiva
+
+Estos requisitos siguen abiertos para la aceptación definitiva del bloque 3 y el lanzamiento comercial. Por decisión expresa del propietario, las pruebas prolongadas se trasladan a la fase final del desarrollo, antes del lanzamiento comercial.
+
+- **G. Sincronización.** Medir instrumentalmente la latencia acústica y el desfase real entre dispositivos con una referencia común. Documentar el método, la resolución y los valores obtenidos.
+- **J. Recuperación.** Aportar evidencia de la interrupción y restauración autorizadas del servicio de audio en ambos modos. Las respuestas positivas del formulario no establecen que se haya realizado esa intervención.
+- **M. Rendimiento.** Repetir M5, medir los tiempos físicos de inicio y parada, registrar métricas numéricas de búferes y dar seguimiento a memoria, hilos y handles.
+- **N. Estabilidad prolongada.** Ejecutar cuatro ensayos de 30 minutos, con dispositivo completo y aplicación individual, cada uno con un destino y con cuatro destinos. Tomar muestras cada cinco minutos y registrar interrupciones, deriva, memoria, hilos, handles y recursos nativos. Ejecutar ciclos prolongados de parada, recuperación y reinicio.
+
+### Verificación técnica ejecutada por el agente
+
+La restauración bloqueada y la compilación Release finalizaron correctamente. La compilación tuvo 0 advertencias y 0 errores. Pasaron las 326 pruebas automatizadas, con 0 fallos y 0 omisiones. La auditoría de NuGet de dependencias directas y transitivas quedó bloqueada por la denegación del socket a `api.nuget.org:443` y produjo avisos `NU1900`. La auditoría de este cierre queda sin resultado.
