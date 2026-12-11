@@ -1,4 +1,6 @@
+using System.Threading.Channels;
 using System.Windows;
+using Microsoft.Win32;
 using AudioControl.Audio;
 using AudioControl.Core;
 using AudioControl.Infrastructure;
@@ -33,10 +35,38 @@ public partial class App : Application
         var routing = routingAccess == RoutingAccess.Disabled ? null :
             new RoutingProcessClient(routingAccess == RoutingAccess.Experimental);
         var processCatalog = new ProcessLoopbackCatalog((uint)Environment.ProcessId);
-        var duplication = new DuplicationEngine(e.Args.Contains("--validate-duplication", StringComparer.Ordinal),
-            processCatalog, new WindowsProcessLoopbackGuard());
+        var duplicationEnabled = e.Args.Contains("--validate-duplication", StringComparer.Ordinal);
+        var diagnostics = Channel.CreateBounded<DuplicationDiagnostic>(new BoundedChannelOptions(32)
+        {
+            SingleReader = true,
+            FullMode = BoundedChannelFullMode.DropOldest
+        });
+        var duplication = new DuplicationEngine(duplicationEnabled, processCatalog,
+            new WindowsProcessLoopbackGuard(), item => diagnostics.Writer.TryWrite(item));
+        var diagnosticWriter = duplicationEnabled ? Task.Run(async () =>
+        {
+            await foreach (var item in diagnostics.Reader.ReadAllAsync())
+                log.WriteDuplication(item);
+        }) : Task.CompletedTask;
         var shell = new ShellViewModel(store, ApplyTheme, monitor, control, defaultControl, sessionMonitor, log.Write,
             Dispatcher, routing, duplication, processCatalog);
+        void PowerModeChanged(object sender, PowerModeChangedEventArgs args)
+        {
+            if (args.Mode is not (PowerModes.Suspend or PowerModes.Resume))
+                return;
+            duplication.SetSuspended(args.Mode == PowerModes.Suspend);
+            _ = Dispatcher.InvokeAsync(shell.Duplication.Refresh);
+        }
+
+        if (duplicationEnabled)
+        {
+            try { SystemEvents.PowerModeChanged += PowerModeChanged; }
+            catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                log.Write("duplication.power-notifications", error);
+            }
+            SessionEnding += (_, _) => _ = duplication.CloseAsync();
+        }
         var window = new MainWindow { DataContext = shell };
         MainWindow = window;
 
@@ -50,11 +80,20 @@ public partial class App : Application
             closing = true;
             // Let WPF finish dispatching Closing before calling Close again.
             await System.Windows.Threading.Dispatcher.Yield();
-            window.IsEnabled = false;
-            try { await Task.WhenAll(shell.AudioDevices.StopAsync(), shell.Mixer.StopAsync(), shell.Duplication.CloseAsync()); }
+            if (duplication.Snapshot.ResourcesInUse)
+                shell.OpenDuplication.Execute(null);
+            if (window.Content is UIElement content)
+                content.IsEnabled = false;
+
+            try { await Task.WhenAll(shell.Duplication.CloseAsync(), shell.AudioDevices.StopAsync(), shell.Mixer.StopAsync()); }
             catch (Exception error) { log.Write("audio.close", error); }
             finally
             {
+                if (duplicationEnabled)
+                    SystemEvents.PowerModeChanged -= PowerModeChanged;
+                diagnostics.Writer.TryComplete();
+                try { await diagnosticWriter; }
+                catch (Exception error) { log.Write("duplication.diagnostics", error); }
                 window.Closing -= CloseWindow;
                 window.Close();
             }

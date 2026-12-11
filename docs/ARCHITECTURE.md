@@ -103,3 +103,7 @@ Duplicación elige entre el adaptador MMDevice y el adaptador público Process L
 ### Preferencias
 
 El almacén escribe un temporal en el mismo directorio, vacía el flujo y reemplaza el JSON. Las instancias concurrentes guardan instantáneas completas y prevalece la última escritura que tenga éxito. Un fallo de guardado deja la selección anterior activa y muestra un mensaje. Un fallo de lectura usa valores por defecto y conserva el archivo para diagnóstico.
+
+## Supervisión de duplicación en 3F
+
+Core expone instantáneas de estado, motivo, fallo y disponibilidad de inicio. Audio serializa el ciclo de vida, aísla los trabajadores de render y conserva el mutex mientras haya trabajo nativo pendiente. App recibe las notificaciones de energía y usa MVVM para mostrar la recuperación. Infrastructure rota los diagnósticos técnicos que recibe a través de una cola acotada. [Arquitectura de recuperación](AUDIO_RESILIENCE.md)

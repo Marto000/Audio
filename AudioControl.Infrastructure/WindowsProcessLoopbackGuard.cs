@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
 using AudioControl.Core;
@@ -18,6 +19,14 @@ public sealed class WindowsProcessLoopbackGuard : IProcessLoopbackGuard
             return null;
 
         var handle = OpenProcess(QueryLimitedInformation | Synchronize, false, identity.ProcessId);
+        if (handle.IsInvalid)
+        {
+            var code = Marshal.GetLastWin32Error();
+            handle.Dispose();
+            if (code == 5)
+                throw new UnauthorizedAccessException("Process query denied.", new Win32Exception(code));
+            return null;
+        }
         var lease = new ProcessLease(handle, identity);
         try
         {

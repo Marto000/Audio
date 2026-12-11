@@ -66,9 +66,10 @@ internal static class ProcessAudioActivation
                     Size = Marshal.SizeOf<ActivationParameters>(), Data = payload }, blob, false);
                 ccw = Marshal.GetComInterfaceForObject(this, typeof(IProcessAudioActivationCompletion));
                 var iid = typeof(IAudioClient).GUID;
-                Check(ActivateAudioInterfaceAsync(VirtualRenderPath, in iid, blob, ccw, out operation));
+                CheckEndpoint(ActivateAudioInterfaceAsync(VirtualRenderPath, in iid, blob, ccw, out operation),
+                    DuplicationError.SourceDisconnected, DuplicationError.ProcessActivationFailed);
             }
-            catch (Exception exception) { failure = new DuplicationFailure(DuplicationError.ProcessActivationFailed, exception); }
+            catch (Exception exception) { failure = exception is DuplicationFailure ? exception : new DuplicationFailure(DuplicationError.ProcessActivationFailed, exception); }
             finally
             {
                 if (ccw != 0)
@@ -98,7 +99,7 @@ internal static class ProcessAudioActivation
                 try
                 {
                     Check(((IActivationOperation)wrapper).GetActivateResult(out var result, out value));
-                    Check(result);
+                    CheckEndpoint(result, DuplicationError.SourceDisconnected, DuplicationError.ProcessActivationFailed);
                     acquired = (IAudioClient)(value ?? throw new COMException("Missing audio client."));
                     value = null;
                 }
@@ -109,7 +110,7 @@ internal static class ProcessAudioActivation
                     Release(wrapper);
                 }
             }
-            catch (Exception exception) { failure = new DuplicationFailure(DuplicationError.ProcessActivationFailed, exception); }
+            catch (Exception exception) { failure = exception is DuplicationFailure ? exception : new DuplicationFailure(DuplicationError.ProcessActivationFailed, exception); }
 
             lock (gate)
             {

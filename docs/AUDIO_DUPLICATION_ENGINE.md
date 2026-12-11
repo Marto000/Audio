@@ -124,3 +124,7 @@ El adaptador Process Loopback y la captura de endpoint entregan PCM al mismo mot
 ## Trabajo posterior
 
 3D ajusta el paso del conversor con estimación de relojes y ocupación. La rampa conserva su base en cuadros de salida. La latencia acústica requiere una comprobación separada en hardware. [Sincronización experimental](AUDIO_SYNCHRONIZATION.md)
+
+## Recuperación en 3F
+
+La interfaz distingue preparar, ejecutar, funcionar parcialmente, detener, error recuperable y detención pendiente. Los plazos de preparación y parada cancelan el trabajo y mantienen la exclusión hasta la liberación. Una reconexión, un cambio de predeterminado o una reanudación sólo actualizan el estado y la disponibilidad. El siguiente inicio requiere selección válida y una orden manual. [Recuperación y supervisión](AUDIO_RESILIENCE.md)

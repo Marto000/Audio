@@ -97,3 +97,7 @@ Se usa el modo de inclusión de Process Loopback sobre un PID validado, con form
 - Medir latencia por ruta, compensar las diferencias iniciales con búferes y estimar deriva a partir de posiciones de reloj y marcas QPC. Evaluar remuestreo adaptativo para mantener los búferes estables entre endpoints con relojes independientes. Bluetooth, el DSP de los dispositivos y la suspensión pueden variar el retardo. Las métricas del flujo no sustituyen una medición acústica. [IAudioClock::GetPosition](https://learn.microsoft.com/windows/win32/api/audioclient/nf-audioclient-iaudioclock-getposition) · [Audio de baja latencia](https://learn.microsoft.com/windows-hardware/drivers/audio/low-latency-audio)
 
 El usuario confirmó la validación física de escritura de 1C. El usuario confirmó las 19 pruebas físicas de 2B. Queda por validar la compatibilidad en otras compilaciones de Windows 11 x64. También queda por decidir el formato de distribución.
+
+## Recuperación manual y retención de recursos en 3F
+
+Los plazos señalan un bloqueo y cancelan el flujo afectado. La exclusión dura hasta el retorno de los trabajadores y la limpieza del callback de proceso. Los destinos sanos conservan su propio flujo y una sesión parcial se recupera mediante un nuevo inicio explícito. Se eligió mostrar la espera y conservar el seguimiento hasta la liberación, incluso al cerrar la ventana. [Plazos y estados](AUDIO_RESILIENCE.md#estados-y-recuperación)

@@ -165,7 +165,7 @@
   <data name="DuplicationPreparing" xml:space="preserve"><value>Preparando</value></data>
   <data name="DuplicationRunning" xml:space="preserve"><value>En funcionamiento</value></data>
   <data name="DuplicationStopping" xml:space="preserve"><value>Deteniendo</value></data>
-  <data name="DuplicationError" xml:space="preserve"><value>Error de duplicación</value></data>
+  <data name="DuplicationError" xml:space="preserve"><value>Error recuperable</value></data>
   <data name="DuplicationFailureDisabled" xml:space="preserve"><value>El motor está deshabilitado.</value></data>
   <data name="DuplicationFailureInvalidEndpoints" xml:space="preserve"><value>Selecciona dos salidas activas.</value></data>
   <data name="DuplicationFailureSameEndpoint" xml:space="preserve"><value>Elige salidas distintas para evitar realimentación.</value></data>
@@ -246,4 +246,26 @@ Máximo declarado WASAPI {9} ms · Procesamiento PCM, últimos bloques {10:F3} m
   <data name="DuplicationFailureProcessActivationFailed" xml:space="preserve"><value>Windows no pudo activar la captura de la aplicación.</value></data>
   <data name="DuplicationFailureProcessActivationTimeout" xml:space="preserve"><value>La activación de la captura superó el tiempo de espera.</value></data>
   <data name="DuplicationFailureProcessRouteConflict" xml:space="preserve"><value>La aplicación o un proceso de su árbol ya tiene una sesión en un destino seleccionado.</value></data>
+  <data name="DuplicationPartial" xml:space="preserve"><value>Funcionamiento parcial</value></data>
+  <data name="DuplicationInterventionRequired" xml:space="preserve"><value>Detención pendiente</value></data>
+  <data name="DuplicationRestart" xml:space="preserve"><value>Volver a iniciar</value></data>
+  <data name="DuplicationProfessionalDetails" xml:space="preserve"><value>Detalles profesionales</value></data>
+  <data name="DuplicationWaitForRelease" xml:space="preserve"><value>Espera a que Windows libere el audio. Si la espera persiste, cierra las aplicaciones que usan la salida o reinicia Windows manualmente.</value></data>
+  <data name="DuplicationWaitForResume" xml:space="preserve"><value>Espera a que Windows reanude la sesión.</value></data>
+  <data name="DuplicationPartialAction" xml:space="preserve"><value>Las otras copias pueden seguir sonando. Para recuperar un destino, detén todas las copias, revisa las salidas y vuelve a iniciar.</value></data>
+  <data name="DuplicationReselectApplication" xml:space="preserve"><value>Vuelve a seleccionar la aplicación y comprueba sus salidas antes de iniciar.</value></data>
+  <data name="DuplicationManualRecovery" xml:space="preserve"><value>Revisa el origen y los destinos. Cuando estén disponibles, vuelve a iniciar a un nivel seguro.</value></data>
+  <data name="DuplicationStopReasonRequested" xml:space="preserve"><value>Detención solicitada.</value></data>
+  <data name="DuplicationStopReasonCancelled" xml:space="preserve"><value>Se canceló la operación.</value></data>
+  <data name="DuplicationStopReasonNoDestinations" xml:space="preserve"><value>Ya no quedan copias activas.</value></data>
+  <data name="DuplicationStopReasonFault" xml:space="preserve"><value>La duplicación se detuvo por un fallo de audio.</value></data>
+  <data name="DuplicationStopReasonSuspended" xml:space="preserve"><value>Windows suspendió o reanudó la sesión.</value></data>
+  <data name="DuplicationStopReasonClosing" xml:space="preserve"><value>Cerrando AudioControl. Se están liberando las copias.</value></data>
+  <data name="DuplicationFailureInitializationTimeout" xml:space="preserve"><value>La preparación del audio tardó demasiado.</value></data>
+  <data name="DuplicationFailureWorkerTimeout" xml:space="preserve"><value>Windows tardó demasiado en responder durante la duplicación.</value></data>
+  <data name="DuplicationFailureAudioServiceUnavailable" xml:space="preserve"><value>El servicio de audio de Windows no está disponible.</value></data>
+  <data name="DuplicationFailureFormatChanged" xml:space="preserve"><value>Cambió el formato del dispositivo.</value></data>
+  <data name="DuplicationFailureAccessDenied" xml:space="preserve"><value>Windows denegó el acceso al origen o al destino.</value></data>
+  <data name="DuplicationFailureSystemSuspended" xml:space="preserve"><value>La sesión de audio se interrumpió por la suspensión del equipo.</value></data>
+  <data name="DuplicationFailureClosed" xml:space="preserve"><value>AudioControl se está cerrando.</value></data>
 </root>

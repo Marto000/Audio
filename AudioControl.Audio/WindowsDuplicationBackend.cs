@@ -8,6 +8,9 @@ namespace AudioControl.Audio;
 internal sealed class WindowsDuplicationBackend : IDuplicationBackend
 {
     private const int DeviceInvalidated = unchecked((int)0x88890004);
+    private const int ResourcesInvalidated = unchecked((int)0x88890026);
+    private const int ServiceNotRunning = unchecked((int)0x88890010);
+    private const int AccessDenied = unchecked((int)0x80070005);
     private const int UnsupportedFormat = unchecked((int)0x88890008);
     private const int EndpointNotFound = unchecked((int)0x80070490);
     private const long BufferDuration = 400_000; // 40 ms requested. WASAPI decides the actual capacity.
@@ -82,11 +85,12 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
                 throw new DuplicationFailure(DuplicationError.UnsupportedEndpoint);
 
             var iid = typeof(IAudioClient).GUID;
-            CheckStream(device!.Activate(in iid, InProcessServer, 0, out var activated));
-            client = CastService<IAudioClient>(activated);
-            CheckStream(client.GetMixFormat(out var nativeFormat));
+            var activated = device!.Activate(in iid, InProcessServer, 0, out var instance);
+            client = ReadService<IAudioClient>(activated, disconnected, instance);
+            var formatResult = client.GetMixFormat(out var nativeFormat);
             try
             {
+                CheckStream(formatResult);
                 Format = ReadFormat(nativeFormat);
                 CheckStream(client.Initialize(AudioClientShareMode.Shared, flags, BufferDuration, 0, nativeFormat, 0));
             }
@@ -113,6 +117,22 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
             CheckStream(((IMMEndpoint)device).GetDataFlow(out var flow));
             if (flow != DataFlow.Render)
                 throw new DuplicationFailure(DuplicationError.UnsupportedEndpoint);
+
+            if (client is not null && Format.Supported)
+            {
+                var result = client.GetMixFormat(out var currentFormat);
+                try
+                {
+                    CheckStream(result);
+                    if (ReadFormat(currentFormat) != Format)
+                        throw new DuplicationFailure(DuplicationError.FormatChanged);
+                }
+                catch (DuplicationFailure failure) when (failure.Error == DuplicationError.UnsupportedFormat)
+                {
+                    throw new DuplicationFailure(DuplicationError.FormatChanged);
+                }
+                finally { Marshal.FreeCoTaskMem(currentFormat); }
+            }
         }
 
         protected T GetStreamService<T>() => GetService<T>(Client, disconnected);
@@ -126,15 +146,36 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
             try
             {
                 // Invalidation can make Stop return a failure. The references still need to go away.
-                if (started)
-                    _ = Client.Stop();
-                ReleaseAdditionalServices();
-                if (service is not null)
-                    Release(service);
-                if (client is not null)
-                    Release(client);
-                if (device is not null)
-                    Release(device);
+                try
+                {
+                    if (started)
+                        _ = Client.Stop();
+                }
+                finally
+                {
+                    try { ReleaseAdditionalServices(); }
+                    finally
+                    {
+                        try
+                        {
+                            if (service is not null)
+                                Release(service);
+                        }
+                        finally
+                        {
+                            try
+                            {
+                                if (client is not null)
+                                    Release(client);
+                            }
+                            finally
+                            {
+                                if (device is not null)
+                                    Release(device);
+                            }
+                        }
+                    }
+                }
             }
             finally
             {
@@ -204,13 +245,11 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
             if (Client.GetStreamLatency(out var latency) == 0 && latency >= 0)
                 StreamMaximumMs = latency / 10_000d;
             var iid = typeof(IAudioClock).GUID;
-            if (Client.GetService(in iid, out var service) == 0)
-            {
-                if (service is IAudioClock acquired && acquired.GetFrequency(out frequency) == 0 && frequency > 0)
-                    clock = acquired;
-                else if (service is not null)
-                    Release(service);
-            }
+            var result = Client.GetService(in iid, out var service);
+            if (result == 0 && service is IAudioClock acquired && acquired.GetFrequency(out frequency) == 0 && frequency > 0)
+                clock = acquired;
+            else if (service is not null)
+                Release(service);
         }
 
         public DuplicationClockSample? ReadClock() =>
@@ -280,28 +319,35 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
     internal static T GetService<T>(IAudioClient client, DuplicationError disconnected)
     {
         var iid = typeof(T).GUID;
-        CheckEndpoint(client.GetService(in iid, out var service), disconnected);
-        return CastService<T>(service);
+        var result = client.GetService(in iid, out var service);
+        return ReadService<T>(result, disconnected, service);
     }
 
-    private static T CastService<T>(object instance)
+    private static T ReadService<T>(int result, DuplicationError disconnected, object? instance)
     {
-        try { return (T)instance; }
+        try
+        {
+            CheckEndpoint(result, disconnected);
+            return instance is T service ? service : throw new DuplicationFailure(DuplicationError.InitializationFailed);
+        }
         catch
         {
-            Release(instance);
+            if (instance is not null)
+                Release(instance);
             throw;
         }
     }
 
-    private static void CheckEndpoint(int result, DuplicationError disconnected,
+    internal static void CheckEndpoint(int result, DuplicationError disconnected,
         DuplicationError other = DuplicationError.InitializationFailed)
     {
         if (result >= 0)
             return;
         var error = result switch
         {
-            DeviceInvalidated or EndpointNotFound => disconnected,
+            DeviceInvalidated or ResourcesInvalidated or EndpointNotFound => disconnected,
+            ServiceNotRunning => DuplicationError.AudioServiceUnavailable,
+            AccessDenied => DuplicationError.AccessDenied,
             UnsupportedFormat => DuplicationError.UnsupportedFormat,
             _ => other
         };

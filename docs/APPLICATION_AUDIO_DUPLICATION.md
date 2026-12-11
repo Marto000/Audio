@@ -54,3 +54,7 @@ foreach ($count in @(1, 4)) {
 }
 Remove-Item Env:AUDIOCONTROL_MEASURE_PROCESS_LOOPBACK_TEST
 ```
+
+## Consolidación en 3F
+
+Después de cancelar una activación, el motor retiene la exclusión hasta que se libera el cliente tardío si llega. El plazo permite mostrar la espera mientras sigue pendiente. Los fallos distinguen el servicio de audio, el acceso denegado y la pérdida de identidad. Las comprobaciones de rutas siguen a los destinos cuyos trabajadores aún no han terminado. Una sesión ausente o sin señal puede continuar en silencio mientras la identidad del proceso siga siendo válida. El aislamiento entre aplicaciones sigue pendiente de comprobación física. [Ciclo de vida y recuperación](AUDIO_RESILIENCE.md)

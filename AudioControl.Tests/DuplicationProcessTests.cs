@@ -257,12 +257,12 @@ public sealed partial class DuplicationEngineTests
 
     private sealed class ProcessFixture
     {
-        public ProcessFixture(int count, TestProcessAdapter? adapter = null)
+        public ProcessFixture(int count, TestProcessAdapter? adapter = null, TimeProvider? time = null)
         {
             Adapter = adapter ?? new();
             Catalog.Publish(new([Observed]));
             Identity = Catalog.Classify(Observed).Identity!;
-            Engine = new(Backend, processSource: new(Catalog, Guard, Adapter));
+            Engine = new(Backend, processSource: new(Catalog, Guard, Adapter), time: time);
             Request = DuplicationEngineTests.Request(count) with { SourceId = "", Application = Identity };
         }
 
@@ -291,10 +291,13 @@ public sealed partial class DuplicationEngineTests
     private sealed class TestProcessGuard : IProcessLoopbackGuard
     {
         public TestProcessLease? Lease { get; private set; }
+        public bool DenyAccess { get; set; }
         public int Opens { get; private set; }
         public IProcessLoopbackLease Open(ProcessLoopbackIdentity identity)
         {
             Opens++;
+            if (DenyAccess)
+                throw new UnauthorizedAccessException();
             return Lease = new(identity.ProcessId);
         }
 
@@ -317,6 +320,9 @@ public sealed partial class DuplicationEngineTests
         public ManualResetEventSlim? ActivationGate { get; init; }
         public DuplicationError? Failure { get; init; }
         public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task<object>? PendingActivation { get; init; }
+        public Action<object>? ReleaseLateClient { get; init; }
+        public TimeSpan ActivationLimit { get; init; } = Timeout;
         public TestProcessStream? Stream { get; private set; }
         public int Opens { get; private set; }
         public uint SelectedPid { get; private set; }
@@ -326,6 +332,8 @@ public sealed partial class DuplicationEngineTests
             Opens++;
             SelectedPid = processId;
             Entered.TrySetResult();
+            if (PendingActivation is { } pending)
+                ProcessActivationWait.Take(pending, ActivationLimit, token, ReleaseLateClient!);
             if (ActivationGate is not null)
                 ActivationGate.Wait(token);
             if (Failure is { } error)

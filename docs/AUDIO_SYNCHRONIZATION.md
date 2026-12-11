@@ -101,3 +101,7 @@ El propietario confirmó las 18 comprobaciones mínimas. El registro recoge su o
 4. Escuchar sirve como observación subjetiva. Para obtener latencia acústica objetiva, medir externamente el mismo transitorio con una referencia temporal común y comparar posiciones de señal. Una prueba auditiva corta o la lectura de la cola sólo orientan.
 
 Las pruebas prolongadas, la medición acústica instrumental y la batería multidispositivo se mantienen en [3G](BLOCK_3_VALIDATION.md).
+
+## Recuperación y relojes en 3F
+
+Un nuevo inicio manual vuelve a crear colas, referencias de reloj, prellenado, fase de remuestreo y controladores de deriva. La ausencia de marcas fiables mantiene el control por ocupación. Una invalidación de la fuente cierra todos los caminos. Un fallo de render aísla su propia cola y deja las referencias y la ganancia de las copias sanas en funcionamiento. El monitor de progreso usa el tiempo monotónico del host y sus plazos describen actividad de trabajadores, sin estimar latencia acústica. [Estabilidad y recuperación](AUDIO_RESILIENCE.md)

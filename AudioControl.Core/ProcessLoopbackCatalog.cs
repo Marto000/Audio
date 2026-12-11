@@ -45,8 +45,16 @@ public sealed class ProcessLoopbackCatalog(uint ownProcessId)
     {
         var current = Inventory;
         return current.Sessions.Any(session => session.Key == identity.Session && Classify(session).Identity == identity) &&
-            !HasAmbiguity(current, identity.ProcessId);
+            !HasAmbiguity(current, identity.ProcessId) && !HasIdentityConflict(current, identity);
     }
+
+    public bool HasIdentityConflict(ProcessLoopbackIdentity identity) => HasIdentityConflict(Inventory, identity);
+
+    private static bool HasIdentityConflict(AudioSessionInventory inventory, ProcessLoopbackIdentity identity) =>
+        inventory.Sessions.Any(session =>
+        session.ProcessId == identity.ProcessId && !session.ProcessExited && session.State != AudioStreamState.Expired &&
+        (session.ProcessCreation is long creation && creation != identity.CreationTime ||
+            session.Application?.Key is string key && !StringComparer.Ordinal.Equals(key, identity.ExecutableKey)));
 
     public bool HasAmbiguity(uint processId) => HasAmbiguity(Inventory, processId);
 

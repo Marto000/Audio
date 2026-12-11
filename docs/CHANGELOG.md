@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## Fase 3F · cierre técnico
+
+- Estados de funcionamiento parcial y detención pendiente, supervisión de progreso y recuperación manual tras liberar todos los recursos.
+- Exclusión mantenida durante bloqueos y callbacks tardíos, invalidación de formato o servicio y parada tras suspensión, reanudación o cierre. Diagnósticos locales acotados y mensajes de recuperación en español e inglés.
+- Restauración bloqueada y Release correctas, con 326 pruebas superadas. La resistencia simulada completó 400 ciclos con 124 fallos inyectados y cero fallos de reinicio. El contraste con la caché oficial de avisos de NuGet no detectó coincidencias en los seis proyectos. La validación física sigue pendiente en 3G. [Verificación de dependencias](DEPENDENCIES.md)
+
 ## Fase 3E
 
 - Selector de aplicación y captura experimental del árbol de un PID verificado mediante Process Loopback. Reutiliza el reparto PCM a un máximo de cuatro destinos.

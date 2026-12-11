@@ -63,22 +63,20 @@ internal sealed class WindowsProcessLoopbackAdapter : IProcessLoopbackAdapter
                 Marshal.StructureToPtr(format, pointer, false);
                 var result = client.Initialize(AudioClientShareMode.Shared, AudioClientStreamFlags.Loopback |
                     AudioClientStreamFlags.EventCallback | AudioClientStreamFlags.AutoConvertPcm, 0, 0, pointer, 0);
-                if (result == unchecked((int)0x88890008))
-                    throw new DuplicationFailure(DuplicationError.UnsupportedFormat);
-                Check(result);
+                WindowsDuplicationBackend.CheckEndpoint(result, DuplicationError.SourceDisconnected, DuplicationError.ProcessActivationFailed);
             }
             finally { Marshal.FreeCoTaskMem(pointer); }
 
-            Check(client.GetBufferSize(out var frames));
+            WindowsDuplicationBackend.CheckEndpoint(client.GetBufferSize(out var frames), DuplicationError.SourceDisconnected);
             Capacity = checked((int)frames);
             capture = GetService<IAudioCaptureClient>(client, DuplicationError.SourceDisconnected);
             ready = new(false);
-            Check(client.SetEventHandle(ready.SafeWaitHandle.DangerousGetHandle()));
+            WindowsDuplicationBackend.CheckEndpoint(client.SetEventHandle(ready.SafeWaitHandle.DangerousGetHandle()), DuplicationError.SourceDisconnected);
         }
 
         public void Start()
         {
-            Check(client.Start());
+            WindowsDuplicationBackend.CheckEndpoint(client.Start(), DuplicationError.SourceDisconnected, DuplicationError.CaptureFailed);
             started = true;
         }
 
@@ -93,11 +91,20 @@ internal sealed class WindowsProcessLoopbackAdapter : IProcessLoopbackAdapter
         {
             try
             {
-                if (started)
-                    _ = client.Stop();
-                if (capture is not null)
-                    Release(capture);
-                Release(client);
+                try
+                {
+                    if (started)
+                        _ = client.Stop();
+                }
+                finally
+                {
+                    try
+                    {
+                        if (capture is not null)
+                            Release(capture);
+                    }
+                    finally { Release(client); }
+                }
             }
             finally
             {
@@ -116,6 +123,11 @@ internal sealed class WindowsProcessLoopbackAdapter : IProcessLoopbackAdapter
     }
 }
 
+internal sealed class ProcessActivationCancelled(Task cleanup, CancellationToken token) : OperationCanceledException(token)
+{
+    public Task Cleanup { get; } = cleanup;
+}
+
 internal static class ProcessActivationWait
 {
     public static T Take<T>(Task<T> activation, TimeSpan timeout, CancellationToken token, Action<T> discard)
@@ -123,19 +135,18 @@ internal static class ProcessActivationWait
         try { return activation.WaitAsync(timeout, token).GetAwaiter().GetResult(); }
         catch (TimeoutException failure)
         {
-            DiscardWhenComplete(activation, discard);
-            throw new DuplicationFailure(DuplicationError.ProcessActivationTimeout, failure);
+            var cleanup = DiscardWhenComplete(activation, discard);
+            throw new DuplicationFailure(DuplicationError.ProcessActivationTimeout, failure, cleanup);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            DiscardWhenComplete(activation, discard);
-            throw;
+            throw new ProcessActivationCancelled(DiscardWhenComplete(activation, discard), token);
         }
     }
 
-    private static void DiscardWhenComplete<T>(Task<T> activation, Action<T> discard)
+    private static Task DiscardWhenComplete<T>(Task<T> activation, Action<T> discard)
     {
-        _ = activation.ContinueWith(task =>
+        return activation.ContinueWith(task =>
         {
             if (task.Status == TaskStatus.RanToCompletion)
                 discard(task.Result);

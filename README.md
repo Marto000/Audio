@@ -186,7 +186,7 @@ En cuatro muestras breves de Mezclador con señal, la memoria privada osciló en
 
 El ensayo de 2.000 cambios y restauraciones simulados registró 76,80 → 80,95 MiB residentes, 34,97 → 39,11 MiB privados, 15,6 ms de CPU y 375 manejadores antes y después en el proceso de pruebas. Se verificó la liberación de cada adaptador simulado.
 
-## Duplicación experimental (3E)
+## Duplicación experimental (3F)
 
 **Duplicación** copia la mezcla completa de una salida activa a hasta cuatro salidas secundarias mediante una única captura compartida. El original conserva su ruta. Añade o retira destinos con el motor detenido. Durante la reproducción puedes detener una copia desde su fila. Cada destino muestra estado, formato y métricas de su cola de hasta 200 ms. Un fallo individual deja activas las demás copias. Se admiten PCM entero e IEEE Float mono o estéreo a 44,1 o 48 kHz. Cada copia nueva empieza al 10 % y el volumen general empieza al 100 %.
 
@@ -200,7 +200,9 @@ Elige **Dispositivo completo** para la mezcla del endpoint o **Aplicación indiv
 dotnet run --project AudioControl.App/AudioControl.App.csproj -c Release --no-build --no-restore -- --validate-duplication
 ```
 
-Pasaron las 231 pruebas del cierre de 3B con PCM sintético. El propietario confirmó una auditoría externa de NuGet sin vulnerabilidades detectadas en los seis proyectos. El propietario confirmó las seis comprobaciones físicas mínimas de 3A. La evaluación de retardo, la prueba sostenida de 30 minutos y las comprobaciones físicas multidispositivo y de volumen digital se agrupan en 3G. [Registro de validación del bloque 3](docs/BLOCK_3_VALIDATION.md)
+Si falla una salida, las copias sanas siguen funcionando y cada fila muestra su estado. Si falla el origen, se detienen todas. Tras desconectar, suspender o perder el proceso seleccionado, revisa el origen, los destinos y los niveles antes de volver a iniciar. Un controlador bloqueado puede prolongar la liberación y mantener el botón de inicio deshabilitado. Los detalles profesionales muestran la operación y el código disponibles. [Estabilidad y recuperación](docs/AUDIO_RESILIENCE.md)
+
+3E pasó 306 pruebas con PCM sintético y el propietario confirmó la auditoría externa de NuGet de los seis proyectos sin vulnerabilidades detectadas. 3F pasó 326 pruebas, incluidas las de resistencia con 100 ciclos por combinación de origen y número de destinos. La verificación de cierre contrastó los seis proyectos con la caché oficial de NuGet y no detectó coincidencias con los avisos disponibles. La latencia acústica, la prueba sostenida y el aislamiento físico entre aplicaciones se comprobarán en 3G. [Batería física de 3G](docs/BLOCK_3_VALIDATION.md#batería-integral-de-3g)
 
 ## Documentación
 
@@ -215,4 +217,5 @@ Pasaron las 231 pruebas del cierre de 3B con PCM sintético. El propietario conf
 - [Motor de duplicación experimental](docs/AUDIO_DUPLICATION_ENGINE.md)
 - [Sincronización, deriva y latencia](docs/AUDIO_SYNCHRONIZATION.md)
 - [Duplicación por aplicación](docs/APPLICATION_AUDIO_DUPLICATION.md)
+- [Estabilidad y recuperación de la duplicación](docs/AUDIO_RESILIENCE.md)
 - [Validación física del bloque 3](docs/BLOCK_3_VALIDATION.md)

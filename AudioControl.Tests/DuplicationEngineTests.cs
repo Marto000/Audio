@@ -173,7 +173,7 @@ public sealed partial class DuplicationEngineTests(ITestOutputHelper output)
             var healthy = backend.Renders["output-2"];
             failing.Failure = failure;
             await Eventually(() => Destination(engine, 1).Error == failure);
-            Assert.Equal(DuplicationState.Running, engine.Snapshot.State);
+            Assert.Equal(DuplicationState.Partial, engine.Snapshot.State);
             Assert.Equal(1, failing.Disposed);
             Assert.Equal(0, backend.Capture.Disposed);
             Assert.Equal(failure == DuplicationError.PlaybackFailed ? 1 : 0, Destination(engine, 1).Metrics.PlaybackErrors);
@@ -725,10 +725,23 @@ public sealed partial class DuplicationEngineTests(ITestOutputHelper output)
         var engine = new DuplicationEngine(backend);
         var measure = Environment.GetEnvironmentVariable("AUDIOCONTROL_MEASURE_DUPLICATION_TEST") == "1";
         var handlesBefore = measure ? HandlesAfterCollection() : 0;
+        var activationTimes = new List<double>();
+        var stopTimes = new List<double>();
         for (var i = 0; i < 20; i++)
         {
-            try { await StartAll(engine, count); }
-            finally { await engine.StopAsync().WaitAsync(Timeout); }
+            var clock = Stopwatch.StartNew();
+            try
+            {
+                Assert.True((await engine.StartAsync(Request(count)).WaitAsync(Timeout)).Started);
+                activationTimes.Add(clock.Elapsed.TotalMilliseconds);
+                await Eventually(() => engine.Snapshot.Destinations.Count(item => item.State == DuplicationState.Running) == count);
+            }
+            finally
+            {
+                clock.Restart();
+                await engine.StopAsync().WaitAsync(Timeout);
+                stopTimes.Add(clock.Elapsed.TotalMilliseconds);
+            }
             AssertReleased(backend, count);
         }
         Assert.Equal(20, backend.Captures);
@@ -774,6 +787,7 @@ public sealed partial class DuplicationEngineTests(ITestOutputHelper output)
         }
         finally { await engine.StopAsync().WaitAsync(Timeout); }
         AssertReleased(backend, count);
+        output.WriteLine($"Activation {activationTimes.Average():F2} ms, stop {stopTimes.Average():F2} ms.");
         output.WriteLine($"Handles after managed collection: before cycles {handlesBefore}, after 20 cycles {handlesAfterCycles}, " +
             $"after measurement and shutdown {HandlesAfterCollection()}");
     }
@@ -845,7 +859,7 @@ public sealed partial class DuplicationEngineTests(ITestOutputHelper output)
         public FakeCapture Capture { get; private set; } = null!;
         public ConcurrentDictionary<string, FakeRender> Renders { get; } = new();
         public Func<string, FakeRender> RenderFactory { get; init; } = _ => new(MonoFloat);
-        public DuplicationError CaptureOpenError { get; init; }
+        public DuplicationError CaptureOpenError { get; set; }
         public ManualResetEventSlim? CaptureStartGate { get; init; }
         public bool InitialSignal { get; init; } = true;
         public int? CaptureClockPpm { get; init; }
@@ -920,7 +934,8 @@ public sealed partial class DuplicationEngineTests(ITestOutputHelper output)
         public void CheckEndpoint()
         {
             CheckThread();
-            if (Failure is DuplicationError.SourceDisconnected or DuplicationError.DestinationDisconnected)
+            if (Failure is DuplicationError.SourceDisconnected or DuplicationError.DestinationDisconnected or
+                DuplicationError.AudioServiceUnavailable or DuplicationError.FormatChanged)
                 throw new DuplicationFailure(Failure);
         }
 

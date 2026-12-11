@@ -18,11 +18,19 @@ internal sealed class DuplicationRenderLane
     private double captureProcessingMs;
     private double renderProcessingMs;
     private ulong lastControlTime;
+    private readonly TimeProvider time;
+    public DuplicationWorkerProgress Progress { get; }
+    public long OpenRequestedAt { get; private set; }
+    public long? StopRequestedAt { get; private set; }
+    // Access to the watchdog fault and stop deadline is serialized by the engine.
+    public DuplicationFault? WatchdogFault { get; private set; }
 
     public DuplicationRenderLane(DuplicationDestination destination, DuplicationVolume generalVolume,
-        DuplicationLatencySettings settings, bool automaticCompensation, CancellationToken sessionToken)
+        DuplicationLatencySettings settings, bool automaticCompensation, CancellationToken sessionToken, TimeProvider time)
     {
         this.generalVolume = generalVolume;
+        this.time = time;
+        Progress = new(time, DuplicationOperation.Open);
         volume = destination.Volume;
         this.settings = settings;
         delayMs = destination.DelayMs;
@@ -44,10 +52,37 @@ internal sealed class DuplicationRenderLane
         get
         {
             var current = View;
+            if (WatchdogFault is { } fault)
+                return current with
+                {
+                    State = IsTerminal ? DuplicationState.Error : DuplicationState.InterventionRequired,
+                    Error = fault.Error,
+                    Fault = fault
+                };
             return Token.IsCancellationRequested && current.State is DuplicationState.Running or DuplicationState.Preparing
                 ? current with { State = DuplicationState.Stopping }
                 : current;
         }
+    }
+
+    public void BeginOpen()
+    {
+        OpenRequestedAt = time.GetTimestamp();
+        Progress.Mark(DuplicationOperation.Open);
+    }
+
+    public void RequestStop()
+    {
+        if (IsTerminal || Token.IsCancellationRequested)
+            return;
+        StopRequestedAt = time.GetTimestamp();
+        Stop.Cancel();
+    }
+
+    public void Expire(DuplicationFault fault)
+    {
+        WatchdogFault = fault;
+        RequestStop();
     }
 
     public void Feed(byte[] packet, int frames, bool silent, bool discontinuity)
@@ -70,16 +105,20 @@ internal sealed class DuplicationRenderLane
     public void Run(IDuplicationBackend backend, DuplicationFormat sourceFormat,
         Func<DuplicationClockMetrics> readSourceClock, Action changed)
     {
-        var error = DuplicationError.None;
+        DuplicationFault? fault = null;
+        IDuplicationRender? render = null;
         try
         {
             Token.ThrowIfCancellationRequested();
-            using var render = backend.OpenRender(View.EndpointId);
+            render = backend.OpenRender(View.EndpointId);
             DuplicationEngine.ValidateStream(render);
             var format = render.Format;
             var bytes = new byte[render.Capacity * format.FrameBytes];
             Token.ThrowIfCancellationRequested();
+            Progress.Mark(DuplicationOperation.Start);
             render.Start();
+            Token.ThrowIfCancellationRequested();
+            render.CheckEndpoint();
             Token.ThrowIfCancellationRequested();
             lock (bufferGate)
                 pipe = new(sourceFormat, format,
@@ -95,9 +134,9 @@ internal sealed class DuplicationRenderLane
             long nextCheck = 0;
             while (!Token.IsCancellationRequested)
             {
-                primed = Render(render, bytes, primed, prefillFrames, ref gain, renderClock);
                 if (clock.ElapsedMilliseconds >= nextCheck && !Token.IsCancellationRequested)
                 {
+                    Progress.Mark(DuplicationOperation.Validate);
                     render.CheckEndpoint();
                     var now = DuplicationTime.Now;
                     renderClock.Observe(render.ReadClock(), now);
@@ -107,24 +146,43 @@ internal sealed class DuplicationRenderLane
                     UpdateSynchronization(render, clockMetrics, relativeDrift, primed);
                     nextCheck = clock.ElapsedMilliseconds + 250;
                 }
+                if (!Token.IsCancellationRequested)
+                {
+                    Progress.Mark(DuplicationOperation.Write);
+                    primed = Render(render, bytes, primed, prefillFrames, ref gain, renderClock);
+                }
                 Token.WaitHandle.WaitOne(5);
             }
         }
         catch (OperationCanceledException) when (Token.IsCancellationRequested) { }
-        catch (DuplicationFailure failure) { error = failure.Error; }
-        catch (Exception) { error = DuplicationError.PlaybackFailed; }
+        catch (Exception failure)
+        {
+            fault = DuplicationFailure.Describe(failure, DuplicationError.PlaybackFailed,
+                DuplicationComponent.Destination, Progress.Operation);
+        }
         finally
         {
+            // Release the managed PCM immediately even if the native driver stalls during teardown.
             var metrics = ReadMetrics(releaseBuffer: true);
+            Progress.Mark(DuplicationOperation.Release);
+            try { render?.Dispose(); }
+            catch (Exception failure)
+            {
+                fault ??= DuplicationFailure.Describe(failure, DuplicationError.PlaybackFailed,
+                    DuplicationComponent.Destination, DuplicationOperation.Release);
+            }
+
+            var error = fault?.Error ?? DuplicationError.None;
             Volatile.Write(ref view, View with
             {
                 State = error == DuplicationError.None ? DuplicationState.Stopped : DuplicationState.Error,
                 Error = error,
+                Fault = fault,
                 Metrics = metrics with { BufferedFrames = 0, PlaybackErrors = error == DuplicationError.PlaybackFailed ? 1 : 0 },
                 Synchronization = View.Synchronization with { Primed = false }
             });
-            changed();
-            Completed.TrySetResult();
+            try { changed(); }
+            finally { Completed.TrySetResult(); }
         }
     }
 

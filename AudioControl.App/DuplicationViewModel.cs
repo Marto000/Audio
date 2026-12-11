@@ -41,7 +41,7 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         add = new UiCommand(AddDestination, () => CanSelect && HasEndpoint(candidateId) && SelectionHint.Length == 0);
         start = new UiCommand(async () => await StartAsync(), CanStart);
         stop = new UiCommand(async () => await StopAsync(), () =>
-            snapshot.State is DuplicationState.Preparing or DuplicationState.Running);
+            snapshot.State is DuplicationState.Preparing or DuplicationState.Running or DuplicationState.Partial);
         ToggleGeneralMute = new UiCommand(() =>
         {
             generalVolume.ToggleMute();
@@ -148,14 +148,14 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
     }
 
     private CaptureApplication? SelectedApplication => Applications.FirstOrDefault(item => item.Key == applicationKey);
-    public string ActiveApplication => snapshot.State == DuplicationState.Running && activeApplicationName is { } name
+    public string ActiveApplication => snapshot.State is DuplicationState.Running or DuplicationState.Partial && activeApplicationName is { } name
         ? string.Format(translate("DuplicationCapturingApplication"), name) : "";
     public string ApplicationScope => translate("DuplicationApplicationScope");
     public string ApplicationHint => engine?.SupportsApplicationCapture != true ? translate("DuplicationFailureProcessUnsupported")
         : SelectedApplication is { Identity: null } item ? item.Availability : "";
     public string DestinationLabel => translate("DuplicationDestination");
     public string AddLabel => translate("DuplicationAddDestination");
-    public string StartLabel => translate("DuplicationStart");
+    public string StartLabel => translate(snapshot.State == DuplicationState.Error ? "DuplicationRestart" : "DuplicationStart");
     public string StopLabel => translate("DuplicationStop");
     public string Guidance => engine?.IsEnabled == true
         ? string.Format(translate("DuplicationGuidance"), engine.MaxDestinations)
@@ -181,6 +181,25 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
 
     public string Status => translate($"Duplication{snapshot.State}");
     public string Error => DescribeError(snapshot.Error);
+    public string StopReason => snapshot.StopReason == DuplicationStopReason.None ? "" :
+        translate($"DuplicationStopReason{snapshot.StopReason}");
+    public string RecoveryAction => snapshot.State switch
+    {
+        DuplicationState.InterventionRequired => translate("DuplicationWaitForRelease"),
+        DuplicationState.Partial => translate("DuplicationPartialAction"),
+        DuplicationState.Error when closing => "",
+        DuplicationState.Error when !snapshot.CanRestart => translate("DuplicationWaitForResume"),
+        DuplicationState.Error when snapshot.Error == DuplicationError.ProcessIdentityChanged =>
+            translate("DuplicationReselectApplication"),
+        DuplicationState.Error => translate("DuplicationManualRecovery"),
+        _ => ""
+    };
+    public string DiagnosticLabel => translate("DuplicationProfessionalDetails");
+    public string DiagnosticText => DescribeFault(snapshot.Fault);
+
+    private string DescribeFault(DuplicationFault? fault) => fault is { } item
+        ? $"{item.Component} / {item.Operation} / {item.Error}" +
+            (item.NativeCode is int code ? $" (0x{code:X8})" : "") : "";
     public string SourceFormat => snapshot.SourceFormat is { } source
         ? string.Format(translate("DuplicationSourceFormat"), Describe(source)) : "";
     public string Runtime => snapshot.SourceFormat is null ? "" :
@@ -198,7 +217,8 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         set => SetSelection(ref candidateId, value);
     }
 
-    private bool IsActive => snapshot.State is DuplicationState.Preparing or DuplicationState.Running or DuplicationState.Stopping;
+    private bool IsActive => snapshot.ResourcesInUse ||
+        snapshot.State is DuplicationState.Preparing or DuplicationState.Running or DuplicationState.Partial or DuplicationState.Stopping;
 
     public void SetEndpoints(AudioDeviceSnapshot devices)
     {
@@ -235,9 +255,14 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
     public async Task CloseAsync()
     {
         closing = true;
-        timer.Stop();
         if (engine is not null)
-            await engine.StopAsync();
+        {
+            var operation = engine.CloseAsync();
+            Refresh();
+            await operation;
+            Refresh();
+        }
+        timer.Stop();
     }
 
     public void UpdateLanguage()
@@ -257,7 +282,7 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         UpdateCommands();
     }
 
-    private bool CanStart() => engine?.IsEnabled == true && CanSelect && destinations.Count != 0 &&
+    private bool CanStart() => engine?.IsEnabled == true && snapshot.CanRestart && CanSelect && destinations.Count != 0 &&
         (ApplicationMode
             ? engine.SupportsApplicationCapture && SelectedApplication?.Identity is { } identity && processCatalog?.Matches(identity) == true &&
                 destinations.All(row => row.Available && !KnownApplicationRoute(row.Id))
@@ -306,7 +331,8 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         if (!Applications.SequenceEqual(next))
         {
             Applications = next;
-            if (!next.Any(item => item.Key == applicationKey))
+            if (applicationKey is { } key && (!previous.TryGetValue(key, out var selection) ||
+                !next.Any(item => item.Key == key && item.Identity == selection.Identity)))
                 applicationKey = null;
             updatingApplications = true;
             try
@@ -364,14 +390,15 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         Refresh();
     }
 
-    private void Refresh()
+    internal void Refresh()
     {
-        if (closing || engine is null)
+        if (engine is null)
             return;
         var next = engine.Snapshot;
         if (!ReferenceEquals(snapshot, next))
         {
-            var stateChanged = snapshot.State != next.State;
+            var stateChanged = snapshot.State != next.State || snapshot.CanRestart != next.CanRestart ||
+                snapshot.ResourcesInUse != next.ResourcesInUse;
             var formatChanged = snapshot.SourceFormat != next.SourceFormat;
             var errorChanged = snapshot.Error != next.Error;
             var sourceClockChanged = snapshot.SourceClock != next.SourceClock;
@@ -381,6 +408,7 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
             if (stateChanged)
             {
                 Changed(nameof(Status));
+                Changed(nameof(StartLabel));
                 Changed(nameof(CanSelect));
                 Changed(nameof(ActiveApplication));
                 if (!IsActive && ApplicationMode)
@@ -396,6 +424,9 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
             if (sourceClockChanged)
                 Changed(nameof(SourceClockText));
             Changed(nameof(Runtime));
+            Changed(nameof(StopReason));
+            Changed(nameof(RecoveryAction));
+            Changed(nameof(DiagnosticText));
         }
 
         if (IsActive && !timer.IsEnabled)
@@ -569,6 +600,8 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         public string StopLabel => owner.translate("DuplicationStopDestination");
         public string AccessibleRemove => $"{RemoveLabel} · {Name}";
         public string AccessibleStop => $"{StopLabel} · {Name}";
+        public string DiagnosticLabel => owner.DiagnosticLabel;
+        public string DiagnosticText => owner.DescribeFault(current?.Fault);
         public string Status => owner.translate($"Duplication{current?.State ?? DuplicationState.Stopped}");
         public string Error => current is { Error: not DuplicationError.None } item ? owner.DescribeError(item.Error)
             : Available ? "" : owner.translate("DuplicationDestinationUnavailable");

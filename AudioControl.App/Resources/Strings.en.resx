@@ -165,7 +165,7 @@
   <data name="DuplicationPreparing" xml:space="preserve"><value>Preparing</value></data>
   <data name="DuplicationRunning" xml:space="preserve"><value>Running</value></data>
   <data name="DuplicationStopping" xml:space="preserve"><value>Stopping</value></data>
-  <data name="DuplicationError" xml:space="preserve"><value>Duplication error</value></data>
+  <data name="DuplicationError" xml:space="preserve"><value>Recoverable error</value></data>
   <data name="DuplicationFailureDisabled" xml:space="preserve"><value>The engine is disabled.</value></data>
   <data name="DuplicationFailureInvalidEndpoints" xml:space="preserve"><value>Select two active outputs.</value></data>
   <data name="DuplicationFailureSameEndpoint" xml:space="preserve"><value>Choose different outputs to prevent feedback.</value></data>
@@ -246,4 +246,26 @@ WASAPI reported maximum {9} ms · PCM processing, latest blocks {10:F3} ms</valu
   <data name="DuplicationFailureProcessActivationFailed" xml:space="preserve"><value>Windows could not activate application capture.</value></data>
   <data name="DuplicationFailureProcessActivationTimeout" xml:space="preserve"><value>Application capture activation timed out.</value></data>
   <data name="DuplicationFailureProcessRouteConflict" xml:space="preserve"><value>The application or a process in its tree already has a session on a selected output.</value></data>
+  <data name="DuplicationPartial" xml:space="preserve"><value>Some copies are running</value></data>
+  <data name="DuplicationInterventionRequired" xml:space="preserve"><value>Shutdown pending</value></data>
+  <data name="DuplicationRestart" xml:space="preserve"><value>Start again</value></data>
+  <data name="DuplicationProfessionalDetails" xml:space="preserve"><value>Professional details</value></data>
+  <data name="DuplicationWaitForRelease" xml:space="preserve"><value>Wait for Windows to release the audio. If the wait persists, close applications using the output or restart Windows manually.</value></data>
+  <data name="DuplicationWaitForResume" xml:space="preserve"><value>Wait for Windows to resume.</value></data>
+  <data name="DuplicationPartialAction" xml:space="preserve"><value>Other copies can continue playing. To recover an output, stop all copies, check the outputs, and start again.</value></data>
+  <data name="DuplicationReselectApplication" xml:space="preserve"><value>Select the application again and check its outputs before starting.</value></data>
+  <data name="DuplicationManualRecovery" xml:space="preserve"><value>Check the source and outputs. When they are available, start again at a safe level.</value></data>
+  <data name="DuplicationStopReasonRequested" xml:space="preserve"><value>Stopped by request.</value></data>
+  <data name="DuplicationStopReasonCancelled" xml:space="preserve"><value>The operation was cancelled.</value></data>
+  <data name="DuplicationStopReasonNoDestinations" xml:space="preserve"><value>No copies remain active.</value></data>
+  <data name="DuplicationStopReasonFault" xml:space="preserve"><value>Duplication stopped because of an audio fault.</value></data>
+  <data name="DuplicationStopReasonSuspended" xml:space="preserve"><value>Windows suspended or resumed the session.</value></data>
+  <data name="DuplicationStopReasonClosing" xml:space="preserve"><value>Closing AudioControl. Audio copies are being released.</value></data>
+  <data name="DuplicationFailureInitializationTimeout" xml:space="preserve"><value>Audio preparation took too long.</value></data>
+  <data name="DuplicationFailureWorkerTimeout" xml:space="preserve"><value>Windows took too long to respond during duplication.</value></data>
+  <data name="DuplicationFailureAudioServiceUnavailable" xml:space="preserve"><value>The Windows audio service is unavailable.</value></data>
+  <data name="DuplicationFailureFormatChanged" xml:space="preserve"><value>The device format changed.</value></data>
+  <data name="DuplicationFailureAccessDenied" xml:space="preserve"><value>Windows denied access to the source or output.</value></data>
+  <data name="DuplicationFailureSystemSuspended" xml:space="preserve"><value>Audio was interrupted when the computer went to sleep.</value></data>
+  <data name="DuplicationFailureClosed" xml:space="preserve"><value>AudioControl is closing.</value></data>
 </root>
