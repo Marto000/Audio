@@ -186,7 +186,7 @@ En cuatro muestras breves de Mezclador con señal, la memoria privada osciló en
 
 El ensayo de 2.000 cambios y restauraciones simulados registró 76,80 → 80,95 MiB residentes, 34,97 → 39,11 MiB privados, 15,6 ms de CPU y 375 manejadores antes y después en el proceso de pruebas. Se verificó la liberación de cada adaptador simulado.
 
-## Duplicación experimental (3D)
+## Duplicación experimental (3E)
 
 **Duplicación** copia la mezcla completa de una salida activa a hasta cuatro salidas secundarias mediante una única captura compartida. El original conserva su ruta. Añade o retira destinos con el motor detenido. Durante la reproducción puedes detener una copia desde su fila. Cada destino muestra estado, formato y métricas de su cola de hasta 200 ms. Un fallo individual deja activas las demás copias. Se admiten PCM entero e IEEE Float mono o estéreo a 44,1 o 48 kHz. Cada copia nueva empieza al 10 % y el volumen general empieza al 100 %.
 
@@ -194,7 +194,7 @@ Los deslizadores y botones de silencio ajustan las copias antes del inicio y en 
 
 **Sincronización** permite elegir Baja latencia, Equilibrado o Estable, activar el ajuste de deriva y añadir hasta 150 ms por copia con el motor detenido. Cada destino muestra estado de reloj, ocupación, corrección y discontinuidades. Las estimaciones digitales se complementan con una medición acústica durante la validación. [Modelo y validación de sincronización](docs/AUDIO_SYNCHRONIZATION.md)
 
-El arranque ordinario permite preparar la selección y los niveles con la captura deshabilitada. El siguiente comando se reserva para la validación física posterior del propietario. El motor permanece detenido hasta pulsar **Iniciar duplicación**.
+Elige **Dispositivo completo** para la mezcla del endpoint o **Aplicación individual** para el PID seleccionado y su árbol de procesos. El selector muestra los motivos de incompatibilidad. Selecciona destinos distintos de los que ya usa el original y mantén niveles bajos. El arranque ordinario permite preparar la selección y los niveles con la captura deshabilitada. [Duplicación por aplicación](docs/APPLICATION_AUDIO_DUPLICATION.md) El siguiente comando se reserva para la validación física posterior del propietario. El motor permanece detenido hasta pulsar **Iniciar duplicación**.
 
 ```powershell
 dotnet run --project AudioControl.App/AudioControl.App.csproj -c Release --no-build --no-restore -- --validate-duplication
@@ -214,4 +214,5 @@ Pasaron las 231 pruebas del cierre de 3B con PCM sintético. El propietario conf
 - [Investigación preparatoria de duplicación de audio](docs/AUDIO_DUPLICATION_RESEARCH.md)
 - [Motor de duplicación experimental](docs/AUDIO_DUPLICATION_ENGINE.md)
 - [Sincronización, deriva y latencia](docs/AUDIO_SYNCHRONIZATION.md)
+- [Duplicación por aplicación](docs/APPLICATION_AUDIO_DUPLICATION.md)
 - [Validación física del bloque 3](docs/BLOCK_3_VALIDATION.md)

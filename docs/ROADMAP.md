@@ -15,7 +15,7 @@
 | 3B | Duplicación multidispositivo de una fuente y hasta cuatro destinos. Validación simulada completa y pruebas físicas en 3G |
 | 3C | Volumen digital general e independiente, silencios y retorno a niveles seguros. Validación simulada, con pruebas físicas en 3G |
 | 3D | Latencia por perfil, retardo manual y compensación de deriva. Simulaciones comparativas completadas y validación física pendiente |
-| 3E | Duplicación por aplicación |
+| 3E | Duplicación por árbol de una aplicación de identidad verificada. Pruebas simuladas y validación física en 3G |
 | 3F | Estabilidad y recuperación |
 | 3G | Validación física integral y regresiones |
 | 4 (propuesta) | Procesamiento de micrófono, reducción de ruido mediante IA, detección vocal, cancelación de eco y estudio de integración con un micrófono virtual. Pendiente de aprobación |

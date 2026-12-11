@@ -1,6 +1,6 @@
 # Motor experimental de duplicación
 
-AudioControl copia en memoria la mezcla completa de una salida de reproducción a entre una y cuatro salidas secundarias activas. La reproducción original conserva su ruta. La sección **Duplicación** está presente en el arranque ordinario con la captura deshabilitada. El argumento `--validate-duplication` permite iniciar manualmente una prueba física después de la autorización del propietario.
+AudioControl copia en memoria la mezcla de una salida de reproducción o el audio del árbol de procesos de una aplicación verificada. Ambos modos admiten entre una y cuatro salidas secundarias activas. La reproducción original conserva su ruta. La sección **Duplicación** está presente en el arranque ordinario con la captura deshabilitada. El argumento `--validate-duplication` permite iniciar manualmente una prueba física después de la autorización del propietario.
 
 ## Arquitectura
 
@@ -116,6 +116,10 @@ Se estabilizó cada pantalla durante 12 segundos y se midió algo más de 10 seg
 | Motor activo simulado en el proceso de pruebas | 80,72 MiB | 36,44 MiB | 78,12 ms | 21–22 | 391 |
 
 La muestra de referencia de 2C.3 registró 168,78 MiB residentes, 131,58 MiB privados y 0 ms de CPU en Inicio. En Mezclador con señal registró 199,21 MiB residentes, 155,66 MiB privados y 140,6 ms de CPU. En esta ejecución se observó menos memoria y más CPU de Mezclador con señal. Las muestras de señal y la carga del equipo no se controlaron. La medición de Duplicación detenida abarca la aplicación completa y conserva el historial de navegación de esa instancia. Sigue pendiente medir un Mezclador sin actividad sonora confirmada y medir la copia real, su coste sostenido y la liberación de recursos nativos. El cierre ordinario observado tardó 164 ms.
+
+## Captura por aplicación en 3E
+
+El adaptador Process Loopback y la captura de endpoint entregan PCM al mismo motor. El árbol se fija por PID verificado y el origen termina si el proceso se cierra o pierde identidad. El monitor de sesiones detecta coincidencias conocidas entre el original y un destino. [Flujo y límites por aplicación](APPLICATION_AUDIO_DUPLICATION.md)
 
 ## Trabajo posterior
 

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows.Input;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using AudioControl.Core;
 
@@ -12,6 +13,7 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
     private readonly IAudioDuplication? engine;
     private readonly Func<string, string> translate;
     private readonly DispatcherTimer timer;
+    private readonly ProcessLoopbackCatalog? processCatalog;
     private readonly ObservableCollection<DestinationRow> destinations = [];
     private readonly UiCommand add;
     private readonly UiCommand start;
@@ -19,16 +21,22 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
     private readonly DuplicationVolume generalVolume = new(DuplicationVolume.DefaultGeneralPercent);
     private DuplicationSnapshot snapshot = new(DuplicationState.Stopped, []);
     private string? sourceId;
+    private bool applicationMode;
+    private AudioSessionKey? applicationKey;
+    private bool updatingApplications;
+    private string? activeApplicationName;
     private string? candidateId;
     private bool updatingEndpoints;
     private bool closing;
     private DuplicationLatencyProfile latencyProfile = DuplicationLatencyProfile.Balanced;
     private bool automaticCompensation = true;
 
-    public DuplicationViewModel(IAudioDuplication? engine, Func<string, string> translate, Dispatcher dispatcher)
+    public DuplicationViewModel(IAudioDuplication? engine, Func<string, string> translate, Dispatcher dispatcher,
+        ProcessLoopbackCatalog? processCatalog = null)
     {
         this.engine = engine;
         this.translate = translate;
+        this.processCatalog = processCatalog;
         Destinations = new(destinations);
         add = new UiCommand(AddDestination, () => CanSelect && HasEndpoint(candidateId) && SelectionHint.Length == 0);
         start = new UiCommand(async () => await StartAsync(), CanStart);
@@ -104,6 +112,47 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         }
     }
     public string SourceLabel => translate("DuplicationSource");
+    public string SourceModeLabel => translate("DuplicationSourceMode");
+    public string ApplicationLabel => translate("DuplicationApplicationMode");
+    public IReadOnlyList<SourceModeOption> SourceModes =>
+        [new(false, translate("DuplicationEndpointMode")), new(true, ApplicationLabel)];
+    public IReadOnlyList<CaptureApplication> Applications { get; private set; } = [];
+    public bool EndpointMode => !ApplicationMode;
+
+    public bool ApplicationMode
+    {
+        get => applicationMode;
+        set
+        {
+            if (!CanSelect || value == applicationMode)
+                return;
+            applicationMode = value;
+            if (value)
+                UpdateApplications();
+            Changed(nameof(ApplicationMode));
+            Changed(nameof(EndpointMode));
+            UpdateCommands();
+        }
+    }
+
+    public AudioSessionKey? ApplicationKey
+    {
+        get => applicationKey;
+        set
+        {
+            if (!CanSelect || updatingApplications || value == applicationKey)
+                return;
+            applicationKey = value;
+            UpdateCommands();
+        }
+    }
+
+    private CaptureApplication? SelectedApplication => Applications.FirstOrDefault(item => item.Key == applicationKey);
+    public string ActiveApplication => snapshot.State == DuplicationState.Running && activeApplicationName is { } name
+        ? string.Format(translate("DuplicationCapturingApplication"), name) : "";
+    public string ApplicationScope => translate("DuplicationApplicationScope");
+    public string ApplicationHint => engine?.SupportsApplicationCapture != true ? translate("DuplicationFailureProcessUnsupported")
+        : SelectedApplication is { Identity: null } item ? item.Availability : "";
     public string DestinationLabel => translate("DuplicationDestination");
     public string AddLabel => translate("DuplicationAddDestination");
     public string StartLabel => translate("DuplicationStart");
@@ -118,7 +167,9 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         {
             if (!CanSelect)
                 return "";
-            if (sourceId is not null && (Ids.Equals(sourceId, candidateId) || destinations.Any(row => Ids.Equals(row.Id, sourceId))))
+            if (ApplicationMode && (KnownApplicationRoute(candidateId) || destinations.Any(row => KnownApplicationRoute(row.Id))))
+                return translate("DuplicationFailureProcessRouteConflict");
+            if (EndpointMode && sourceId is not null && (Ids.Equals(sourceId, candidateId) || destinations.Any(row => Ids.Equals(row.Id, sourceId))))
                 return translate("DuplicationFailureSameEndpoint");
             if (candidateId is not null && destinations.Any(row => Ids.Equals(row.Id, candidateId)))
                 return translate("DuplicationFailureDuplicateDestination");
@@ -192,6 +243,8 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
     public void UpdateLanguage()
     {
         Changed();
+        if (ApplicationMode && !IsActive)
+            UpdateApplications();
         foreach (var row in destinations)
             row.RefreshText();
     }
@@ -204,8 +257,67 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         UpdateCommands();
     }
 
-    private bool CanStart() => engine?.IsEnabled == true && CanSelect && HasEndpoint(sourceId) && destinations.Count != 0 &&
-        destinations.All(row => row.Available && !Ids.Equals(row.Id, sourceId));
+    private bool CanStart() => engine?.IsEnabled == true && CanSelect && destinations.Count != 0 &&
+        (ApplicationMode
+            ? engine.SupportsApplicationCapture && SelectedApplication?.Identity is { } identity && processCatalog?.Matches(identity) == true &&
+                destinations.All(row => row.Available && !KnownApplicationRoute(row.Id))
+            : HasEndpoint(sourceId) && destinations.All(row => row.Available && !Ids.Equals(row.Id, sourceId)));
+
+    private bool KnownApplicationRoute(string? endpointId) => endpointId is not null && SelectedApplication?.Identity is { } selected &&
+        processCatalog?.Inventory.Sessions.Any(item => item.ProcessId == selected.ProcessId && !item.ProcessExited &&
+            item.State != AudioStreamState.Expired && Ids.Equals(item.Key.EndpointId, endpointId)) == true;
+
+    public void SetInventory(AudioSessionInventory inventory)
+    {
+        processCatalog?.Publish(inventory);
+        if (ApplicationMode && !IsActive)
+            UpdateApplications();
+    }
+
+    private void UpdateApplications()
+    {
+        if (processCatalog is null)
+            return;
+
+        var previous = Applications.ToDictionary(item => item.Key);
+        var candidates = processCatalog.Inventory.Sessions
+            .Where(item => !item.IsSystemSound && !item.ProcessExited && item.State != AudioStreamState.Expired)
+            .Select(processCatalog.Classify)
+            .GroupBy(item => (item.Session.ProcessId, item.Session.ProcessCreation,
+                Isolated: item.Session.ProcessId is null ? item.Session.Key : default))
+            .Select(group => group.Any(item => item.Session.IsMultiProcess)
+                ? group.First(item => item.Session.IsMultiProcess)
+                : group.OrderByDescending(item => item.Identity is not null)
+                    .ThenByDescending(item => item.Session.Key == applicationKey)
+                    .ThenByDescending(item => item.Session.State == AudioStreamState.Active).First());
+
+        var next = candidates.Select(item =>
+        {
+            var session = item.Session;
+            var name = session.Application?.Name ?? session.DisplayName ?? translate("DuplicationUnknownApplication");
+            var title = session.ProcessId is uint pid ? $"{name} · PID {pid}" : name;
+            var icon = session.Application?.Icon ?? default;
+            return new CaptureApplication(session.Key, item.Identity, title,
+                translate($"DuplicationApplicationState{session.State}"), translate($"DuplicationEligibility{item.Eligibility}"),
+                icon, previous.TryGetValue(session.Key, out var current) && current.IconBytes.Equals(icon)
+                    ? current.Icon : MixerGroupRow.DecodeIcon(icon));
+        }).OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+
+        if (!Applications.SequenceEqual(next))
+        {
+            Applications = next;
+            if (!next.Any(item => item.Key == applicationKey))
+                applicationKey = null;
+            updatingApplications = true;
+            try
+            {
+                Changed(nameof(Applications));
+                Changed(nameof(ApplicationKey));
+            }
+            finally { updatingApplications = false; }
+        }
+        UpdateCommands();
+    }
 
     private bool HasEndpoint(string? id) => id is not null && Endpoints.Any(item => Ids.Equals(item.Id, id));
 
@@ -227,7 +339,10 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
     private async Task StartAsync()
     {
         var outputs = destinations.Select(row => new DuplicationDestination(row.Id, row.Volume, (int)row.DelayMs)).ToArray();
-        var operation = engine!.StartAsync(new(sourceId!, outputs, generalVolume, latencyProfile, automaticCompensation));
+        var application = ApplicationMode ? SelectedApplication : null;
+        activeApplicationName = application?.Name;
+        var operation = engine!.StartAsync(new(ApplicationMode ? "" : sourceId!, outputs, generalVolume,
+            latencyProfile, automaticCompensation, application?.Identity));
         Refresh();
         await operation;
         Refresh();
@@ -267,6 +382,9 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
             {
                 Changed(nameof(Status));
                 Changed(nameof(CanSelect));
+                Changed(nameof(ActiveApplication));
+                if (!IsActive && ApplicationMode)
+                    UpdateApplications();
                 UpdateCommands();
                 foreach (var row in destinations)
                     row.UpdateCommands();
@@ -289,6 +407,7 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
     private void UpdateCommands()
     {
         Changed(nameof(SelectionHint));
+        Changed(nameof(ApplicationHint));
         add.UpdateAvailability();
         start.UpdateAvailability();
         stop.UpdateAvailability();
@@ -344,6 +463,9 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
 
     public sealed record EndpointOption(string Id, string Name);
     public sealed record LatencyOption(DuplicationLatencyProfile Mode, string Name);
+    public sealed record SourceModeOption(bool IsApplication, string Name);
+    public sealed record CaptureApplication(AudioSessionKey Key, ProcessLoopbackIdentity? Identity, string Name,
+        string Playback, string Availability, ReadOnlyMemory<byte> IconBytes, BitmapSource? Icon);
 
     public sealed class DestinationRow : INotifyPropertyChanged
     {

@@ -5,7 +5,8 @@ public enum DuplicationError
 {
     None, Disabled, InvalidEndpoints, SameEndpoint, DuplicateDestination, TooManyDestinations, Busy,
     UnsupportedEndpoint, UnsupportedFormat, SourceDisconnected, DestinationDisconnected, CaptureFailed,
-    PlaybackFailed, InitializationFailed, NoActiveDestinations, Cancelled
+    PlaybackFailed, InitializationFailed, NoActiveDestinations, Cancelled,
+    ProcessUnsupported, ProcessIdentityChanged, ProcessActivationFailed, ProcessActivationTimeout, ProcessRouteConflict
 }
 public enum PcmEncoding { Integer, Float }
 
@@ -23,7 +24,7 @@ public readonly record struct DuplicationFormat(int SampleRate, int Channels, in
 public sealed record DuplicationDestination(string EndpointId, DuplicationVolume Volume, int DelayMs = 0);
 public sealed record DuplicationRequest(string SourceId, IReadOnlyList<DuplicationDestination> Destinations,
     DuplicationVolume GeneralVolume, DuplicationLatencyProfile LatencyProfile = DuplicationLatencyProfile.Balanced,
-    bool AutomaticCompensation = true);
+    bool AutomaticCompensation = true, ProcessLoopbackIdentity? Application = null);
 public readonly record struct DuplicationResult(bool Started, DuplicationError Error = DuplicationError.None);
 public readonly record struct DuplicationMetrics(
     int BufferedFrames, int CapacityFrames, long OverflowEvents, long UnderflowEvents,
@@ -39,6 +40,7 @@ public interface IAudioDuplication
 {
     bool IsEnabled { get; }
     int MaxDestinations { get; }
+    bool SupportsApplicationCapture => false;
     DuplicationSnapshot Snapshot { get; }
     Task<DuplicationResult> StartAsync(DuplicationRequest request, CancellationToken token = default);
     Task StopAsync();

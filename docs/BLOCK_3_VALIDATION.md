@@ -70,4 +70,14 @@ El propietario confirmó 18 comprobaciones del ensayo, agrupadas en reproducció
 | Medir objetivamente latencia acústica y desfase entre salidas con una referencia común | Pendiente |
 | Probar cuatro destinos físicos, jitter, relojes degradados, rampas de volumen y reconexión con el motor activo | Pendiente |
 
-La [comprobación mínima de 3D](AUDIO_SYNCHRONIZATION.md#validación-física-mínima-propuesta) usa observación auditiva y métricas digitales. La prueba prolongada y la caracterización acústica instrumental se mantienen en 3G.
+La [comprobación mínima de 3D](AUDIO_SYNCHRONIZATION.md#validación-física-mínima) usa observación auditiva y métricas digitales. La prueba prolongada y la caracterización acústica instrumental se mantienen en 3G.
+
+## Pendientes de 3E para 3G
+
+1. Con dos salidas físicas distintas y una señal de nivel bajo, iniciar dos aplicaciones con sonidos distinguibles. Anotar la salida de cada una y preparar una salida secundaria libre.
+2. Abrir AudioControl con `--validate-duplication`, elegir **Aplicación individual**, seleccionar el PID de una aplicación y pulsar **Iniciar duplicación**. Escuchar la copia y comprobar que contiene el audio de la aplicación elegida. Confirmar que la otra conserva su salida y que la aplicación elegida sigue oyéndose por su original.
+3. Repetir con una aplicación multiproceso y distinguir el audio de los hijos del PID seleccionado de los flujos de otros árboles. Revisar la exclusión de candidatos ambiguos y empaquetados y el bloqueo de un destino original conocido.
+4. Pausar la aplicación elegida, comprobar silencio temporal y reanudarla con el mismo PID. Probar ganancia, silencio, perfiles y estado de reloj. Revisar ausencia de realimentación y conservar niveles seguros.
+5. Cerrar el proceso elegido y verificar que se para la copia. Volver a abrirlo y comprobar que el nuevo PID requiere otra selección explícita. Repetir ciclos, recuperar los ajustes originales y comprobar que la otra aplicación sigue en su salida.
+
+Estas comprobaciones quedan pendientes. Los adaptadores simulados verifican el flujo de control y la distribución PCM.

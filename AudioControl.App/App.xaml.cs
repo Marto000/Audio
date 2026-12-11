@@ -32,9 +32,11 @@ public partial class App : Application
             e.Args.Contains("--validate-routing", StringComparer.Ordinal), RoutingEnrollment.NormalWritesApproved);
         var routing = routingAccess == RoutingAccess.Disabled ? null :
             new RoutingProcessClient(routingAccess == RoutingAccess.Experimental);
-        var duplication = new DuplicationEngine(e.Args.Contains("--validate-duplication", StringComparer.Ordinal));
+        var processCatalog = new ProcessLoopbackCatalog((uint)Environment.ProcessId);
+        var duplication = new DuplicationEngine(e.Args.Contains("--validate-duplication", StringComparer.Ordinal),
+            processCatalog, new WindowsProcessLoopbackGuard());
         var shell = new ShellViewModel(store, ApplyTheme, monitor, control, defaultControl, sessionMonitor, log.Write,
-            Dispatcher, routing, duplication);
+            Dispatcher, routing, duplication, processCatalog);
         var window = new MainWindow { DataContext = shell };
         MainWindow = window;
 

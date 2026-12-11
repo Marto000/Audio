@@ -225,4 +225,25 @@
 Buffer {5:F1} / {6:F1} ms · WASAPI queue {7} ms · Estimated queued playback {8} ms
 WASAPI reported maximum {9} ms · PCM processing, latest blocks {10:F3} ms</value></data>
   <data name="DuplicationClockDetails" xml:space="preserve"><value>{0}, {1:F2} Hz effective and {2:F2} ms timing variation</value></data>
+  <data name="DuplicationSourceMode" xml:space="preserve"><value>Source type</value></data>
+  <data name="DuplicationEndpointMode" xml:space="preserve"><value>Entire device</value></data>
+  <data name="DuplicationApplicationMode" xml:space="preserve"><value>Individual application</value></data>
+  <data name="DuplicationUnknownApplication" xml:space="preserve"><value>Unattributed application</value></data>
+  <data name="DuplicationCapturingApplication" xml:space="preserve"><value>Capturing {0}</value></data>
+  <data name="DuplicationApplicationScope" xml:space="preserve"><value>Capture includes the selected PID and its process tree. Tabs can share audio. Check the original outputs of the entire application.</value></data>
+  <data name="DuplicationEligibilityReady" xml:space="preserve"><value>Identity eligible to request capture</value></data>
+  <data name="DuplicationEligibilityUnattributed" xml:space="preserve"><value>Executable identity unverified</value></data>
+  <data name="DuplicationEligibilityPackaged" xml:space="preserve"><value>Packaged or AUMID application outside initial support</value></data>
+  <data name="DuplicationEligibilityAmbiguous" xml:space="preserve"><value>Multiprocess session with ambiguous attribution</value></data>
+  <data name="DuplicationEligibilityUnavailable" xml:space="preserve"><value>Session unavailable</value></data>
+  <data name="DuplicationEligibilityOwnProcess" xml:space="preserve"><value>AudioControl process excluded</value></data>
+  <data name="DuplicationApplicationStateActive" xml:space="preserve"><value>Active session</value></data>
+  <data name="DuplicationApplicationStateInactive" xml:space="preserve"><value>Inactive session</value></data>
+  <data name="DuplicationApplicationStateUnknown" xml:space="preserve"><value>Unknown activity</value></data>
+  <data name="DuplicationApplicationStateExpired" xml:space="preserve"><value>Session ended</value></data>
+  <data name="DuplicationFailureProcessUnsupported" xml:space="preserve"><value>Application capture requires a supported Windows 11 x64 environment.</value></data>
+  <data name="DuplicationFailureProcessIdentityChanged" xml:space="preserve"><value>The application identity or process tree can no longer be verified.</value></data>
+  <data name="DuplicationFailureProcessActivationFailed" xml:space="preserve"><value>Windows could not activate application capture.</value></data>
+  <data name="DuplicationFailureProcessActivationTimeout" xml:space="preserve"><value>Application capture activation timed out.</value></data>
+  <data name="DuplicationFailureProcessRouteConflict" xml:space="preserve"><value>The application or a process in its tree already has a session on a selected output.</value></data>
 </root>

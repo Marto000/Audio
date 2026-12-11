@@ -33,6 +33,8 @@ En 2C.2 App incluye el ejecutable de RoutingProbe como auxiliar sin referenciar 
 
 3D añade el contrato público IAudioClock del SDK de Windows. La validación de relojes, el PI y el remuestreo usan código local y conservan los paquetes y sus archivos de bloqueo. La auditoría de 3D no informó vulnerabilidades directas ni transitivas en los seis proyectos. [Contratos y fuentes](AUDIO_SYNCHRONIZATION.md#fuentes-de-tiempo-y-contratos-públicos)
 
+3E usa los contratos públicos de `Mmdevapi.dll` y de consulta de procesos de Windows. El ejemplo de Microsoft sirvió para contrastar la inicialización y sus estructuras. Se conservan las dependencias y los archivos de bloqueo. La auditoría de 3E se intentó y el entorno denegó el socket a `api.nuget.org:443`. El propietario completó la auditoría externa de 3E. NuGet no informó vulnerabilidades directas ni transitivas en los seis proyectos. [Fuentes públicas](APPLICATION_AUDIO_DUPLICATION.md#contratos-públicos-y-compatibilidad)
+
 MIT y Apache-2.0 permiten el uso en software propietario. Conserva los textos de licencia y avisos aplicables en cualquier distribución. Los paquetes de prueba quedan en el proyecto Tests. xUnit v2 está deprecado en NuGet. Su sustitución puede evaluarse como mantenimiento del entorno de pruebas.
 
 La primera restauración dentro del entorno restringido falló con NU1301 por el acceso de red a NuGet. La restauración autorizada completó la descarga con una caché local en `artifacts/nuget`. Los archivos `packages.lock.json` registran versiones y hashes.

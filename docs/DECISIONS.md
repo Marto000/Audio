@@ -77,6 +77,10 @@ El porcentaje y el silencio se publican juntos en una sola palabra atómica. Se 
 
 Se eligió PI por destino con aporte de deriva por QPC cuando ambas referencias son fiables. La ocupación permanece disponible como señal de realimentación. El rango de arranque de ±1.000 ppm se amplió hasta ±1.250 ppm para recuperar margen de cola en los extremos simulados. El paso de interpolación cambia con fase continua. El retardo manual se fija al arrancar y se suma al objetivo del perfil con un presupuesto PCM acotado. [Algoritmo y límites](AUDIO_SYNCHRONIZATION.md)
 
+## Captura de árboles de procesos en 3E
+
+Se usa el modo de inclusión de Process Loopback sobre un PID validado, con formato PCM explícito y un plazo de espera de activación. Las sesiones empaquetadas, compartidas o ambiguas quedan fuera del alcance inicial. El proceso de captura conserva su identidad al iniciar y el fallo finaliza la copia. Las salidas conocidas del original se comprueban antes y durante el ensayo. [Identificación y activación](APPLICATION_AUDIO_DUPLICATION.md)
+
 ## Compatibilidad de hardware
 
 | Tipo | Aspectos por validar |

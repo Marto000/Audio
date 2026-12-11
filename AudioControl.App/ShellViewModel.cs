@@ -21,7 +21,8 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
 
     public ShellViewModel(IPreferencesStore store, Action<AppTheme> applyTheme, IAudioDeviceMonitor monitor,
         IAudioEndpointControl control, IDefaultAudioDeviceControl defaultControl, IAudioSessionMonitor sessionMonitor,
-        Action<string, Exception> report, Dispatcher dispatcher, IApplicationRouting? routing = null, IAudioDuplication? duplication = null)
+        Action<string, Exception> report, Dispatcher dispatcher, IApplicationRouting? routing = null, IAudioDuplication? duplication = null,
+        ProcessLoopbackCatalog? processCatalog = null)
     {
         this.store = store;
         this.applyTheme = applyTheme;
@@ -32,7 +33,8 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
 
         Mixer = new MixerViewModel(sessionMonitor, Translate, report, dispatcher, routing);
         AudioDevices.SnapshotChanged += Mixer.SetEndpoints;
-        Duplication = new DuplicationViewModel(duplication, Translate, dispatcher);
+        Duplication = new DuplicationViewModel(duplication, Translate, dispatcher, processCatalog);
+        Mixer.InventoryChanged += Duplication.SetInventory;
         AudioDevices.SnapshotChanged += Duplication.SetEndpoints;
         OpenHome = new UiCommand(() => Navigate(Screen.Home));
         OpenMixer = new UiCommand(() => Navigate(Screen.Mixer));

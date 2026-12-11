@@ -250,12 +250,15 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
         ApplyPeaks(visible ? update.Peaks : NoPeaks);
     }
 
+    public event Action<AudioSessionInventory>? InventoryChanged;
+
     private void ApplyInventory(AudioSessionInventory value)
     {
         if (ReferenceEquals(inventory, value) || inventory is { } current && value.Revision < current.Revision)
             return;
 
         inventory = value;
+        InventoryChanged?.Invoke(value);
         UpdateGroups();
         Changed(nameof(Status));
     }
@@ -575,7 +578,7 @@ internal sealed class MixerGroupRow(MixerViewModel owner, Func<string, string> t
             session.SetPeak(values.TryGetValue(session.Key, out var peak) ? peak : null);
     }
 
-    private static BitmapSource? DecodeIcon(ReadOnlyMemory<byte> bytes)
+    internal static BitmapSource? DecodeIcon(ReadOnlyMemory<byte> bytes)
     {
         if (bytes.IsEmpty)
             return null;

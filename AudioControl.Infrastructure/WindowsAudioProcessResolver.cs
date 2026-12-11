@@ -13,8 +13,8 @@ namespace AudioControl.Infrastructure;
 
 public sealed class WindowsAudioProcessResolver : IAudioProcessResolver
 {
-    private const uint QueryLimitedInformation = 0x1000;
-    private const uint Synchronize = 0x00100000;
+    internal const uint QueryLimitedInformation = 0x1000;
+    internal const uint Synchronize = 0x00100000;
     private const uint FixedDrive = 3;
     private const int CacheCapacity = 64;
     private const int MaxIconBytes = 8192;
@@ -106,7 +106,7 @@ public sealed class WindowsAudioProcessResolver : IAudioProcessResolver
         finally { _ = DestroyIcon(icon); }
     }
 
-    private static string? ReadPath(SafeWaitHandle handle)
+    internal static string? ReadPath(SafeWaitHandle handle)
     {
         var path = new StringBuilder(1024);
         var count = path.Capacity;
@@ -128,7 +128,7 @@ public sealed class WindowsAudioProcessResolver : IAudioProcessResolver
         return GetApplicationUserModelId(handle, ref size, id) == 0 && id.Length > 0 ? id.ToString() : null;
     }
 
-    private static bool IsLocal(string? path) =>
+    internal static bool IsLocal(string? path) =>
         path is { Length: > 3 } && char.IsAsciiLetter(path[0]) && path[1] == ':' &&
         path[2] == Path.DirectorySeparatorChar && GetDriveType(path[..3]) == FixedDrive;
 
@@ -187,11 +187,11 @@ public sealed class WindowsAudioProcessResolver : IAudioProcessResolver
     }
 
     [DllImport("kernel32.dll", ExactSpelling = true)]
-    private static extern SafeWaitHandle OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint processId);
+    internal static extern SafeWaitHandle OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint processId);
 
     [DllImport("kernel32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetProcessTimes(SafeWaitHandle process, out long created, out long exited, out long kernel, out long user);
+    internal static extern bool GetProcessTimes(SafeWaitHandle process, out long created, out long exited, out long kernel, out long user);
 
     [DllImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

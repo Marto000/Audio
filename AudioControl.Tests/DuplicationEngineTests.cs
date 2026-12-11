@@ -10,7 +10,7 @@ using Xunit.Abstractions;
 
 namespace AudioControl.Tests;
 
-public sealed class DuplicationEngineTests(ITestOutputHelper output)
+public sealed partial class DuplicationEngineTests(ITestOutputHelper output)
 {
     private const string SourceId = "source";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);

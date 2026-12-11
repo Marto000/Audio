@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## Fase 3E
+
+- Selector de aplicación y captura experimental del árbol de un PID verificado mediante Process Loopback. Reutiliza el reparto PCM a un máximo de cuatro destinos.
+- Validación del proceso y de rutas originales conocidas, cancelación y plazo de espera, parada segura y validación física en 3G. Pasaron 306 pruebas. El propietario completó la auditoría externa de NuGet de 3E sin vulnerabilidades detectadas en los seis proyectos.
+
 ## Fase 3D
 
 - Compensación por reloj y ocupación con PI y remuestreo adaptativo continuo. Tres perfiles de latencia, retardo manual por copia y métricas digitales en Sincronización.

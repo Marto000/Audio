@@ -22,4 +22,6 @@ Los mandos de 3C ajustan exclusivamente la amplitud de las copias en memoria. El
 
 3D mide relojes monotónicos y colas de las copias en memoria. Las lecturas de WASAPI se limitan a los flujos propios, sin modificar dispositivos, niveles ni políticas del sistema. [Sincronización](AUDIO_SYNCHRONIZATION.md)
 
+3E conserva en memoria los candidatos del inventario y comprueba la atribución, la vida del PID, el parentesco y las salidas conocidas del árbol. La captura por proceso requiere selección explícita y el modo de validación. El adaptador usa la ruta de render virtual pública y conserva las restricciones de contenido de Windows. [Privacidad y alcance](APPLICATION_AUDIO_DUPLICATION.md#privacidad-y-validación-física)
+
 Las pruebas usan directorios temporales con nombres únicos. Antes de distribuir, revisa los avisos de licencia, el resultado de auditoría de NuGet y qué datos añade cada fase.

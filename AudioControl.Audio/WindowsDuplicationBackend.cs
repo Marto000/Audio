@@ -151,32 +151,37 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
         public DuplicationClockSample? ReadClock() => packetClock;
         protected override object OpenService() => capture = GetStreamService<IAudioCaptureClient>();
 
-        public int Capture(byte[] buffer, out bool silent, out bool discontinuity)
+        public int Capture(byte[] buffer, out bool silent, out bool discontinuity) =>
+            ReadPacket(capture!, Format, buffer, ref packetClock, out silent, out discontinuity);
+    }
+
+    internal static int ReadPacket(IAudioCaptureClient capture, DuplicationFormat format, byte[] buffer,
+        ref DuplicationClockSample? packetClock, out bool silent, out bool discontinuity)
+    {
+        silent = discontinuity = false;
+        CheckEndpoint(capture.GetNextPacketSize(out var available), DuplicationError.SourceDisconnected, DuplicationError.CaptureFailed);
+        if (available == 0)
+            return 0;
+
+        CheckEndpoint(capture.GetBuffer(out var data, out var frames, out var flags, out var position, out var timestamp),
+            DuplicationError.SourceDisconnected, DuplicationError.CaptureFailed);
+        try
         {
-            silent = discontinuity = false;
-            CheckIo(capture!.GetNextPacketSize(out var available));
-            if (available == 0)
-                return 0;
+            if (frames > (uint)(buffer.Length / format.FrameBytes))
+                throw new DuplicationFailure(DuplicationError.CaptureFailed);
 
-            CheckIo(capture.GetBuffer(out var data, out var frames, out var flags, out var position, out var timestamp));
-            try
-            {
-                if (frames > (uint)(buffer.Length / Format.FrameBytes))
-                    throw new DuplicationFailure(DuplicationError.CaptureFailed);
-
-                silent = (flags & AudioClientBufferFlags.Silent) != 0;
-                discontinuity = (flags & AudioClientBufferFlags.DataDiscontinuity) != 0;
-                packetClock = frames > 0 && (flags & AudioClientBufferFlags.TimestampError) == 0
-                    ? new(position, (ulong)Format.SampleRate, timestamp) : null;
-                if (frames != 0 && !silent)
-                    Marshal.Copy(data, buffer, 0, (int)frames * Format.FrameBytes);
-                return (int)frames;
-            }
-            finally
-            {
-                if (frames != 0)
-                    CheckIo(capture.ReleaseBuffer(frames));
-            }
+            silent = (flags & AudioClientBufferFlags.Silent) != 0;
+            discontinuity = (flags & AudioClientBufferFlags.DataDiscontinuity) != 0;
+            packetClock = frames > 0 && (flags & AudioClientBufferFlags.TimestampError) == 0
+                ? new(position, (ulong)format.SampleRate, timestamp) : null;
+            if (frames != 0 && !silent)
+                Marshal.Copy(data, buffer, 0, (int)frames * format.FrameBytes);
+            return (int)frames;
+        }
+        finally
+        {
+            if (frames != 0)
+                CheckEndpoint(capture.ReleaseBuffer(frames), DuplicationError.SourceDisconnected, DuplicationError.CaptureFailed);
         }
     }
 
@@ -272,7 +277,7 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
         return result;
     }
 
-    private static T GetService<T>(IAudioClient client, DuplicationError disconnected)
+    internal static T GetService<T>(IAudioClient client, DuplicationError disconnected)
     {
         var iid = typeof(T).GUID;
         CheckEndpoint(client.GetService(in iid, out var service), disconnected);
@@ -304,14 +309,14 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
     }
 
     [DllImport("ole32.dll", ExactSpelling = true)]
-    private static extern int CoInitializeEx(nint reserved, uint flags);
+    internal static extern int CoInitializeEx(nint reserved, uint flags);
 
     [DllImport("ole32.dll", ExactSpelling = true)]
-    private static extern void CoUninitialize();
+    internal static extern void CoUninitialize();
 
     // Public Windows SDK contracts in audioclient.h, including preceding unused slots.
     [ComImport, Guid("1CB9AD4C-DBFA-4C32-B178-C2F568A703B2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IAudioClient
+    internal interface IAudioClient
     {
         [PreserveSig] int Initialize(AudioClientShareMode shareMode, AudioClientStreamFlags flags, long duration,
             long periodicity, nint format, nint sessionGuid);
@@ -324,7 +329,7 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
         [PreserveSig] int Start();
         [PreserveSig] int Stop();
         void ReservedReset();
-        void ReservedSetEventHandle();
+        [PreserveSig] int SetEventHandle(nint eventHandle);
         [PreserveSig] int GetService(in Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object service);
     }
 
@@ -336,7 +341,7 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
     }
 
     [ComImport, Guid("C8ADBD64-E71E-48A0-A4DE-185C395CD317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IAudioCaptureClient
+    internal interface IAudioCaptureClient
     {
         [PreserveSig] int GetBuffer(out nint data, out uint frames, out AudioClientBufferFlags flags,
             out ulong devicePosition, out ulong counterPosition);

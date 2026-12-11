@@ -42,20 +42,28 @@ public sealed class DuplicationEngine : IAudioDuplication
     internal static readonly StringComparer EndpointComparer = StringComparer.OrdinalIgnoreCase;
     private readonly object gate = new();
     private readonly IDuplicationBackend? backend;
+    private readonly ProcessLoopbackSource? processSource;
     private DuplicationSnapshot snapshot = new(DuplicationState.Stopped, []);
     private Session? active;
 
     public DuplicationEngine(bool validationEnabled) : this(validationEnabled ? new WindowsDuplicationBackend() : null) { }
-    internal DuplicationEngine(IDuplicationBackend? backend, int maxDestinations = DestinationLimit)
+    public DuplicationEngine(bool validationEnabled, ProcessLoopbackCatalog catalog, IProcessLoopbackGuard guard)
+        : this(validationEnabled ? new WindowsDuplicationBackend() : null, processSource:
+            new ProcessLoopbackSource(catalog, guard, new WindowsProcessLoopbackAdapter())) { }
+
+    internal DuplicationEngine(IDuplicationBackend? backend, int maxDestinations = DestinationLimit,
+        ProcessLoopbackSource? processSource = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maxDestinations, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maxDestinations, DestinationLimit);
         this.backend = backend;
+        this.processSource = processSource;
         MaxDestinations = maxDestinations;
     }
 
     public bool IsEnabled => backend is not null;
     public int MaxDestinations { get; }
+    public bool SupportsApplicationCapture => processSource?.IsSupported == true;
     public DuplicationSnapshot Snapshot => Volatile.Read(ref snapshot);
 
     public Task<DuplicationResult> StartAsync(DuplicationRequest request, CancellationToken token = default)
@@ -67,8 +75,11 @@ public sealed class DuplicationEngine : IAudioDuplication
 
             if (!IsEnabled)
                 return Rejected(DuplicationError.Disabled);
-            if (request.Destinations is null || request.GeneralVolume is null || string.IsNullOrWhiteSpace(request.SourceId))
+            if (request.Destinations is null || request.GeneralVolume is null ||
+                (request.Application is null ? string.IsNullOrWhiteSpace(request.SourceId) : !string.IsNullOrEmpty(request.SourceId)))
                 return Rejected(DuplicationError.InvalidEndpoints);
+            if (request.Application is not null && !SupportsApplicationCapture)
+                return Rejected(DuplicationError.ProcessUnsupported);
             var destinations = request.Destinations.Take(MaxDestinations + 1).ToArray();
             if (destinations.Length > MaxDestinations)
                 return Rejected(DuplicationError.TooManyDestinations);
@@ -176,7 +187,9 @@ public sealed class DuplicationEngine : IAudioDuplication
 
     private void Capture(Session session, List<Task> workers)
     {
-        using var capture = backend!.OpenCapture(session.SourceId);
+        using var capture = session.Application is { } application
+            ? processSource!.Open(application, session.OutputIds, session.Token)
+            : backend!.OpenCapture(session.SourceId);
         ValidateStream(capture);
         var format = capture.Format;
         var buffer = new byte[capture.Capacity * format.FrameBytes];
@@ -192,7 +205,7 @@ public sealed class DuplicationEngine : IAudioDuplication
             }
 
             foreach (var lane in session.Lanes)
-                workers.Add(StartWorker(() => lane.Run(backend, format, () => session.SourceClock, () => OnDestinationChanged(session, lane))));
+                workers.Add(StartWorker(() => lane.Run(backend!, format, () => session.SourceClock, () => OnDestinationChanged(session, lane))));
 
             Distribute(session, capture, buffer);
         }
@@ -299,6 +312,8 @@ public sealed class DuplicationEngine : IAudioDuplication
         public Session(DuplicationRequest request, DuplicationDestination[] destinations, CancellationToken externalToken)
         {
             SourceId = request.SourceId;
+            Application = request.Application;
+            OutputIds = destinations.Select(destination => destination.EndpointId).ToHashSet(EndpointComparer);
             Stop = CancellationTokenSource.CreateLinkedTokenSource(externalToken);
             Token = Stop.Token;
             var settings = DuplicationLatencySettings.For(request.LatencyProfile);
@@ -313,6 +328,8 @@ public sealed class DuplicationEngine : IAudioDuplication
         }
 
         public string SourceId { get; }
+        public ProcessLoopbackIdentity? Application { get; }
+        public IReadOnlySet<string> OutputIds { get; }
         public CancellationTokenSource Stop { get; }
         public CancellationToken Token { get; }
         public DuplicationRenderLane[] Lanes { get; }
