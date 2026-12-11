@@ -126,6 +126,10 @@
                 <Button Content="{Binding Home}" Command="{Binding OpenHome}" />
                 <Button Content="{Binding MixerLabel}" Command="{Binding OpenMixer}" />
                 <Button Content="{Binding DuplicationLabel}" Command="{Binding OpenDuplication}" />
+                <Button Content="{Binding MicrophoneLabel}" Command="{Binding OpenMicrophone}" />
+                <TextBlock Text="{Binding Microphone.Status}" Margin="0,8,0,8" TextWrapping="Wrap"
+                           Foreground="{DynamicResource AccentBrush}" FontWeight="Bold" AutomationProperties.LiveSetting="Polite"
+                           Visibility="{Binding Microphone.ShowActivity, Converter={StaticResource BooleanVisibility}}" />
                 <Button Content="{Binding Settings}" Command="{Binding OpenSettings}" />
             </StackPanel>
         </Border>
@@ -219,6 +223,8 @@
                 <ContentControl Visibility="{Binding ShowMixer, Converter={StaticResource BooleanVisibility}}">
                     <local:MixerView x:Name="MixerScreen" DataContext="{Binding Mixer}" />
                 </ContentControl>
+                <local:MicrophoneView DataContext="{Binding Microphone}"
+                    Visibility="{Binding DataContext.ShowMicrophone, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanVisibility}}" />
                 <local:DuplicationView DataContext="{Binding Duplication}"
                     Visibility="{Binding DataContext.ShowDuplication, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanVisibility}}" />
                 <Border Visibility="{Binding ShowSettings, Converter={StaticResource BooleanVisibility}}"

@@ -1,0 +1,159 @@
+using System.Buffers.Binary;
+using System.Diagnostics;
+using AudioControl.Core;
+
+namespace AudioControl.Audio;
+
+internal readonly record struct MicrophonePacket(int Frames, int Bytes, bool Silent = false,
+    bool Discontinuity = false, int Occupied = 0);
+
+internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity)
+{
+    private readonly double scale = Math.ScaleB(1, 1 - format.ValidBits);
+    private readonly MicrophoneProcessingChain chain = new(format.SampleRate, format.Channels);
+    private Levels input;
+    private Levels output;
+    private long samples;
+    private int occupied;
+    private double processingMilliseconds;
+    private bool activityEvaluated;
+    private bool activityDetected;
+    private double reductionGain = 1;
+
+    public long Received { get; private set; }
+    public long Dropped { get; private set; }
+    public long Discontinuities { get; private set; }
+
+    public void Measure(ReadOnlySpan<byte> buffer, MicrophonePacket packet, MicrophoneProcessingSettings? settings = null)
+    {
+        if (packet.Frames <= 0)
+            return;
+
+        settings ??= MicrophoneProcessingSettings.Default;
+        var start = Stopwatch.GetTimestamp();
+        Received += packet.Frames;
+        if (packet.Discontinuity)
+        {
+            Discontinuities++;
+            ResetHistory();
+        }
+        occupied = Math.Max(occupied, Math.Clamp(packet.Occupied, 0, capacity));
+
+        if (packet.Frames > capacity || (!packet.Silent &&
+            (packet.Bytes != packet.Frames * format.FrameBytes || packet.Bytes > buffer.Length)))
+        {
+            Dropped += packet.Frames;
+            ResetHistory();
+            return;
+        }
+
+        chain.Configure(settings);
+        activityEvaluated = settings.HasActivity;
+        if (settings.HasEffects || settings.HasActivity)
+            MeasureProcessed(buffer, packet, settings.HasEffects);
+        else if (!packet.Silent)
+        {
+            var stride = format.Bits / 8;
+            var positiveFullScale = format.Float ? 1 : 1 - scale;
+            Levels bypass = default;
+            for (var offset = 0; offset < packet.Bytes; offset += stride)
+                bypass.Add(Decode(buffer.Slice(offset, stride)), positiveFullScale);
+            input.Merge(bypass);
+            output.Merge(bypass);
+        }
+
+        activityDetected = chain.ActivityDetected;
+        samples += (long)packet.Frames * format.Channels;
+        processingMilliseconds += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+    }
+
+    private void MeasureProcessed(ReadOnlySpan<byte> buffer, MicrophonePacket packet, bool effectsEnabled)
+    {
+        Span<double> frame = stackalloc double[2];
+        frame = frame[..format.Channels];
+        var stride = format.Bits / 8;
+        var offset = 0;
+        var positiveFullScale = format.Float ? 1 : 1 - scale;
+        var outputFullScale = effectsEnabled ? 1 : positiveFullScale;
+        for (var index = 0; index < packet.Frames; index++)
+        {
+            for (var channel = 0; channel < frame.Length; channel++)
+            {
+                var value = packet.Silent ? 0 : Decode(buffer.Slice(offset, stride));
+                offset += stride;
+                frame[channel] = value;
+                input.Add(value, positiveFullScale);
+            }
+
+            chain.Process(frame);
+            reductionGain = Math.Min(reductionGain, chain.ReductionGain);
+            foreach (var value in frame)
+                output.Add(value, outputFullScale);
+        }
+        frame.Clear();
+    }
+
+    private void ResetHistory()
+    {
+        chain.Reset();
+        activityDetected = false;
+    }
+
+    private double Decode(ReadOnlySpan<byte> sample)
+    {
+        if (format.Float)
+        {
+            var value = BinaryPrimitives.ReadSingleLittleEndian(sample);
+            return float.IsFinite(value) ? value : 0;
+        }
+
+        int valueInContainer = format.Bits switch
+        {
+            16 => BinaryPrimitives.ReadInt16LittleEndian(sample),
+            24 => (sample[0] | sample[1] << 8 | sample[2] << 16) << 8 >> 8,
+            _ => BinaryPrimitives.ReadInt32LittleEndian(sample)
+        };
+        var valid = valueInContainer >> (format.Bits - format.ValidBits);
+        return valid * scale;
+    }
+
+    public MicrophoneSnapshot Publish(MicrophoneSnapshot snapshot, TimeSpan elapsed)
+    {
+        var result = snapshot with
+        {
+            Elapsed = elapsed, Rms = input.Rms(samples), Peak = input.Peak, Clipped = input.Clipped,
+            Received = Received, Dropped = Dropped, Discontinuities = Discontinuities,
+            Occupied = occupied, Capacity = capacity, ProcessingMilliseconds = processingMilliseconds,
+            Processing = new(output.Rms(samples), output.Peak, output.Clipped, activityEvaluated,
+                activityDetected, reductionGain < 1 ? -20 * Math.Log10(reductionGain) : 0)
+        };
+        input = output = default;
+        processingMilliseconds = 0;
+        reductionGain = 1;
+        samples = occupied = 0;
+        return result;
+    }
+
+    private struct Levels
+    {
+        private double sumSquares;
+        public double Peak { get; private set; }
+        public bool Clipped { get; private set; }
+
+        public void Add(double value, double positiveFullScale)
+        {
+            Clipped |= value <= -1 || value >= positiveFullScale;
+            Peak = Math.Max(Peak, Math.Abs(value));
+            sumSquares += value * value;
+        }
+
+        public void Merge(Levels values)
+        {
+            sumSquares += values.sumSquares;
+            Peak = Math.Max(Peak, values.Peak);
+            Clipped |= values.Clipped;
+        }
+
+        public readonly double Rms(long count) => count == 0 ? 0 : Math.Sqrt(sumSquares / count);
+    }
+}

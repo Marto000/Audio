@@ -27,3 +27,7 @@ Los mandos de 3C ajustan exclusivamente la amplitud de las copias en memoria. El
 Las pruebas usan directorios temporales con nombres únicos. Antes de distribuir, revisa los avisos de licencia, el resultado de auditoría de NuGet y qué datos añade cada fase.
 
 3F conserva el mutex después de una cancelación, un bloqueo o una activación tardía hasta la liberación. La suspensión y la reanudación cancelan cualquier sesión anterior. Las copias mantienen sus límites de PCM y ganancia por salida. Los diagnósticos de duplicación se limitan a estados, operaciones y códigos, con una cola de 32 entradas y dos generaciones de archivo de hasta 256 KiB. No se incluyen muestras PCM, PID, nombres de proceso ni endpoints. [Modelo de recuperación y diagnóstico](AUDIO_RESILIENCE.md)
+
+## Micrófono en 4A
+
+La captura exige el argumento experimental, una selección y una acción manual. El indicador se mantiene durante la captura y la liberación. La suspensión y el cierre solicitan parada. El PCM ocupa un solo búfer transitorio acotado y se limpia sin grabarse ni reproducirse. Los agregados y códigos de captura son volátiles. La sección carece de acceso a red, control de sonido del sistema y biometría. [Estados y privacidad](MICROPHONE_CAPTURE.md#estados-recuperación-y-privacidad)

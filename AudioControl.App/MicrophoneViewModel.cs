@@ -1,0 +1,227 @@
+using System.ComponentModel;
+using System.Windows.Threading;
+using AudioControl.Core;
+
+namespace AudioControl.App;
+
+internal sealed class MicrophoneViewModel : INotifyPropertyChanged
+{
+    private readonly IMicrophoneCapture? engine;
+    private readonly Func<string, string> translate;
+    private readonly IMicrophoneProcessingControl? processing;
+    private readonly DispatcherTimer timer;
+    private MicrophoneSnapshot snapshot;
+    private Endpoint? selected;
+    private bool inventoryAvailable;
+    private AudioDeviceSnapshot? lastInventory;
+
+    public MicrophoneViewModel(IMicrophoneCapture? engine, Func<string, string> translate, Dispatcher dispatcher)
+    {
+        this.engine = engine;
+        this.translate = translate;
+        processing = engine as IMicrophoneProcessingControl;
+        Effects = BuildEffects();
+        ResetEffects = new UiCommand(ResetProcessing, () => CanProcess);
+        Start = new UiCommand(StartCapture, () => CanSelect && inventoryAvailable && engine?.Enabled == true && selected?.State == AudioDeviceState.Active);
+        Stop = new UiCommand(() => { engine?.Stop(); Refresh(); },
+            () => snapshot.State is MicrophoneState.Preparing or MicrophoneState.Capturing);
+        timer = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = TimeSpan.FromMilliseconds(100) };
+        timer.Tick += (_, _) => Refresh();
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public UiCommand Start { get; }
+    public UiCommand Stop { get; }
+    public UiCommand ResetEffects { get; }
+    public IReadOnlyList<MicrophoneEffectOption> Effects { get; }
+    public bool CanProcess => engine?.Enabled == true && processing is not null;
+    public string EffectsLabel => translate("MicrophoneEffects");
+    public string ResetEffectsLabel => translate("MicrophoneResetEffects");
+    public string OutputLabel => translate("MicrophoneOutputLevel");
+    public double OutputPeak => Math.Min(1, snapshot.Processing.OutputPeak);
+    public string OutputLevels => string.Format(translate("MicrophoneLevels"),
+        Dbfs(snapshot.Processing.OutputRms), Dbfs(snapshot.Processing.OutputPeak));
+    public string ActivityStatus => !snapshot.Processing.ActivityEvaluated ? "" : translate(snapshot.Processing.ActivityDetected
+        ? "MicrophoneActivityDetected" : "MicrophoneActivityQuiet");
+    public string Reduction => snapshot.Processing.GainReductionDb <= 0 ? "" :
+        string.Format(translate("MicrophoneReduction"), snapshot.Processing.GainReductionDb);
+    public string OutputSaturation => snapshot.Processing.OutputClipped ? translate("MicrophoneOutputClipped") : "";
+    public IReadOnlyList<Endpoint> Endpoints { get; private set; } = [];
+    public Endpoint? Selected
+    {
+        get => selected;
+        set
+        {
+            if (!CanSelect || selected == value)
+                return;
+            selected = value;
+            Notify(nameof(Selected));
+            Notify(nameof(Availability));
+            Start.UpdateAvailability();
+        }
+    }
+
+    public bool CanSelect => !snapshot.ResourcesInUse;
+    public bool ShowActivity => snapshot.ResourcesInUse;
+    public double Peak => Math.Min(1, snapshot.Peak);
+    public string SelectorLabel => translate("MicrophoneSelector");
+    public string StartLabel => translate("MicrophoneStart");
+    public string StopLabel => translate("MicrophoneStop");
+    public string LevelLabel => translate("MicrophoneLevel");
+    public string DetailsLabel => translate("DuplicationProfessionalDetails");
+    public string Status => translate("MicrophoneState" + snapshot.State);
+    public string Availability => translate(!inventoryAvailable ? "MicrophoneInventoryUnavailable" :
+        selected is null ? "MicrophoneSelect" : "MicrophoneEndpoint" + selected.State);
+    public string Guidance => engine?.Enabled == true || snapshot.Error == MicrophoneError.PowerNotificationsUnavailable
+        ? "" : translate("MicrophoneValidationDisabled");
+    public string Error => snapshot.Error == MicrophoneError.None ? "" : translate("MicrophoneError" + snapshot.Error);
+    public string Saturation => snapshot.Clipped ? translate("MicrophoneClipped") : "";
+    public string Format => snapshot.Format is { } format
+        ? string.Format(translate("MicrophoneFormat"), format.SampleRate, format.Channels,
+            format.Float ? "Float" : "PCM", format.Bits, format.ValidBits)
+        : translate("MicrophoneFormatUnknown");
+    public string Levels => string.Format(translate("MicrophoneLevels"), Dbfs(snapshot.Rms), Dbfs(snapshot.Peak));
+    public string Details => string.Format(translate("MicrophoneDetails"), snapshot.Elapsed.TotalSeconds,
+        snapshot.Received, snapshot.Dropped, snapshot.Discontinuities, snapshot.Occupied, snapshot.Capacity,
+        snapshot.ProcessingMilliseconds, snapshot.Error, unchecked((uint)snapshot.Code));
+
+    private static double Dbfs(double linear) => linear > 0 ? 20 * Math.Log10(linear) : double.NegativeInfinity;
+
+    public void SetEndpoints(AudioDeviceSnapshot inventory)
+    {
+        lastInventory = inventory;
+        inventoryAvailable = (inventory.Issues & AudioReadIssues.Unavailable) == 0;
+        var id = selected?.Id;
+        var items = inventory.Devices.Where(device => device.Direction == AudioDirection.Input)
+            .Select(device => new Endpoint(device.Id, device.Name ?? translate("MicrophoneUnnamed"), device.State)).ToArray();
+        if (!Endpoints.SequenceEqual(items))
+        {
+            Endpoints = items;
+            Notify(nameof(Endpoints));
+            selected = items.FirstOrDefault(item => StringComparer.OrdinalIgnoreCase.Equals(item.Id, id));
+            Notify(nameof(Selected));
+        }
+        Notify(nameof(Availability));
+        Start.UpdateAvailability();
+    }
+
+    public void UpdateLanguage()
+    {
+        if (lastInventory is not null)
+            SetEndpoints(lastInventory);
+        foreach (var effect in Effects)
+            effect.Refresh();
+        Notify(null);
+    }
+
+    public Task CloseAsync()
+    {
+        var close = engine?.CloseAsync() ?? Task.CompletedTask;
+        Refresh();
+        return close;
+    }
+
+    private void StartCapture()
+    {
+        _ = engine?.Start(selected?.Id);
+        Refresh();
+    }
+
+    internal void Refresh()
+    {
+        var previous = snapshot;
+        snapshot = engine?.Snapshot ?? default;
+        if (snapshot.ResourcesInUse)
+            timer.Start();
+        else
+            timer.Stop();
+        if (previous == snapshot)
+            return;
+
+        if (previous.State != snapshot.State)
+        {
+            Notify(nameof(Status));
+            Notify(nameof(CanSelect));
+            Notify(nameof(ShowActivity));
+            Start.UpdateAvailability();
+            Stop.UpdateAvailability();
+        }
+        if (previous.Error != snapshot.Error)
+        {
+            Notify(nameof(Error));
+            Notify(nameof(Guidance));
+            Notify(nameof(CanProcess));
+            ResetEffects.UpdateAvailability();
+        }
+        if (previous.Format != snapshot.Format)
+            Notify(nameof(Format));
+        if (previous.Clipped != snapshot.Clipped)
+            Notify(nameof(Saturation));
+        Notify(nameof(Peak));
+        Notify(nameof(Levels));
+        Notify(nameof(Details));
+        if (previous.Processing != snapshot.Processing)
+        {
+            Notify(nameof(OutputPeak));
+            Notify(nameof(OutputLevels));
+            Notify(nameof(ActivityStatus));
+            Notify(nameof(Reduction));
+            Notify(nameof(OutputSaturation));
+        }
+    }
+
+    private MicrophoneProcessingSettings Settings => processing?.ProcessingSettings ?? MicrophoneProcessingSettings.Default;
+
+    private void ResetProcessing()
+    {
+        processing?.UpdateProcessing(MicrophoneProcessingSettings.Default);
+        foreach (var effect in Effects)
+            effect.Refresh();
+    }
+
+    private IReadOnlyList<MicrophoneEffectOption> BuildEffects()
+    {
+        MicrophoneEffectOption Effect(string key, Func<MicrophoneProcessingSettings, bool> read,
+            Func<MicrophoneProcessingSettings, bool, MicrophoneProcessingSettings> write, params MicrophoneParameter[] parameters)
+            => new(() => translate(key), () => read(Settings), value => processing?.UpdateProcessing(write(Settings, value)), parameters);
+
+        MicrophoneParameter Parameter(string key, string unit, double min, double max, double step,
+            Func<MicrophoneProcessingSettings, double> read, Func<MicrophoneProcessingSettings, double, MicrophoneProcessingSettings> write)
+            => new(() => translate(key), () => translate(unit), () => read(Settings),
+                value => processing?.UpdateProcessing(write(Settings, value)), min, max, step);
+
+        return
+        [
+            Effect("MicrophoneNoise", s => s.NoiseReductionEnabled, (s, v) => s with { NoiseReductionEnabled = v },
+                Parameter("MicrophoneIntensity", "MicrophonePercent", 0, 100, 5,
+                    s => s.NoiseIntensity * 100, (s, v) => s with { NoiseIntensity = v / 100 })),
+            new(() => translate("MicrophoneActivity"), () => Settings.ActivityEnabled,
+                value => processing?.UpdateProcessing(Settings with { ActivityEnabled = value }),
+                [Parameter("MicrophoneThreshold", "MicrophoneDbfs", -65, -20, 1,
+                    s => s.ActivityThresholdDb, (s, v) => s with { ActivityThresholdDb = v })], parametersAlwaysVisible: true),
+            Effect("MicrophoneGate", s => s.GateEnabled, (s, v) => s with { GateEnabled = v }),
+            Effect("MicrophoneManualGain", s => s.ManualGainEnabled, (s, v) => s with { ManualGainEnabled = v },
+                Parameter("MicrophoneGain", "MicrophoneDb", -18, 18, 1,
+                    s => s.ManualGainDb, (s, v) => s with { ManualGainDb = v })),
+            Effect("MicrophoneAutoGain", s => s.AutoGainEnabled, (s, v) => s with { AutoGainEnabled = v },
+                Parameter("MicrophoneTarget", "MicrophoneDbfs", -36, -12, 1,
+                    s => s.AutoTargetDb, (s, v) => s with { AutoTargetDb = v })),
+            Effect("MicrophoneCompressor", s => s.CompressorEnabled, (s, v) => s with { CompressorEnabled = v },
+                Parameter("MicrophoneThreshold", "MicrophoneDbfs", -48, -6, 1,
+                    s => s.CompressorThresholdDb, (s, v) => s with { CompressorThresholdDb = v }),
+                Parameter("MicrophoneRatio", "MicrophoneRatioValue", 1, 10, 0.5,
+                    s => s.CompressorRatio, (s, v) => s with { CompressorRatio = v }),
+                Parameter("MicrophoneAttack", "MicrophoneMs", 2, 100, 1,
+                    s => s.AttackMs, (s, v) => s with { AttackMs = v }),
+                Parameter("MicrophoneRelease", "MicrophoneMs", 40, 1000, 5,
+                    s => s.ReleaseMs, (s, v) => s with { ReleaseMs = v })),
+            Effect("MicrophoneLimiter", s => s.LimiterEnabled, (s, v) => s with { LimiterEnabled = v },
+                Parameter("MicrophoneCeiling", "MicrophoneDbfs", -12, -0.1, 0.1,
+                    s => s.LimiterCeilingDb, (s, v) => s with { LimiterCeilingDb = v }))
+        ];
+    }
+
+    private void Notify(string? property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
+
+    public sealed record Endpoint(string Id, string Name, AudioDeviceState State);
+}

@@ -1,0 +1,53 @@
+namespace AudioControl.Core;
+
+public sealed record MicrophoneProcessingSettings
+{
+    public static MicrophoneProcessingSettings Default { get; } = new();
+
+    public bool NoiseReductionEnabled { get; init; }
+    public double NoiseIntensity { get; init; } = 0.6;
+    public bool ActivityEnabled { get; init; }
+    public bool GateEnabled { get; init; }
+    public double ActivityThresholdDb { get; init; } = -44;
+    public bool ManualGainEnabled { get; init; }
+    public double ManualGainDb { get; init; }
+    public bool AutoGainEnabled { get; init; }
+    public double AutoTargetDb { get; init; } = -24;
+    public bool CompressorEnabled { get; init; }
+    public double CompressorThresholdDb { get; init; } = -18;
+    public double CompressorRatio { get; init; } = 3;
+    public double AttackMs { get; init; } = 10;
+    public double ReleaseMs { get; init; } = 150;
+    public bool LimiterEnabled { get; init; }
+    public double LimiterCeilingDb { get; init; } = -1;
+
+    public bool HasActivity => ActivityEnabled || GateEnabled;
+    public bool HasDynamics => ManualGainEnabled || AutoGainEnabled || CompressorEnabled || LimiterEnabled;
+    public bool HasEffects => NoiseReductionEnabled || GateEnabled || HasDynamics;
+
+    public MicrophoneProcessingSettings Normalize() => this with
+    {
+        NoiseIntensity = Clamp(NoiseIntensity, 0, 1, Default.NoiseIntensity),
+        ActivityThresholdDb = Clamp(ActivityThresholdDb, -65, -20, Default.ActivityThresholdDb),
+        ManualGainDb = Clamp(ManualGainDb, -18, 18, Default.ManualGainDb),
+        AutoTargetDb = Clamp(AutoTargetDb, -36, -12, Default.AutoTargetDb),
+        CompressorThresholdDb = Clamp(CompressorThresholdDb, -48, -6, Default.CompressorThresholdDb),
+        CompressorRatio = Clamp(CompressorRatio, 1, 10, Default.CompressorRatio),
+        AttackMs = Clamp(AttackMs, 2, 100, Default.AttackMs),
+        ReleaseMs = Clamp(ReleaseMs, 40, 1000, Default.ReleaseMs),
+        LimiterCeilingDb = Clamp(LimiterCeilingDb, -12, -0.1, Default.LimiterCeilingDb)
+    };
+
+    private static double Clamp(double value, double minimum, double maximum, double fallback) =>
+        double.IsFinite(value) ? Math.Clamp(value, minimum, maximum) : fallback;
+}
+
+public readonly record struct MicrophoneProcessingMetrics(
+    double OutputRms, double OutputPeak, bool OutputClipped,
+    bool ActivityEvaluated, bool ActivityDetected, double GainReductionDb);
+
+public interface IMicrophoneProcessingControl
+{
+    MicrophoneProcessingSettings ProcessingSettings { get; }
+    void UpdateProcessing(MicrophoneProcessingSettings settings);
+}

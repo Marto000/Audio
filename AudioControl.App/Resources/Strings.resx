@@ -268,4 +268,71 @@ Máximo declarado WASAPI {9} ms · Procesamiento PCM, últimos bloques {10:F3} m
   <data name="DuplicationFailureAccessDenied" xml:space="preserve"><value>Windows denegó el acceso al origen o al destino.</value></data>
   <data name="DuplicationFailureSystemSuspended" xml:space="preserve"><value>La sesión de audio se interrumpió por la suspensión del equipo.</value></data>
   <data name="DuplicationFailureClosed" xml:space="preserve"><value>AudioControl se está cerrando.</value></data>
+  <data name="MicrophoneSelector" xml:space="preserve"><value>Micrófono de captura</value></data>
+  <data name="MicrophoneStart" xml:space="preserve"><value>Iniciar captura</value></data>
+  <data name="MicrophoneStop" xml:space="preserve"><value>Detener captura</value></data>
+  <data name="MicrophoneLevel" xml:space="preserve"><value>Entrada del micrófono</value></data>
+  <data name="MicrophoneInventoryUnavailable" xml:space="preserve"><value>Inventario de micrófonos no disponible.</value></data>
+  <data name="MicrophoneSelect" xml:space="preserve"><value>Selecciona un micrófono.</value></data>
+  <data name="MicrophoneUnnamed" xml:space="preserve"><value>Micrófono sin nombre</value></data>
+  <data name="MicrophoneEndpointActive" xml:space="preserve"><value>Dispositivo disponible.</value></data>
+  <data name="MicrophoneEndpointDisabled" xml:space="preserve"><value>Dispositivo deshabilitado.</value></data>
+  <data name="MicrophoneEndpointDisconnected" xml:space="preserve"><value>Dispositivo desconectado.</value></data>
+  <data name="MicrophoneEndpointNotPresent" xml:space="preserve"><value>Dispositivo ausente.</value></data>
+  <data name="MicrophoneEndpointUnknown" xml:space="preserve"><value>Disponibilidad desconocida.</value></data>
+  <data name="MicrophoneValidationDisabled" xml:space="preserve"><value>La captura requiere iniciar AudioControl con --validate-microphone.</value></data>
+  <data name="MicrophoneClipped" xml:space="preserve"><value>Saturación digital detectada</value></data>
+  <data name="MicrophoneFormat" xml:space="preserve"><value>Formato efectivo · {0} Hz · {1} canal(es) · {2} · {3} bits ({4} válidos)</value></data>
+  <data name="MicrophoneFormatUnknown" xml:space="preserve"><value>Formato efectivo pendiente de captura.</value></data>
+  <data name="MicrophoneLevels" xml:space="preserve"><value>RMS {0:F1} dBFS · pico {1:F1} dBFS</value></data>
+  <data name="MicrophoneDetails" xml:space="preserve"><value>{0:F1} s · {1} tramas recibidas · {2} descartadas · {3} discontinuidades
+Paquete máximo en ventana {4}/{5} tramas · análisis {6:F3} ms
+Estado técnico {7} · 0x{8:X8}</value></data>
+  <data name="MicrophoneStateIdle" xml:space="preserve"><value>Micrófono inactivo</value></data>
+  <data name="MicrophoneStatePreparing" xml:space="preserve"><value>Preparando micrófono</value></data>
+  <data name="MicrophoneStateCapturing" xml:space="preserve"><value>Micrófono activo</value></data>
+  <data name="MicrophoneStateStopping" xml:space="preserve"><value>Deteniendo el micrófono</value></data>
+  <data name="MicrophoneStateReleasePending" xml:space="preserve"><value>Micrófono pendiente de liberación</value></data>
+  <data name="MicrophoneStateError" xml:space="preserve"><value>Captura detenida con error</value></data>
+  <data name="MicrophoneErrorBusy" xml:space="preserve"><value>Otra instancia de AudioControl está usando la captura.</value></data>
+  <data name="MicrophoneErrorUnavailable" xml:space="preserve"><value>El micrófono seleccionado ya no está disponible.</value></data>
+  <data name="MicrophoneErrorDisabled" xml:space="preserve"><value>Windows informa que el micrófono está deshabilitado.</value></data>
+  <data name="MicrophoneErrorAccessDenied" xml:space="preserve"><value>Windows denegó el acceso. Revisa los permisos de micrófono.</value></data>
+  <data name="MicrophoneErrorUnsupportedFormat" xml:space="preserve"><value>El formato del micrófono no es compatible.</value></data>
+  <data name="MicrophoneErrorFormatChanged" xml:space="preserve"><value>Cambió el formato o se invalidó el flujo. Vuelve a iniciar manualmente.</value></data>
+  <data name="MicrophoneErrorAudioServiceUnavailable" xml:space="preserve"><value>El servicio de audio no está disponible.</value></data>
+  <data name="MicrophoneErrorInitializationFailed" xml:space="preserve"><value>No se pudo preparar la captura.</value></data>
+  <data name="MicrophoneErrorCaptureFailed" xml:space="preserve"><value>Se interrumpió la captura.</value></data>
+  <data name="MicrophoneErrorReleaseFailed" xml:space="preserve"><value>Windows informó un error al cerrar el flujo.</value></data>
+  <data name="MicrophoneErrorTimedOut" xml:space="preserve"><value>La captura dejó de responder. Espera a que se liberen los recursos.</value></data>
+  <data name="MicrophoneDescription" xml:space="preserve"><value>Captura experimental y medición local de señal.</value></data>
+  <data name="MicrophoneSection" xml:space="preserve"><value>Micrófono</value></data>
+  <data name="MicrophoneErrorPowerNotificationsUnavailable" xml:space="preserve"><value>La captura está deshabilitada porque Windows no ofrece notificaciones de suspensión.</value></data>
+  <data name="MicrophoneEffects" xml:space="preserve"><value>Procesamiento experimental</value></data>
+  <data name="MicrophoneResetEffects" xml:space="preserve"><value>Restablecer efectos</value></data>
+  <data name="MicrophoneOutputLevel" xml:space="preserve"><value>Salida procesada</value></data>
+  <data name="MicrophoneActivityDetected" xml:space="preserve"><value>Actividad estimada por nivel</value></data>
+  <data name="MicrophoneActivityQuiet" xml:space="preserve"><value>Sin actividad estimada</value></data>
+  <data name="MicrophoneReduction" xml:space="preserve"><value>Reducción de ganancia · {0:F1} dB</value></data>
+  <data name="MicrophoneOutputClipped" xml:space="preserve"><value>Saturación digital en la salida</value></data>
+  <data name="MicrophoneNoise" xml:space="preserve"><value>Reducción de ruido estacionario</value></data>
+  <data name="MicrophoneIntensity" xml:space="preserve"><value>Intensidad</value></data>
+  <data name="MicrophonePercent" xml:space="preserve"><value>{0:F0} %</value></data>
+  <data name="MicrophoneActivity" xml:space="preserve"><value>Estimar actividad por nivel</value></data>
+  <data name="MicrophoneGate" xml:space="preserve"><value>Puerta de ruido</value></data>
+  <data name="MicrophoneThreshold" xml:space="preserve"><value>Umbral</value></data>
+  <data name="MicrophoneDbfs" xml:space="preserve"><value>{0:F1} dBFS</value></data>
+  <data name="MicrophoneDb" xml:space="preserve"><value>{0:+0.0;-0.0;0.0} dB</value></data>
+  <data name="MicrophoneManualGain" xml:space="preserve"><value>Ganancia manual</value></data>
+  <data name="MicrophoneGain" xml:space="preserve"><value>Ganancia</value></data>
+  <data name="MicrophoneAutoGain" xml:space="preserve"><value>Ganancia automática</value></data>
+  <data name="MicrophoneTarget" xml:space="preserve"><value>Nivel objetivo</value></data>
+  <data name="MicrophoneCompressor" xml:space="preserve"><value>Compresor</value></data>
+  <data name="MicrophoneRatio" xml:space="preserve"><value>Relación</value></data>
+  <data name="MicrophoneRatioValue" xml:space="preserve"><value>{0:F1}:1</value></data>
+  <data name="MicrophoneAttack" xml:space="preserve"><value>Ataque</value></data>
+  <data name="MicrophoneRelease" xml:space="preserve"><value>Liberación</value></data>
+  <data name="MicrophoneMs" xml:space="preserve"><value>{0:F0} ms</value></data>
+  <data name="MicrophoneLimiter" xml:space="preserve"><value>Limitador digital</value></data>
+  <data name="MicrophoneCeiling" xml:space="preserve"><value>Techo por muestra</value></data>
 </root>

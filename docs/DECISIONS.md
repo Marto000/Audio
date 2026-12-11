@@ -101,3 +101,7 @@ El usuario confirmó la validación física de escritura de 1C. El usuario confi
 ## Recuperación manual y retención de recursos en 3F
 
 Los plazos señalan un bloqueo y cancelan el flujo afectado. La exclusión dura hasta el retorno de los trabajadores y la limpieza del callback de proceso. Los destinos sanos conservan su propio flujo y una sesión parcial se recupera mediante un nuevo inicio explícito. Se eligió mostrar la espera y conservar el seguimiento hasta la liberación, incluso al cerrar la ventana. [Plazos y estados](AUDIO_RESILIENCE.md#estados-y-recuperación)
+
+## Captura y medición de micrófono en 4A
+
+Se usa WASAPI compartido por eventos sobre el endpoint explícito. Se eligieron las interfaces públicas nativas para conservar formato extensible, flags por paquete y propiedad determinista de recursos. Se usa una exclusión distinta de duplicación y se retiene hasta cerrar el flujo. Se mantiene la ruta normal de señal y el formato de mezcla, con una etapa transparente en memoria y sin publicación de muestras. El modo validado requiere orden manual y se deshabilita si no se pueden recibir notificaciones de energía. [Decisión y alternativas](MICROPHONE_RESEARCH.md)

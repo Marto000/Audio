@@ -1,5 +1,21 @@
 # Historial de cambios
 
+## Cierre provisional del bloque 4
+
+- Referencia administrada de cancelación de eco limitada a simulación, con alineación fraccionaria, adaptación, bypass y recuperación. La suite de cierre pasó 406 pruebas, 11 de ellas de 4E. [Prototipo 4E](MICROPHONE_ECHO.md)
+- 4F y 4G se aplazan hasta una revisión estratégica. El único ensayo de salida virtual fue inconcluyente y se conserva como diagnóstico aislado. La salida virtual y el aislamiento de voz objetivo siguen sin integración. La validación física se reserva para la campaña final. [Decisiones 4F–4G](MICROPHONE_4F_4G_RESEARCH.md)
+
+## Cierre provisional de 4A–4D
+
+- Reducción de ruido estacionario, estimación de actividad y puerta, ganancia manual y automática, compresión y limitador por muestra. Visualización bilingüe de niveles de entrada y salida.
+- Validación, auditoría y entrega reproducibles mediante scripts locales. Implementación experimental completada. El propietario confirmó 395 pruebas automatizadas superadas y aplazó la validación física a la campaña final. [Procesamiento](MICROPHONE_PROCESSING.md)
+
+## Fase 4A · captura experimental de micrófono
+
+- Sección Micrófono en español e inglés. Selección de una entrada, captura manual por WASAPI compartido con `--validate-microphone` y medición de señal local.
+- Motor independiente con búfer acotado, exclusión entre instancias de una sesión y parada al suspender o cerrar. Investigación de procesamiento local, licencias y rutas de micrófono virtual.
+- Pasaron 365 pruebas automatizadas. La auditoría externa de NuGet sigue no concluyente. Validación física del propietario pendiente. [Motor y protocolo](MICROPHONE_CAPTURE.md)
+
 ## Fase 3G · cierre provisional
 
 - 3G: validación funcional realizada; cierre provisional con evidencias y pruebas prolongadas pendientes. El propietario comunicó 269 comprobaciones físicas positivas.

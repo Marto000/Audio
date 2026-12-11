@@ -22,7 +22,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public ShellViewModel(IPreferencesStore store, Action<AppTheme> applyTheme, IAudioDeviceMonitor monitor,
         IAudioEndpointControl control, IDefaultAudioDeviceControl defaultControl, IAudioSessionMonitor sessionMonitor,
         Action<string, Exception> report, Dispatcher dispatcher, IApplicationRouting? routing = null, IAudioDuplication? duplication = null,
-        ProcessLoopbackCatalog? processCatalog = null)
+        ProcessLoopbackCatalog? processCatalog = null, IMicrophoneCapture? microphone = null)
     {
         this.store = store;
         this.applyTheme = applyTheme;
@@ -36,6 +36,9 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
         Duplication = new DuplicationViewModel(duplication, Translate, dispatcher, processCatalog);
         Mixer.InventoryChanged += Duplication.SetInventory;
         AudioDevices.SnapshotChanged += Duplication.SetEndpoints;
+        Microphone = new MicrophoneViewModel(microphone, Translate, dispatcher);
+        AudioDevices.SnapshotChanged += Microphone.SetEndpoints;
+        OpenMicrophone = new UiCommand(() => Navigate(Screen.Microphone));
         OpenHome = new UiCommand(() => Navigate(Screen.Home));
         OpenMixer = new UiCommand(() => Navigate(Screen.Mixer));
         OpenDuplication = new UiCommand(() => Navigate(Screen.Duplication));
@@ -51,6 +54,10 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public AudioDevicesViewModel AudioDevices { get; }
     public MixerViewModel Mixer { get; }
     public DuplicationViewModel Duplication { get; }
+    public MicrophoneViewModel Microphone { get; }
+    public ICommand OpenMicrophone { get; }
+    public bool ShowMicrophone => currentScreen == Screen.Microphone;
+    public string MicrophoneLabel => Translate("MicrophoneSection");
     public ICommand OpenHome { get; }
     public ICommand OpenDuplication { get; }
     public ICommand OpenMixer { get; }
@@ -67,9 +74,10 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public string MixerLabel => Translate("Mixer");
     public string Settings => Translate("Settings");
     public string DuplicationLabel => Translate("Duplication");
-    public string Heading => ShowMixer ? MixerLabel : ShowDuplication ? DuplicationLabel : ShowSettings ? Settings : Home;
+    public string Heading => ShowMicrophone ? MicrophoneLabel : ShowMixer ? MixerLabel : ShowDuplication ? DuplicationLabel : ShowSettings ? Settings : Home;
     public string Description => Translate(currentScreen switch
     {
+        Screen.Microphone => "MicrophoneDescription",
         Screen.Mixer => "MixerDescription",
         Screen.Duplication => "DuplicationDescription",
         Screen.Settings => "SettingsDescription",
@@ -115,6 +123,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
                 AudioDevices.Defaults?.UpdateLanguage();
                 Mixer.UpdateLanguage();
                 Duplication.UpdateLanguage();
+                Microphone.UpdateLanguage();
             }
             saveFailed = false;
         }
@@ -128,5 +137,5 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
 
     private void Refresh() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
 
-    private enum Screen { Home, Mixer, Duplication, Settings }
+    private enum Screen { Home, Mixer, Duplication, Microphone, Settings }
 }

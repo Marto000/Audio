@@ -27,6 +27,19 @@ En **Preferencias** puedes cambiar el idioma (español o inglés) y el tema (cla
 
 ## Verificación
 
+Los scripts PowerShell están en [scripts](scripts). Ejecútalos con la política de ejecución de tu entorno.
+
+```powershell
+.\scripts\validar.ps1
+.\scripts\validar.ps1 -Filtro 'FullyQualifiedName~Microphone'
+.\scripts\auditar.ps1
+.\scripts\entrega.ps1
+```
+
+La auditoría devuelve 0 si concluye sin hallazgos, 2 si detecta vulnerabilidades y 3 si la cobertura es no concluyente. `entrega.ps1` verifica el parche conjunto y el HEAD esperado por defecto. El propietario puede añadir `-Preparar` para preparar el índice, `-Commit` para crear el commit local o `-Publicar` para publicar una entrega local verificada. La publicación y el commit son acciones explícitas.
+
+La integración continua en un repositorio privado queda pendiente de verificar el saldo incluido y el freno de gasto de la cuenta. GitHub Free publica 12 USD mensuales de cómputo incluido y 0,010 USD por minuto para Windows x64 básico (hasta 1.200 min si todo el saldo se dedica a ese runner), con 500 MB de artefactos y 10 GB de caché por repositorio. La validación local funciona sin esa configuración. [Facturación](https://docs.github.com/en/billing/concepts/product-billing/github-actions) · [Límites de gasto](https://docs.github.com/en/billing/how-tos/set-up-budgets)
+
 Las pruebas de `dotnet test` ejercitan la monitorización y las escrituras con servicios simulados, incluidos los enlaces de las tarjetas WPF. La ejecución automática en hardware real se limita al arranque, la navegación y la observación.
 
 ### Prueba manual con hardware
@@ -204,6 +217,12 @@ Si falla una salida, las copias sanas siguen funcionando y cada fila muestra su 
 
 3E pasó 306 pruebas con PCM sintético y el propietario confirmó la auditoría externa de NuGet de los seis proyectos sin vulnerabilidades detectadas. 3F pasó 326 pruebas, incluidas las de resistencia con 100 ciclos por combinación de origen y número de destinos. La verificación de cierre contrastó los seis proyectos con la caché oficial de NuGet y no detectó coincidencias con los avisos disponibles. El propietario comunicó 269 comprobaciones físicas positivas en 3G. El cierre es provisional y la aceptación definitiva del bloque y el lanzamiento comercial siguen sujetos a los requisitos pendientes de sincronización, recuperación, rendimiento y estabilidad prolongada. [Registro del cierre provisional de 3G](docs/BLOCK_3_VALIDATION.md#registro-del-cierre-provisional-de-3g)
 
+## Micrófono experimental
+
+El bloque 4 tiene cierre provisional. El procesamiento se aplica experimentalmente al audio de captura en memoria para medir la señal procesada. La cancelación de eco queda en simulación. La salida virtual y el aislamiento de voz objetivo quedan aplazados hasta una revisión estratégica. La validación física queda para la campaña final.
+
+La sección **Micrófono** presenta el inventario en el arranque normal. Para la validación del propietario, inicia AudioControl con `--validate-microphone`, selecciona una entrada y pulsa **Iniciar captura**. La aplicación mide entrada y salida, saturación y actividad estimada. Los efectos de ruido, puerta y dinámica parten desactivados y operan solo en memoria. [Procesamiento](docs/MICROPHONE_PROCESSING.md) La activación es independiente de `--validate-duplication` y de `--disable-routing`. [Activación y protocolo físico](docs/MICROPHONE_CAPTURE.md)
+
 ## Documentación
 
 - [Arquitectura](docs/ARCHITECTURE.md)
@@ -219,3 +238,5 @@ Si falla una salida, las copias sanas siguen funcionando y cada fila muestra su 
 - [Duplicación por aplicación](docs/APPLICATION_AUDIO_DUPLICATION.md)
 - [Estabilidad y recuperación de la duplicación](docs/AUDIO_RESILIENCE.md)
 - [Validación física del bloque 3](docs/BLOCK_3_VALIDATION.md)
+- [Investigación de micrófono](docs/MICROPHONE_RESEARCH.md)
+- [Motor de captura de micrófono](docs/MICROPHONE_CAPTURE.md)

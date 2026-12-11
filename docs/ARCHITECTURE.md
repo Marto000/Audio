@@ -107,3 +107,9 @@ El almacén escribe un temporal en el mismo directorio, vacía el flujo y reempl
 ## Supervisión de duplicación en 3F
 
 Core expone instantáneas de estado, motivo, fallo y disponibilidad de inicio. Audio serializa el ciclo de vida, aísla los trabajadores de render y conserva el mutex mientras haya trabajo nativo pendiente. App recibe las notificaciones de energía y usa MVVM para mostrar la recuperación. Infrastructure rota los diagnósticos técnicos que recibe a través de una cola acotada. [Arquitectura de recuperación](AUDIO_RESILIENCE.md)
+
+## Captura de micrófono en 4A
+
+Core define la captura, el formato, los estados y las métricas. Audio mantiene un trabajador WASAPI compartido por eventos, un búfer de un paquete y exclusión propia por sesión de Windows. La etapa de medición es transparente. App usa las instantáneas de inventario existentes y muestra métricas sin recibir PCM. La separación del adaptador y del supervisor permite simular la captura y coexistir con el motor de duplicación. [Arquitectura de micrófono](MICROPHONE_CAPTURE.md)
+
+4B–4D incorporan una cadena administrada propiedad del trabajador, con un snapshot de parámetros por paquete, estado local por etapa y resultados de entrada y salida independientes. El camino de captura y el formato de mezcla de 4A se conservan. [Orden y métricas de procesamiento](MICROPHONE_PROCESSING.md)

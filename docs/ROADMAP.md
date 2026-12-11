@@ -18,8 +18,17 @@
 | 3E | Duplicación por árbol de una aplicación de identidad verificada. Pruebas simuladas y validación física en 3G |
 | 3F | Cierre técnico verificado. Supervisión de trabajadores, aislamiento de fallos y recuperación manual. Resultados físicos en el registro de 3G |
 | 3G | 3G: validación funcional realizada; cierre provisional con evidencias y pruebas prolongadas pendientes. |
-| 4 (propuesta) | Procesamiento de micrófono, reducción de ruido mediante IA, detección vocal, cancelación de eco y estudio de integración con un micrófono virtual. Pendiente de aprobación |
+| 4A | Captura experimental WASAPI compartida completada |
+| 4B | Reducción de ruido estacionario mediante DSP administrado, implementada |
+| 4C | Estimación de actividad por energía y puerta de ruido, implementadas |
+| 4D | Ganancia, compresión y limitación por muestra implementadas. 4A–4D superó la validación automatizada. Validación física aplazada a la campaña final |
+| 4E | Referencia administrada de cancelación de eco en simulación. Integración con hardware pendiente de autorización |
+| 4F | Aplazada hasta revisión estratégica. Ensayo con el par de Steam inconcluyente. Salida virtual sin integrar |
+| 4G | Aplazada hasta revisión estratégica. Estudio de aislamiento de voz objetivo conservado |
+| 4H | Campaña de validación física. Aplazada hasta la fase final |
 | 5 | Perfiles, atajos, bandeja e inicio automático |
+
+El bloque 4 queda cerrado provisionalmente con procesamiento de micrófono experimental y validación física aplazada. El siguiente bloque independiente es el 5.
 
 Cada fase del bloque 3 incluye pruebas automatizadas. La aceptación definitiva del bloque 3 y el lanzamiento comercial requieren resolver los pendientes de G, J, M y N. Por decisión del propietario, las pruebas prolongadas se realizarán en la fase final del desarrollo. Una comprobación física intermedia requiere una necesidad de viabilidad y la autorización del propietario. [Registro de validación del bloque 3](BLOCK_3_VALIDATION.md)
 

@@ -20,10 +20,13 @@ if (args is ["--open-settings"])
     }
 }
 
+if (args is ["--probe-virtual-microphone"])
+    return VirtualMicrophoneProbe.Run();
+
 var verbose = args is ["--query", "--verbose"];
 if (args.Length != 0 && args is not ["--query"] && !verbose)
 {
-    Console.Error.WriteLine("AudioControl.RoutingProbe [--query [--verbose] | --open-settings]");
+    Console.Error.WriteLine("AudioControl.RoutingProbe [--query [--verbose] | --open-settings | --probe-virtual-microphone]");
     return 2;
 }
 
