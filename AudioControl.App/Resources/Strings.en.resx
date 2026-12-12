@@ -110,7 +110,7 @@
   <data name="MixerSilent" xml:space="preserve"><value>No signal detected</value></data>
   <data name="MixerNoMeter" xml:space="preserve"><value>Meter unavailable</value></data>
   <data name="MixerCount" xml:space="preserve"><value>{0} sessions</value></data>
-  <data name="MixerReset100" xml:space="preserve"><value>Set to 100%</value></data>
+  <data name="MixerReset100" xml:space="preserve"><value>Set to {0}%</value></data>
   <data name="MixerSessionDetails" xml:space="preserve"><value>Session details</value></data>
   <data name="MixerWritePending" xml:space="preserve"><value>Applying…</value></data>
   <data name="MixerWriteSummary" xml:space="preserve"><value>Windows confirmed {0} of {1} session changes.</value></data>
@@ -249,7 +249,7 @@ WASAPI reported maximum {9} ms · PCM processing, latest blocks {10:F3} ms</valu
   <data name="DuplicationPartial" xml:space="preserve"><value>Some copies are running</value></data>
   <data name="DuplicationInterventionRequired" xml:space="preserve"><value>Shutdown pending</value></data>
   <data name="DuplicationRestart" xml:space="preserve"><value>Start again</value></data>
-  <data name="DuplicationProfessionalDetails" xml:space="preserve"><value>Professional details</value></data>
+  <data name="DuplicationProfessionalDetails" xml:space="preserve"><value>Technical details</value></data>
   <data name="DuplicationWaitForRelease" xml:space="preserve"><value>Wait for Windows to release the audio. If the wait persists, close applications using the output or restart Windows manually.</value></data>
   <data name="DuplicationWaitForResume" xml:space="preserve"><value>Wait for Windows to resume.</value></data>
   <data name="DuplicationPartialAction" xml:space="preserve"><value>Other copies can continue playing. To recover an output, stop all copies, check the outputs, and start again.</value></data>
@@ -365,4 +365,48 @@ Technical status {7} · 0x{8:X8}</value></data>
   <data name="StartupError" xml:space="preserve"><value>Could not read or change automatic startup.</value></data>
   <data name="StartupOn" xml:space="preserve"><value>Enabled for this user.</value></data>
   <data name="StartupOff" xml:space="preserve"><value>Disabled.</value></data>
+  <data name="ShellAutomatic" xml:space="preserve"><value>Use Windows theme</value></data>
+  <data name="ShellFullLabel" xml:space="preserve"><value>Full</value></data>
+  <data name="ShellCompactLabel" xml:space="preserve"><value>Compact</value></data>
+  <data name="ShellUltraLabel" xml:space="preserve"><value>Ultra-compact</value></data>
+  <data name="ShellSidebarLabel" xml:space="preserve"><value>Sidebar</value></data>
+  <data name="ShellProfessionalLabel" xml:space="preserve"><value>Professional mode</value></data>
+  <data name="ShellBasicLabel" xml:space="preserve"><value>Basic mode</value></data>
+  <data name="ShellTopLabel" xml:space="preserve"><value>Always on top</value></data>
+  <data name="ShellResetLabel" xml:space="preserve"><value>Reset appearance</value></data>
+  <data name="ShellResetHint" xml:space="preserve"><value>Resets theme, window, mode, aliases, icons, favorites, order and visibility. Keeps language, profiles and audio settings.</value></data>
+  <data name="ShellLockLabel" xml:space="preserve"><value>Lock volume</value></data>
+  <data name="ShellLimitLabel" xml:space="preserve"><value>Maximum volume (%)</value></data>
+  <data name="ShellPolicyHint" xml:space="preserve"><value>Only affects AudioControl actions. When locked, profiles and shortcuts skip devices that require setting a level. Manual mute stays available. This limit does not provide hearing protection.</value></data>
+  <data name="ShellWheelHint" xml:space="preserve"><value>Ctrl + scroll over a slider to adjust volume</value></data>
+  <data name="ShellFormatLabel" xml:space="preserve"><value>Window format</value></data>
+  <data name="ShellClearLabel" xml:space="preserve"><value>Clear search</value></data>
+  <data name="ShellAudioLabel" xml:space="preserve"><value>Volume control</value></data>
+  <data name="SpanishName" xml:space="preserve"><value>Español</value></data>
+  <data name="EnglishName" xml:space="preserve"><value>English</value></data>
+  <data name="DeveloperLabel" xml:space="preserve"><value>Developer mode</value></data>
+  <data name="ModeLabel" xml:space="preserve"><value>Display mode</value></data>
+  <data name="DiagnosticsLabel" xml:space="preserve"><value>Diagnostics</value></data>
+  <data name="DiagnosticsHint" xml:space="preserve"><value>Local snapshot. It may include private names and identifiers. Review before sharing.</value></data>
+  <data name="DiagnosticsRefresh" xml:space="preserve"><value>Refresh diagnostics</value></data>
+  <data name="DiagnosticsBusy" xml:space="preserve"><value>Reading devices…</value></data>
+  <data name="DiagnosticsCopy" xml:space="preserve"><value>Copy technical information</value></data>
+  <data name="DiagnosticsCopied" xml:space="preserve"><value>Information copied.</value></data>
+  <data name="DiagnosticsCopyError" xml:space="preserve"><value>Clipboard unavailable. Select text and press Ctrl + C.</value></data>
+  <data name="DiagnosticsMeasured" xml:space="preserve"><value>Observed data</value></data>
+  <data name="DiagnosticsEstimate" xml:space="preserve"><value>Estimated playback queue latency</value></data>
+  <data name="DiagnosticsPeriod" xml:space="preserve"><value>Windows engine periods · default {0} · minimum {1}</value></data>
+  <data name="DiagnosticsFormat" xml:space="preserve"><value>Mix format · {0} Hz · {1} channels · {2} · {3} bits ({4} valid)</value></data>
+  <data name="DiagnosticsUnknown" xml:space="preserve"><value>Mix format</value></data>
+  <data name="DiagnosticsBuffer" xml:space="preserve"><value>Stream buffer</value></data>
+  <data name="DiagnosticsErrors" xml:space="preserve"><value>Errors</value></data>
+  <data name="DiagnosticsState" xml:space="preserve"><value>State</value></data>
+  <data name="DiagnosticsPeak" xml:space="preserve"><value>Measured peak</value></data>
+  <data name="DiagnosticsSessions" xml:space="preserve"><value>Sessions</value></data>
+  <data name="MainDevices" xml:space="preserve"><value>Default devices</value></data>
+  <data name="ShellDesktop" xml:space="preserve"><value>Window and desktop</value></data>
+  <data name="ShellProfileEditor" xml:space="preserve"><value>Profile editor</value></data>
+  <data name="ShellRecovery" xml:space="preserve"><value>Click the AudioControl tray icon or open its menu and choose Show. If hidden, expand the notification area.</value></data>
+  <data name="ShellOutput" xml:space="preserve"><value>Output</value></data>
+  <data name="ShellInput" xml:space="preserve"><value>Input</value></data>
 </root>

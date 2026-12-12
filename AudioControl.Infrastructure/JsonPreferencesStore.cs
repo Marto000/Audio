@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using AudioControl.Core;
@@ -15,8 +15,12 @@ public sealed class JsonPreferencesStore(string directory, LocalErrorLog log) : 
 
     private string PreferencesPath => Path.Combine(directory, "preferences.json");
 
+    // Closing a window must never replace a file we could not read.
+    public bool CanAutoSave { get; private set; } = true;
+
     public UserPreferences Load()
     {
+        CanAutoSave = true;
         try
         {
             using var stream = File.OpenRead(PreferencesPath);
@@ -29,6 +33,7 @@ public sealed class JsonPreferencesStore(string directory, LocalErrorLog log) : 
         }
         catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
         {
+            CanAutoSave = false;
             log.Write("preferences.load", error);
             return new();
         }
@@ -47,6 +52,7 @@ public sealed class JsonPreferencesStore(string directory, LocalErrorLog log) : 
             }
 
             File.Move(temporaryPath, PreferencesPath, overwrite: true);
+            CanAutoSave = true;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {

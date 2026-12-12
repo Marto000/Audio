@@ -18,7 +18,8 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
     private readonly UiCommand add;
     private readonly UiCommand start;
     private readonly UiCommand stop;
-    private readonly DuplicationVolume generalVolume = new(DuplicationVolume.DefaultGeneralPercent);
+    private readonly DuplicationVolume generalVolume;
+    private readonly Func<VolumePolicy> volumePolicy;
     private DuplicationSnapshot snapshot = new(DuplicationState.Stopped, []);
     private string? sourceId;
     private bool applicationMode;
@@ -32,9 +33,11 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
     private bool automaticCompensation = true;
 
     public DuplicationViewModel(IAudioDuplication? engine, Func<string, string> translate, Dispatcher dispatcher,
-        ProcessLoopbackCatalog? processCatalog = null)
+        ProcessLoopbackCatalog? processCatalog = null, Func<VolumePolicy>? volumePolicy = null)
     {
         this.engine = engine;
+        this.volumePolicy = volumePolicy ?? VolumePolicy.Unrestricted;
+        generalVolume = new(this.volumePolicy().Limit(DuplicationVolume.DefaultGeneralPercent));
         this.translate = translate;
         this.processCatalog = processCatalog;
         Destinations = new(destinations);
@@ -47,7 +50,7 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
             generalVolume.ToggleMute();
             RefreshGeneralLevel();
         }, () => CanAdjustVolume);
-        ResetLevels = new UiCommand(RestoreSafeLevels, () => CanAdjustVolume);
+        ResetLevels = new UiCommand(RestoreSafeLevels, () => CanVolume);
         ResetSynchronization = new UiCommand(RestoreSynchronization, () => CanSelect);
         timer = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = TimeSpan.FromMilliseconds(250) };
         timer.Tick += (_, _) => Refresh();
@@ -58,7 +61,7 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
     public ICommand Start => start;
     public ICommand Stop => stop;
     public ICommand ToggleGeneralMute { get; }
-    public ICommand ResetLevels { get; }
+    public UiCommand ResetLevels { get; }
     public UiCommand ResetSynchronization { get; }
     public string SynchronizationLabel => translate("DuplicationSynchronization");
     public string ProfilesLabel => translate("DuplicationLatencyProfile");
@@ -93,6 +96,7 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
     }
     public IReadOnlyList<EndpointOption> Endpoints { get; private set; } = [];
     public ReadOnlyObservableCollection<DestinationRow> Destinations { get; }
+    public bool CanVolume => CanAdjustVolume && !volumePolicy().Locked;
     public bool CanAdjustVolume => engine is not null && !closing;
     public bool CanSelect => CanAdjustVolume && !IsActive;
     public string GeneralVolumeLabel => translate("DuplicationGeneralVolume");
@@ -105,9 +109,9 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         get => generalVolume.Level.Percent;
         set
         {
-            if (!CanAdjustVolume)
+            if (!CanVolume)
                 return;
-            generalVolume.SetPercent(value);
+            SetLevel(generalVolume, value);
             RefreshGeneralLevel();
         }
     }
@@ -217,7 +221,7 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         set => SetSelection(ref candidateId, value);
     }
 
-    private bool IsActive => snapshot.ResourcesInUse ||
+    public bool IsActive => snapshot.ResourcesInUse ||
         snapshot.State is DuplicationState.Preparing or DuplicationState.Running or DuplicationState.Partial or DuplicationState.Stopping;
 
     public void SetEndpoints(AudioDeviceSnapshot devices)
@@ -410,6 +414,7 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
                 Changed(nameof(Status));
                 Changed(nameof(StartLabel));
                 Changed(nameof(CanSelect));
+                Changed(nameof(IsActive));
                 Changed(nameof(ActiveApplication));
                 if (!IsActive && ApplicationMode)
                     UpdateApplications();
@@ -460,12 +465,31 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
             ? string.Format(translate("DuplicationClockDetails"), status, rate, jitter) : status;
     }
 
+    private void SetLevel(DuplicationVolume level, double requested)
+    {
+        level.SetPercent(Math.Min(requested, volumePolicy().Limit(100)));
+    }
+
+    public void RefreshVolumePolicy()
+    {
+        // Only local copy gains are adjusted. No writes to Windows.
+        SetLevel(generalVolume, generalVolume.Level.Percent);
+        Changed(nameof(CanVolume));
+        ResetLevels.UpdateAvailability();
+        foreach (var row in destinations)
+        {
+            SetLevel(row.Volume, row.Volume.Level.Percent);
+            row.RefreshIndividualLevel();
+        }
+        RefreshGeneralLevel();
+    }
+
     private void RestoreSafeLevels()
     {
         // Lower the individual levels before lifting the general level.
         foreach (var row in destinations)
-            row.Volume.SetPercent(DuplicationVolume.SafeDestinationPercent);
-        generalVolume.SetPercent(DuplicationVolume.DefaultGeneralPercent);
+            SetLevel(row.Volume, DuplicationVolume.SafeDestinationPercent);
+        SetLevel(generalVolume, DuplicationVolume.DefaultGeneralPercent);
         RefreshGeneralLevel();
         foreach (var row in destinations)
             row.RefreshIndividualLevel();
@@ -509,6 +533,7 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         internal DestinationRow(DuplicationViewModel owner, EndpointOption endpoint)
         {
             this.owner = owner;
+            Volume = new(owner.volumePolicy().Limit(DuplicationVolume.SafeDestinationPercent));
             Id = endpoint.Id;
             Name = endpoint.Name;
             remove = new UiCommand(() => owner.RemoveDestination(this), () => owner.CanSelect);
@@ -530,7 +555,8 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         public ICommand Remove => remove;
         public ICommand Stop => stop;
         public ICommand ToggleMute { get; }
-        internal DuplicationVolume Volume { get; } = new(DuplicationVolume.SafeDestinationPercent);
+        internal DuplicationVolume Volume { get; }
+        public bool CanVolume => owner.CanVolume;
         public string VolumeLabel => owner.translate("DuplicationIndividualVolume");
         public string SynchronizationLabel => owner.SynchronizationLabel;
         public string DelayLabel => owner.translate("DuplicationManualDelay");
@@ -588,9 +614,9 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
             get => Volume.Level.Percent;
             set
             {
-                if (!owner.CanAdjustVolume)
+                if (!CanVolume)
                     return;
-                Volume.SetPercent(value);
+                owner.SetLevel(Volume, value);
                 RefreshIndividualLevel();
                 RefreshEffectiveLevel();
             }
@@ -631,6 +657,7 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
 
         internal void RefreshIndividualLevel()
         {
+            Changed(nameof(CanVolume));
             Changed(nameof(VolumePercent));
             Changed(nameof(VolumeText));
             Changed(nameof(MuteLabel));

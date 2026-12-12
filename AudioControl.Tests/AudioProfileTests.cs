@@ -6,6 +6,27 @@ namespace AudioControl.Tests;
 public sealed class AudioProfileTests
 {
     [Fact]
+    public async Task ShortcutAndManualApplyHonorCurrentPolicyWithoutEditingTheProfile()
+    {
+        var policy = new VolumePolicy(true, 35);
+        var control = new Control();
+        var service = new AudioProfileService(control, control, (_, _) => { }, () => policy);
+        var profile = new AudioProfile(Guid.NewGuid(), "Work",
+            [new("present", AudioDirection.Output, 95, false, AudioDeviceRoles.Console)], "Ctrl+Alt+1");
+        var model = new ProfileViewModel([profile], service, _ => true, key => key);
+        model.SetSnapshot(Snapshot());
+        model.StartApply(profile.Id);
+        Assert.Empty(control.Writes);
+
+        policy = new(false, 35);
+        model.Selected = profile;
+        model.Apply.Execute(null);
+        await model.CloseAsync();
+        Assert.Equal(["volume:present:35", "mute:present:False", "roles:present:Console"], control.Writes);
+        Assert.Equal(95, profile.Endpoints[0].VolumePercent);
+    }
+
+    [Fact]
     public async Task AppliesPresentDevicesAndReportsPartialAndMissingDevices()
     {
         var control = new Control { UnwritableVolume = "failed" };

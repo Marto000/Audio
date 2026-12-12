@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Windows.Input;
 using AudioControl.Core;
 
@@ -51,8 +51,10 @@ internal sealed class DefaultAudioDevicesViewModel : INotifyPropertyChanged
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
+    public PersonalizationViewModel? Personalization { get; set; }
     public ICommand OpenSettings { get; }
     public IReadOnlyList<DefaultDeviceSelector> MainSelectors { get; }
+    public IEnumerable<DefaultDeviceSelector> PrimarySelectors => MainSelectors.Take(2);
     public IReadOnlyList<DefaultDeviceSelector> AdvancedSelectors { get; }
     public string SettingsLabel => translate("DefaultOpenSettings");
     public string AdvancedLabel => translate("DefaultAdvanced");
@@ -183,7 +185,8 @@ internal sealed class DefaultAudioDevicesViewModel : INotifyPropertyChanged
         var effective = selector.Roles == MainRoles
             ? MainSelection(devices)
             : EffectiveName(devices, selector.Roles);
-        var choices = devices.Select(device => new DefaultDeviceChoice(Name(device), device.DefaultRoles.HasFlag(selector.Roles),
+        var choices = devices.Where(device => Personalization?.Device(device.Id).Hidden != true)
+            .OrderBy(device => Personalization?.Device(device.Id).Rank).Select(device => new DefaultDeviceChoice(Name(device), device.DefaultRoles.HasFlag(selector.Roles),
             new UiCommand(() =>
             {
                 selector.IsExpanded = false;
@@ -223,7 +226,11 @@ internal sealed class DefaultAudioDevicesViewModel : INotifyPropertyChanged
         return string.Format(translate("DefaultResultEffective"), summary, effective);
     }
 
-    private string Name(AudioDevice device) => device.Name ?? translate("AudioUnnamed");
+    private string Name(AudioDevice device)
+    {
+        var original = device.Name ?? translate("AudioUnnamed");
+        return Personalization?.Device(device.Id).Display(original) ?? original;
+    }
     private string MissingName(bool unknown) => translate(unknown ? "DefaultUnknown" : "DefaultNone");
     private void Changed() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
 }
@@ -239,6 +246,13 @@ internal sealed class DefaultDeviceSelector(AudioDirection direction, AudioDevic
     public string Header { get; private set; } = "";
     public IReadOnlyList<DefaultDeviceChoice> Choices { get; private set; } = [];
     public bool HasChoices => Choices.Count != 0;
+    public string Symbol => (Direction, Roles) switch
+    {
+        (AudioDirection.Input, AudioDeviceRoles.Communications) => "\uE717",
+        (AudioDirection.Output, AudioDeviceRoles.Communications) => "\uE7F6",
+        (AudioDirection.Input, _) => "\uE720",
+        _ => "\uE767"
+    };
     public bool IsPrimaryOutput => Direction == AudioDirection.Output && Roles == DefaultAudioDevicesViewModel.MainRoles;
     public bool IsExpanded
     {

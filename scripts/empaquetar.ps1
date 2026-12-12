@@ -90,6 +90,14 @@ try {
         'PresentationFramework.dll','NAudio.Wasapi.dll','NAudio.Core.dll','en/AudioControl.App.resources.dll')) {
         if (!(Test-Path -LiteralPath (Join-Path $app $file) -PathType Leaf)) { throw "Falta $file" }
     }
+    foreach ($icon in 'principal.ico','bandeja-clara.ico','bandeja-oscura.ico') {
+        $original = Join-Path $root "AudioControl.App/Branding/$icon"
+        $published = Join-Path $app "Branding/$icon"
+        if (!(Test-Path -LiteralPath $published -PathType Leaf) -or
+            (Get-FileHash -LiteralPath $published).Hash -ne (Get-FileHash -LiteralPath $original).Hash) {
+            throw "Icono A3.2 ausente o modificado: $icon"
+        }
+    }
     foreach ($file in Get-ChildItem -LiteralPath $app -File -Recurse) {
         if ($file.Name -match 'RoutingProbe|Tests\.|testhost|^xunit|^Microsoft\.TestPlatform|\.(pdb|csproj|nupkg)$' -or
             ($file.Extension -ieq '.exe' -and $file.Name -ine 'AudioControl.App.exe')) {

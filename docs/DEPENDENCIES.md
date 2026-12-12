@@ -64,3 +64,9 @@ El ZIP incluye NAudio.Core y NAudio.Wasapi 2.2.1, los runtime packs oficiales de
 Se conservan los manifiestos y archivos de bloqueo. Se reutilizan WASAPI público, NAudio.Wasapi 2.2.1, NAudio.Core transitivo y las primitivas estándar de .NET. El comando de auditoría directa y transitiva terminó con código 0, pero `NU1900` indica que NuGet no pudo consultar `api.nuget.org:443`. La auditoría externa queda **no concluyente**. Las opciones de reducción de ruido, voz, eco y controladores se estudiaron sin incorporar paquetes, modelos ni binarios. [Investigación y licencias](MICROPHONE_RESEARCH.md)
 
 4B–4D usan C# y la biblioteca estándar. Los paquetes, versiones y lockfiles se conservan. RNNoise y Silero son candidatos externos con comprobaciones de artefactos pendientes. La auditoría de la entrega conjunta sigue no concluyente por `NU1900`. [Candidatos y licencias](MICROPHONE_RESEARCH.md#artefactos-candidatos-para-etapas-posteriores)
+
+## Apariencia del bloque 8
+
+Se reutilizan WPF, Microsoft.Win32 y las bibliotecas de Windows 11 user32 y shcore sin paquetes adicionales. El modo automático consulta en solo lectura el valor del usuario `Software\Microsoft\Windows\CurrentVersion\Themes\Personalize\AppsUseLightTheme`. Es un detalle de implementación de Windows sin contrato estable. Si falta, cambia de tipo o no se permite su lectura, se usa el tema claro. Los dos temas manuales siguen disponibles. Tiene prioridad el alto contraste del sistema.
+
+El diagnóstico consulta los contratos públicos WASAPI IAudioClient.GetMixFormat y GetDevicePeriod sin inicializar flujos. La bandeja carga el ICO A3.2 mediante LoadImageW y lo libera con DestroyIcon. Se consulta en solo lectura SystemUsesLightTheme en la misma clave de personalización. Este valor tampoco tiene contrato estable. Si no está disponible o se usa alto contraste, se toma como referencia la luminosidad del fondo de ventana del sistema. No se incorporan paquetes ni servicios externos.

@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Windows.Input;
 using System.Windows.Threading;
 using AudioControl.Core;
@@ -13,6 +13,7 @@ internal sealed class AudioEndpointRowViewModel : INotifyPropertyChanged
     private readonly Action<string, Exception> report;
     private readonly CancellationTokenSource lifetime = new();
     private readonly DispatcherTimer timer;
+    private readonly Func<VolumePolicy> volumePolicy;
     private AudioDevice device;
     private int? draft;
     private int revision;
@@ -29,11 +30,13 @@ internal sealed class AudioEndpointRowViewModel : INotifyPropertyChanged
 
     public AudioEndpointRowViewModel(AudioDevice device, AudioDeviceRow details, IAudioEndpointControl control,
         Func<string, string> translate, Action<string, Exception> report, Dispatcher dispatcher,
-        DefaultAudioDevicesViewModel? defaults = null)
+        DefaultAudioDevicesViewModel? defaults = null, Func<VolumePolicy>? volumePolicy = null)
     {
         this.device = device;
+        Meter = new(translate);
         Details = details;
         this.control = control;
+        this.volumePolicy = volumePolicy ?? VolumePolicy.Unrestricted;
         this.translate = translate;
         this.report = report;
         timer = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = VolumeDelay };
@@ -51,10 +54,15 @@ internal sealed class AudioEndpointRowViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public AudioDeviceRow Details { get; private set; }
+    public ItemEditor? Editor => Details.Editor;
+    public string Name => Editor is { Alias.Length: > 0 } editor ? editor.Alias : Details.Name;
+    public string OriginalName => Name == Details.Name ? "" : Details.Name;
+    public MixerMeterRow Meter { get; }
+    public void RefreshPresentation() => Changed();
     public ICommand ToggleMute { get; }
     public ICommand? MakeMainOutput { get; }
     public bool CanShowQuickOutput => MakeMainOutput is not null && !device.DefaultRoles.HasFlag(DefaultAudioDevicesViewModel.MainRoles);
-    public bool CanVolume => !detached && device.State == AudioDeviceState.Active && !volumeUnsupported && device.VolumePercent.HasValue;
+    public bool CanVolume => !detached && !volumePolicy().Locked && device.State == AudioDeviceState.Active && !volumeUnsupported && device.VolumePercent.HasValue;
     public bool CanMute => !detached && device.State == AudioDeviceState.Active && !muteUnsupported && !muting && device.IsMuted.HasValue;
     public bool HasPendingEdit => draft.HasValue || muting;
     public string VolumeLabel => string.Format(translate("AudioVolume"), draft is int pending ? $"{pending} %" :
@@ -66,8 +74,8 @@ internal sealed class AudioEndpointRowViewModel : INotifyPropertyChanged
         false => translate("AudioUnmuted"),
         null => translate("AudioNotAvailable")
     });
-    public string VolumeAccessName => string.Format(translate("AudioControlName"), translate("AudioVolumeControl"), Details.Name);
-    public string MuteAccessName => string.Format(translate("AudioControlName"), MuteLabel, Details.Name);
+    public string VolumeAccessName => string.Format(translate("AudioControlName"), translate("AudioVolumeControl"), Name);
+    public string MuteAccessName => string.Format(translate("AudioControlName"), MuteLabel, Name);
     public string Error => error is { } status ? translate($"AudioWrite{status}") : "";
 
     public int SliderValue
@@ -78,7 +86,7 @@ internal sealed class AudioEndpointRowViewModel : INotifyPropertyChanged
             if (!CanVolume || value is < 0 or > 100 || value == SliderValue)
                 return;
 
-            draft = value;
+            draft = volumePolicy().Limit(value);
             revision++;
             ready = false;
             error = null;
@@ -107,6 +115,18 @@ internal sealed class AudioEndpointRowViewModel : INotifyPropertyChanged
             error = AudioWriteStatus.Unsupported;
         }
 
+        Changed();
+    }
+
+    public void RefreshVolumePolicy()
+    {
+        if (volumePolicy().Locked && (timer.IsEnabled || ready))
+        {
+            timer.Stop();
+            draft = null;
+            ready = false;
+            revision++;
+        }
         Changed();
     }
 
@@ -145,7 +165,7 @@ internal sealed class AudioEndpointRowViewModel : INotifyPropertyChanged
             var submittedObservation = observed;
             try
             {
-                var result = await control.SetVolumeAsync(device.Id, requested, lifetime.Token);
+                var result = await control.SetVolumeAsync(device.Id, volumePolicy().Limit(requested), lifetime.Token);
                 if (detached || submittedRevision != revision)
                     continue;
 

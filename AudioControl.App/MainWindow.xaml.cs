@@ -7,6 +7,16 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        PreviewKeyDown += (_, args) =>
+        {
+            if (args.Key == System.Windows.Input.Key.F && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control &&
+                SearchBox.IsVisible)
+            {
+                SearchBox.Focus();
+                SearchBox.SelectAll();
+                args.Handled = true;
+            }
+        };
         DataContextChanged += OnDataContextChanged;
         Closed += (_, _) =>
         {

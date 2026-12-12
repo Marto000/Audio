@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Windows.Input;
 using System.Windows.Threading;
 using AudioControl.Core;
@@ -19,11 +19,20 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
     private Task? watch;
     private AudioDeviceSnapshot? snapshot;
     private bool refreshing = true;
+    private readonly Func<VolumePolicy> volumePolicy;
 
     public AudioDevicesViewModel(IAudioDeviceMonitor monitor, IAudioEndpointControl control, Func<string, string> translate,
-        Action<string, Exception> report, Dispatcher dispatcher, DefaultAudioDevicesViewModel? defaults = null)
+        Action<string, Exception> report, Dispatcher dispatcher, DefaultAudioDevicesViewModel? defaults = null,
+        PersonalizationViewModel? personalization = null, Func<VolumePolicy>? volumePolicy = null)
     {
         this.monitor = monitor;
+        this.volumePolicy = volumePolicy ?? VolumePolicy.Unrestricted;
+        Personalization = personalization ?? new([], _ => true, translate);
+        Personalization.FilterChanged += RefreshSections;
+        Personalization.AppearanceChanged += RefreshPresentation;
+        if (defaults is not null)
+            defaults.Personalization = Personalization;
+        NextFavorite = new UiCommand(SwitchFavorite);
         this.control = control;
         this.translate = translate;
         this.report = report;
@@ -36,8 +45,13 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    internal AudioDeviceSnapshot? Snapshot => snapshot;
     public event Action<AudioDeviceSnapshot>? SnapshotChanged;
 
+    public PersonalizationViewModel Personalization { get; }
+    public ICommand NextFavorite { get; }
+    public string NextFavoriteLabel => translate("NextFavorite");
+    public bool CanSwitchFavorite => FavoriteOutputs().Any(device => device.Id != Featured?.Details.Id);
     public ICommand Refresh { get; }
     public string RefreshLabel => translate("AudioRefresh");
     public string FeaturedHeading => translate("AudioFeatured");
@@ -66,6 +80,12 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
 
     public IReadOnlyList<AudioDeviceSection> Sections { get; }
     public DefaultAudioDevicesViewModel? Defaults { get; }
+
+    public void RefreshVolumePolicy()
+    {
+        foreach (var row in rows.Values)
+            row.RefreshVolumePolicy();
+    }
 
     public void Start()
     {
@@ -165,12 +185,53 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
             if (rows.TryGetValue(device.Id, out var row))
                 row.Update(device, details);
             else
-                rows.Add(device.Id, new AudioEndpointRowViewModel(device, details, control, translate, report, dispatcher, Defaults));
+                rows.Add(device.Id, new AudioEndpointRowViewModel(device, details, control, translate, report, dispatcher, Defaults, volumePolicy: volumePolicy));
         }
 
         var multimedia = active.FirstOrDefault(device => device.Direction == AudioDirection.Output &&
             device.DefaultRoles.HasFlag(AudioDeviceRoles.Multimedia));
         Featured = multimedia is null ? null : rows[multimedia.Id];
+        RefreshSections();
+    }
+
+    private void RefreshPresentation()
+    {
+        Defaults?.UpdateLanguage();
+        foreach (var row in rows.Values)
+            row.RefreshPresentation();
+        RefreshSections();
+    }
+
+    public void SetPeaks(IReadOnlyDictionary<AudioSessionKey, int> peaks)
+    {
+        var levels = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var (key, level) in peaks)
+            levels[key.EndpointId] = Math.Max(level, levels.GetValueOrDefault(key.EndpointId));
+        foreach (var (id, row) in rows)
+            row.Meter.SetPeak(levels.TryGetValue(id, out var level) ? level : null);
+    }
+
+    private IEnumerable<AudioDevice> FavoriteOutputs() =>
+        (snapshot?.Devices ?? []).Where(device => device.Direction == AudioDirection.Output &&
+            device.State == AudioDeviceState.Active && Personalization.Device(device.Id) is { Favorite: true, Hidden: false })
+            .OrderBy(device => Personalization.Device(device.Id).Rank)
+            .ThenBy(device => device.Name ?? device.Id, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(device => device.Id, StringComparer.Ordinal);
+
+    private void SwitchFavorite()
+    {
+        var outputs = FavoriteOutputs().ToArray();
+        if (outputs.Length == 0)
+            return;
+
+        var index = Array.FindIndex(outputs, device => device.Id == Featured?.Details.Id);
+        var next = outputs[(index + 1) % outputs.Length];
+        if (next.Id != Featured?.Details.Id)
+            Defaults?.RequestChange(next.Id, AudioDirection.Output, DefaultAudioDevicesViewModel.MainRoles);
+    }
+
+    private void RefreshSections()
+    {
         UpdateSection(Sections[0], AudioDirection.Output, "AudioOutputs", "AudioNoOutputs");
         UpdateSection(Sections[1], AudioDirection.Input, "AudioInputs", "AudioNoInputs");
         Changed();
@@ -180,7 +241,11 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
     {
         var devices = (snapshot?.Devices ?? [])
             .Where(device => device.Direction == direction)
-            .OrderByDescending(device => device.DefaultRoles != AudioDeviceRoles.None)
+            .Where(device => Personalization.ShowHidden || !Personalization.Device(device.Id).Hidden)
+            .Where(device => Personalization.Matches(device.Name ?? translate("AudioUnnamed")) ||
+                Personalization.Matches(Personalization.Device(device.Id).Alias))
+            .OrderBy(device => Personalization.Device(device.Id).Rank)
+            .ThenByDescending(device => device.DefaultRoles != AudioDeviceRoles.None)
             .ThenBy(device => device.Name ?? device.Id, StringComparer.CurrentCultureIgnoreCase)
             .ToArray();
 
@@ -213,7 +278,7 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
         return new(device.Id, device.Name ?? translate("AudioUnnamed"), translate($"AudioState{device.State}"),
             roles.Count == 0 ? "" : string.Format(translate("AudioDefault"), string.Join(", ", roles)),
             string.Format(translate("AudioVolume"), volume),
-            string.Format(translate("AudioMute"), mute));
+            string.Format(translate("AudioMute"), mute)) { Editor = Personalization.Device(device.Id) };
     }
 
     private void Changed() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
@@ -244,4 +309,7 @@ internal sealed class AudioDeviceSection : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
     }
 }
-internal sealed record AudioDeviceRow(string Id, string Name, string State, string DefaultRoles, string Volume, string Mute);
+internal sealed record AudioDeviceRow(string Id, string Name, string State, string DefaultRoles, string Volume, string Mute)
+{
+    public ItemEditor? Editor { get; init; }
+}

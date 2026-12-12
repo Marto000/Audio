@@ -46,3 +46,15 @@ Durante cada montaje N, identificar el PID de la instancia de desarrollo en el A
 ```
 
 Al terminar, confirmar la restauración de niveles, roles, perfiles, atajos y estado de inicio de sesión. Registrar los casos bloqueados y la evidencia que falta. 4E conserva la referencia en simulación. 4F y 4G siguen aplazadas a revisión estratégica. La firma de distribución y la publicación comercial requieren decisiones posteriores.
+
+## Bloque 8 · comprobaciones físicas pendientes
+
+Usar una candidata que incorpore el bloque 8. El ZIP rc.2 anterior no contiene estos cambios.
+
+- Mover la ventana entre pantallas de distinta escala, desconectar la secundaria y comprobar recuperación, maximización, bandeja y siempre visible con los tres formatos.
+- Revisar temas claro, oscuro, automático y alto contraste, teclado, lector de pantalla, menús y textos ES/EN.
+- Con niveles iniciales anotados y reproducción en pausa, comprobar Ctrl + rueda, desplazamiento normal, bloqueo, máximo, cambios externos y perfiles desde la ventana, bandeja y atajos. Verificar que navegar y restablecer apariencia no escriben audio.
+- Revisar favoritos y recuperación de ocultos, identidad tras reconexión y reinicio, cambios de salida y picos de sesiones con señal real. Confirmar que no se muestra actividad inventada cuando falta la medición.
+- En los tres modos, recorrer las tarjetas y los menús con teclado. Probar ocultación y recuperación con clic, doble clic, teclado y menú, también tras reiniciar Explorer o retirar una pantalla.
+- Contrastar los formatos y periodos informados en Diagnóstico con el dispositivo. Verificar los casos sin señal, sin captura o con datos ausentes, el etiquetado de la latencia estimada y la copia manual en ambos idiomas. Confirmar que la edición pública mantiene las restricciones en Desarrollador.
+- Revisar A3.2 en el ejecutable, accesos directos, ventana y barra de tareas con varias escalas DPI. Alternar bandeja clara, oscura y alto contraste con el tema de la aplicación fijado y confirmar la legibilidad del icono tras reiniciar Explorer.

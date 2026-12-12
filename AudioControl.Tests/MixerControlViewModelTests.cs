@@ -13,6 +13,32 @@ namespace AudioControl.Tests;
 public sealed class MixerControlViewModelTests
 {
     [Fact]
+    public Task PolicyCoversGroupResetAndPendingSessionWrite() => OnDispatcher(async dispatcher =>
+    {
+        var policy = new VolumePolicy(false, 52);
+        var fake = new MixerService(Controllable("one"));
+        var mixer = Start(fake, dispatcher, () => policy);
+        try
+        {
+            await Until(() => mixer.Groups.Count == 1);
+            var group = Assert.Single(mixer.Groups);
+            group.ResetVolume.Execute(null);
+            await Until(() => group.SliderValue == 52 && group.Pending == "");
+            var session = Assert.Single(group.Sessions);
+            session.SliderValue = 38;
+            policy = new(true, 52);
+            mixer.RefreshVolumePolicy();
+            Assert.False(group.ResetVolume.CanExecute(null));
+            Assert.False(session.CanVolume);
+            Assert.Equal(52, session.SliderValue);
+            session.SliderValue = 42;
+            mixer.CommitDraft();
+            Assert.Equal(52, Assert.Single(fake.Operations).Percent);
+        }
+        finally { await mixer.StopAsync(); }
+    });
+
+    [Fact]
     public Task StaleMuteSnapshotCannotOverrideConfirmationAndSecondClickUnmutes() => OnDispatcher(async dispatcher =>
     {
         var session = Controllable("one");
@@ -155,6 +181,7 @@ public sealed class MixerControlViewModelTests
         var initial = Controllable("one") with { IsMuted = true };
         var fake = new MixerService(initial);
         var mixer = Start(fake, dispatcher);
+        mixer.Personalization.Professional = true;
         var view = new MixerView { DataContext = mixer };
         try
         {
@@ -193,19 +220,20 @@ public sealed class MixerControlViewModelTests
         finally { await mixer.StopAsync(); }
     });
 
-    private static MixerViewModel Start(MixerService fake, System.Windows.Threading.Dispatcher dispatcher)
+    private static MixerViewModel Start(MixerService fake, System.Windows.Threading.Dispatcher dispatcher,
+        Func<VolumePolicy>? volumePolicy = null)
     {
         var mixer = new MixerViewModel(fake, key => key switch
         {
             "AudioVolume" or "AudioMute" or "MixerPid" or "MixerFilteredScope" => "{0}",
             "MixerIdentifiers" or "AudioControlName" or "MixerWriteSummary" => "{0} · {1}",
             _ => key
-        }, (_, error) => throw new InvalidOperationException("Unexpected mixer error", error), dispatcher);
+        }, (_, error) => throw new InvalidOperationException("Unexpected mixer error", error), dispatcher, volumePolicy: volumePolicy);
         mixer.Start();
         return mixer;
     }
 
-    private static AudioSession Controllable(string id, string endpoint = "a")
+    internal static AudioSession Controllable(string id, string endpoint = "a")
     {
         var session = Session(id, endpoint, volume: 23, muted: false);
         return session with { ControlTarget = new(session.Key, Guid.NewGuid()) };
@@ -236,7 +264,7 @@ public sealed class MixerControlViewModelTests
         }
     }
 
-    private sealed class MixerService(params AudioSession[] initial) : IAudioSessionMonitor, IAudioSessionControl
+    internal sealed class MixerService(params AudioSession[] initial) : IAudioSessionMonitor, IAudioSessionControl
     {
         private readonly Channel<AudioMixerSnapshot> snapshots = Channel.CreateUnbounded<AudioMixerSnapshot>();
         private long revision = 1;

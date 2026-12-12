@@ -371,7 +371,7 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
         [PreserveSig] int GetCurrentPadding(out uint frames);
         void ReservedIsFormatSupported();
         [PreserveSig] int GetMixFormat(out nint format);
-        void ReservedGetDevicePeriod();
+        [PreserveSig] int GetDevicePeriod(out long defaultPeriod, out long minimumPeriod);
         [PreserveSig] int Start();
         [PreserveSig] int Stop();
         void ReservedReset();

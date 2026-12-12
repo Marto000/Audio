@@ -35,15 +35,21 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
     private Task? watch;
     private bool visible;
     private bool refreshing = true;
+    private readonly Func<VolumePolicy> volumePolicy;
     private bool windowsMixerFailed;
     private string search = "";
     private string endpointFilter = "";
     private AudioSessionFilter stateFilter;
 
     public MixerViewModel(IAudioSessionMonitor monitor, Func<string, string> translate,
-        Action<string, Exception> report, Dispatcher dispatcher, IApplicationRouting? routing = null)
+        Action<string, Exception> report, Dispatcher dispatcher, IApplicationRouting? routing = null,
+        PersonalizationViewModel? personalization = null, Func<VolumePolicy>? volumePolicy = null)
     {
         this.monitor = monitor;
+        this.volumePolicy = volumePolicy ?? VolumePolicy.Unrestricted;
+        Personalization = personalization ?? new([], _ => true, translate);
+        Personalization.FilterChanged += UpdateGroups;
+        Personalization.AppearanceChanged += UpdateEndpointOptions;
         this.routing = routing;
         OpenWindowsMixer = new UiCommand(() =>
         {
@@ -81,6 +87,10 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
+    public PersonalizationViewModel Personalization { get; }
+    internal AudioSessionInventory? Inventory => inventory;
+    internal IReadOnlyDictionary<AudioSessionKey, int> Peaks => peaks;
+    public event Action<IReadOnlyDictionary<AudioSessionKey, int>>? PeaksChanged;
     public ICommand Refresh { get; }
     public ICommand OpenWindowsMixer { get; }
     public string WindowsMixerLabel => translate("RoutingOpenSettings");
@@ -209,7 +219,8 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
     {
         var previousFilter = endpointFilter;
         EndpointOptions = [new("", translate("MixerAllEndpoints")), .. endpoints.Select(endpoint =>
-            new MixerEndpointOption(endpoint.Id, string.IsNullOrWhiteSpace(endpoint.Name) ? translate("AudioUnnamed") : endpoint.Name))];
+            new MixerEndpointOption(endpoint.Id, Personalization.Device(endpoint.Id).Display(
+                string.IsNullOrWhiteSpace(endpoint.Name) ? translate("AudioUnnamed") : endpoint.Name)))];
         // Setting ItemsSource can clear a ComboBox selection. Restore a still valid filter.
         endpointFilter = previousFilter;
         Changed(nameof(EndpointOptions));
@@ -271,6 +282,7 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
     private void ApplyPeaks(IReadOnlyDictionary<AudioSessionKey, int> values)
     {
         peaks = values;
+        PeaksChanged?.Invoke(values);
         foreach (var group in Groups)
             group.UpdatePeaks(values);
     }
@@ -289,12 +301,15 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
             rows.Remove(key);
         }
 
-        var filter = string.IsNullOrEmpty(endpointFilter) ? null : endpointFilter;
-        var query = search.Trim();
+        var filter = !Personalization.Browsing || string.IsNullOrEmpty(endpointFilter) ? null : endpointFilter;
+        var state = Personalization.Browsing ? stateFilter : AudioSessionFilter.All;
+        var query = Personalization.Browsing ? search.Trim() : Personalization.Search.Trim();
         var groups = new List<MixerGroupRow>();
-        foreach (var group in AudioSessionGrouping.Build(sessions.Where(session => AudioSessionGrouping.Matches(session, filter, stateFilter))))
+        foreach (var group in AudioSessionGrouping.Build(sessions.Where(session => AudioSessionGrouping.Matches(session, filter, state))))
         {
-            var name = SessionName(group.Sessions[0]);
+            var original = SessionName(group.Sessions[0]);
+            var editor = Personalization.Application(group.Key);
+            var name = editor is { Alias.Length: > 0 } ? editor.Alias : original;
             if (query.Length > 0 && !name.Contains(query, StringComparison.CurrentCultureIgnoreCase) &&
                 !group.Sessions.Any(session => SessionName(session).Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
                     session.ProcessId?.ToString() == query))
@@ -303,12 +318,14 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
             if (!rows.TryGetValue(group.Key, out var row))
                 rows.Add(group.Key, row = new MixerGroupRow(this, translate)
                 {
+                    Editor = editor,
                     Routing = routing is null ? null : new MixerRoutingRow(routing, translate, () => routingLifetime.Token,
                         TrackRoutingTask, monitor.Refresh)
                 });
 
+            row.OriginalName = name == original ? "" : original;
             row.Update(group, name, group.Sessions.Select(UpdateSessionRow).ToArray(), EndpointName,
-                filter is not null || stateFilter != AudioSessionFilter.All);
+                filter is not null || state != AudioSessionFilter.All);
             row.UpdatePeaks(peaks);
             groups.Add(row);
         }
@@ -317,7 +334,8 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
             row.Routing?.Update(allGroups[key].Sessions, routingOutputs, routingTopologyComplete,
                 inventory?.Revision ?? 0, inventory?.HasErrors != true);
 
-        var ordered = groups.OrderBy(group => group.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+        var ordered = groups.OrderBy(group => group.Editor?.Rank ?? int.MaxValue)
+            .ThenBy(group => group.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
         if (!Groups.SequenceEqual(ordered))
         {
             Groups = ordered;
@@ -346,11 +364,23 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
         return row;
     }
 
+    internal VolumePolicy Policy => volumePolicy();
+
+    public void RefreshVolumePolicy()
+    {
+        if (Policy.Locked)
+            CommitDraft(); // Discards the pending request when locked.
+        foreach (var row in rows.Values)
+            row.RefreshVolumePolicy();
+        foreach (var row in sessionRows.Values)
+            row.RefreshVolumePolicy();
+    }
+
     internal bool CanWrite => control is not null && !stopping;
 
     internal void RequestVolume(MixerControlRow row, int value, bool immediate = false)
     {
-        if (!row.CanWrite)
+        if (!row.CanVolume)
             return;
 
         if (draft is { } other && (other.Row != row || immediate))
@@ -358,7 +388,7 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
 
         var targets = draft?.Targets ?? row.Targets;
 
-        draft = new(row, targets, Math.Clamp(value, 0, 100));
+        draft = new(row, targets, Policy.Limit(value));
         row.SetDraft(draft.Percent);
         volumeTimer.Stop();
         if (immediate)
@@ -383,7 +413,9 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
             return;
 
         draft = null;
-        QueueWrite(pending.Row, pending.Targets, pending.Percent);
+        var policy = Policy;
+        if (!policy.Locked)
+            QueueWrite(pending.Row, pending.Targets, policy.Limit(pending.Percent));
         pending.Row.SetDraft(null);
     }
 
@@ -462,7 +494,8 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
     }
 
     private string EndpointName(AudioSession session) =>
-        string.IsNullOrWhiteSpace(session.EndpointName) ? translate("AudioUnnamed") : session.EndpointName;
+        Personalization.Device(session.Key.EndpointId).Display(
+            string.IsNullOrWhiteSpace(session.EndpointName) ? translate("AudioUnnamed") : session.EndpointName);
 
     private void Changed(string? property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
 }
@@ -535,6 +568,9 @@ internal sealed class MixerSessionRow(MixerViewModel owner, Func<string, string>
 
 internal sealed class MixerGroupRow(MixerViewModel owner, Func<string, string> translate) : MixerControlRow(owner, translate)
 {
+    public ItemEditor? Editor { get; init; }
+    public string OriginalName { get; set; } = "";
+    public string Glyph => Editor is { Glyph.Length: > 0 } ? Editor.Glyph : "♪";
     public MixerRoutingRow? Routing { get; init; }
     private AudioSessionGroup? group;
     private ReadOnlyMemory<byte> iconBytes;
@@ -546,7 +582,8 @@ internal sealed class MixerGroupRow(MixerViewModel owner, Func<string, string> t
     public string DetailsAccessName => string.Format(Translate("AudioControlName"), DetailsLabel, Name);
     public string State { get; private set; } = "";
     public string Count { get; private set; } = "";
-    public BitmapSource? Icon { get; private set; }
+    private BitmapSource? nativeIcon;
+    public BitmapSource? Icon => Editor is { Icon: not ItemIcon.Automatic } ? null : nativeIcon;
     public IReadOnlyList<MixerSessionRow> Sessions { get; private set; } = [];
 
     public void Update(AudioSessionGroup model, string name, IReadOnlyList<MixerSessionRow> sessions,
@@ -570,7 +607,7 @@ internal sealed class MixerGroupRow(MixerViewModel owner, Func<string, string> t
         if (!iconBytes.Equals(bytes))
         {
             iconBytes = bytes;
-            Icon = DecodeIcon(bytes);
+            nativeIcon = DecodeIcon(bytes);
         }
 
         UpdateControl(eligible.Select(session => session.ControlTarget!.Value).ToArray(), summary.Volume, summary.Mute, name);

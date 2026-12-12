@@ -29,6 +29,7 @@
 | 5 | Perfiles locales, atajos configurables, bandeja e inicio automático opcional implementados. Validación física aplazada |
 | 6 | Preparación comercial local. Paquete autónomo y portable Windows 11 x64, instalación local por usuario, verificación y avisos. Distribución comercial y validación física pendientes |
 | 7 | Preparación técnica del lanzamiento. Campaña final unificada. rc.1 queda como referencia histórica no apta para lanzamiento. rc.2 generada con runtime 10.0.16 verificado y auditoría NuGet favorable. Pendientes la campaña física y la decisión de publicación. [Campaña final](RELEASE_VALIDATION.md) |
+| 8 | Identidad A3.2 Marco premium integrada en ejecutable, ventana, barra de tareas, accesos directos y paquete, con dos variantes de bandeja. Interfaz grafito con tarjetas, tres formatos, modos Básico, Profesional y Desarrollador, diagnóstico copiable, recuperación desde la bandeja, temas, personalización por identidad, búsqueda, actividad y control del volumen implementados. [Guía de uso](../README.md) y [validación física aplazada](RELEASE_VALIDATION.md). Requiere una nueva candidata antes del lanzamiento. |
 
 El bloque 4 queda cerrado provisionalmente con procesamiento de micrófono experimental y validación física aplazada. El bloque 5 es independiente de 4F y 4G.
 

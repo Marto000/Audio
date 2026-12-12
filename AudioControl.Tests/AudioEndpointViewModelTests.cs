@@ -8,8 +8,36 @@ using AudioControl.Core;
 
 namespace AudioControl.Tests;
 
-public sealed class AudioEndpointViewModelTests
+public sealed partial class AudioEndpointViewModelTests
 {
+    [Fact]
+    public Task PolicyCancelsDraftAndPreservesRealExternalReadback() => OnDispatcher(async dispatcher =>
+    {
+        var policy = new VolumePolicy(false, 40);
+        var control = new FakeControl();
+        var row = new AudioEndpointRowViewModel(Output, Details, control, key => key, Rethrow, dispatcher,
+            volumePolicy: () => policy);
+        try
+        {
+            Assert.Equal(60, row.SliderValue);
+            row.SliderValue = 91;
+            policy = new(false, 35);
+            await row.FlushAsync();
+            Assert.Equal(35, row.SliderValue);
+            row.SliderValue = 20;
+            policy = new(true, 35);
+            row.RefreshVolumePolicy();
+            Assert.False(row.CanVolume);
+            Assert.True(row.CanMute);
+            row.Update(Output with { VolumePercent = 88 }, Details);
+            row.SliderValue = 10;
+            await row.FlushAsync();
+            Assert.Equal(88, row.SliderValue);
+            Assert.Equal(35, Assert.Single(control.Writes));
+        }
+        finally { await row.DetachAsync(); }
+    });
+
     private static readonly AudioDevice Output = new("render", "Speakers", AudioDirection.Output,
         AudioDeviceState.Active, AudioDeviceRoles.Multimedia, 60, false);
     private static readonly AudioDeviceRow Details = new("render", "Speakers", "Active", "Default", "60 %", "Off");
@@ -27,8 +55,8 @@ public sealed class AudioEndpointViewModelTests
         var row = await initial;
         try
         {
-            var window = new MainWindow();
-            var card = Assert.IsType<DataTemplate>(window.FindResource("ActiveDeviceCard"));
+            var viewResources = new DevicesView();
+            var card = Assert.IsType<DataTemplate>(viewResources.FindResource("ActiveDeviceCard"));
             var primary = Assert.IsAssignableFrom<FrameworkElement>(card.LoadContent());
             var duplicate = Assert.IsAssignableFrom<FrameworkElement>(card.LoadContent());
             primary.DataContext = row;
@@ -61,7 +89,6 @@ public sealed class AudioEndpointViewModelTests
             await row.FlushAsync();
             Assert.Equal(39, Assert.Single(control.Writes));
             Assert.Equal(39, mirrored.Value);
-            window.Close();
         }
         finally { await view.StopAsync(); }
     });
@@ -162,8 +189,8 @@ public sealed class AudioEndpointViewModelTests
         var row = new AudioEndpointRowViewModel(device, Details, control, key => key, Rethrow, dispatcher);
         try
         {
-            var window = new MainWindow();
-            var card = Assert.IsType<DataTemplate>(window.FindResource("ActiveDeviceCard"));
+            var viewResources = new DevicesView();
+            var card = Assert.IsType<DataTemplate>(viewResources.FindResource("ActiveDeviceCard"));
             var root = Assert.IsAssignableFrom<FrameworkElement>(card.LoadContent());
             root.DataContext = row;
             var button = Assert.IsType<Button>(FindControl<Button>(root));
@@ -182,7 +209,6 @@ public sealed class AudioEndpointViewModelTests
             Assert.Equal(new[] { true, false }, control.MuteRequests);
             Assert.Equal(60, row.SliderValue);
             Assert.Equal("AudioMuteButton", button.Content);
-            window.Close();
         }
         finally { await row.DetachAsync(); }
     });
@@ -401,6 +427,11 @@ public sealed class AudioEndpointViewModelTests
             Assert.Equal(3, mixer.EndpointOptions.Count);
             Assert.All(mixer.EndpointOptions, option => Assert.Equal(option.Name, option.ToString()));
             Assert.All(mixer.StateOptions, option => Assert.Equal(option.Name, option.ToString()));
+            var editor = mixer.Personalization.Application(new("app:sample", null, false))!;
+            editor.Alias = "Cinema";
+            mixer.Personalization.Search = "cinema";
+            Assert.Equal("Player", Assert.Single(mixer.Groups).OriginalName);
+            mixer.Personalization.Search = "";
             mixer.Search = "player";
             Assert.Equal(2, Assert.Single(mixer.Groups).Sessions.Count);
             mixer.StateFilter = AudioSessionFilter.Inactive;
@@ -427,7 +458,7 @@ public sealed class AudioEndpointViewModelTests
         try
         {
             shell.SetWindowVisible(true);
-            Assert.Empty(monitor.MeterChanges);
+            Assert.True(Assert.Single(monitor.MeterChanges)); // The output card now displays activity on Home.
             shell.OpenMixer.Execute(null);
             shell.SetWindowVisible(false);
             shell.SetWindowVisible(true);
@@ -523,7 +554,17 @@ public sealed class AudioEndpointViewModelTests
         return null;
     }
 
+    // WPF resource loading uses process-wide caches. Match the application's single UI thread.
+    private static readonly SemaphoreSlim UiThread = new(1, 1);
+
     internal static async Task OnDispatcher(Func<Dispatcher, Task> test)
+    {
+        await UiThread.WaitAsync();
+        try { await RunOnUiThread(test); }
+        finally { UiThread.Release(); }
+    }
+
+    private static async Task RunOnUiThread(Func<Dispatcher, Task> test)
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
@@ -595,8 +636,9 @@ public sealed class AudioEndpointViewModelTests
 
     private sealed class FakePreferences : IPreferencesStore
     {
-        public UserPreferences Load() => new();
-        public void Save(UserPreferences preferences) { }
+        public UserPreferences Current { get; set; } = new();
+        public UserPreferences Load() => Current;
+        public void Save(UserPreferences preferences) => Current = preferences;
     }
 
     private sealed class FakeSessionMonitor : IAudioSessionMonitor

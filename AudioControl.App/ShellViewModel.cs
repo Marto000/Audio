@@ -10,7 +10,7 @@ using AudioControl.Core;
 
 namespace AudioControl.App;
 
-internal sealed class ShellViewModel : INotifyPropertyChanged
+internal sealed partial class ShellViewModel : INotifyPropertyChanged
 {
     private static readonly ResourceManager Strings = new("AudioControl.App.Resources.Strings", typeof(ShellViewModel).Assembly);
     private readonly IPreferencesStore store;
@@ -28,32 +28,78 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public ShellViewModel(IPreferencesStore store, Action<AppTheme> applyTheme, IAudioDeviceMonitor monitor,
         IAudioEndpointControl control, IDefaultAudioDeviceControl defaultControl, IAudioSessionMonitor sessionMonitor,
         Action<string, Exception> report, Dispatcher dispatcher, IApplicationRouting? routing = null, IAudioDuplication? duplication = null,
-        ProcessLoopbackCatalog? processCatalog = null, IMicrophoneCapture? microphone = null)
+        ProcessLoopbackCatalog? processCatalog = null, IMicrophoneCapture? microphone = null,
+        Func<string, EndpointDiagnostics>? inspect = null)
     {
         this.store = store;
         this.report = report;
         this.applyTheme = applyTheme;
         preferences = store.Load();
+        preferences = preferences with { MaximumVolume = Math.Clamp(preferences.MaximumVolume, 0, 100) };
+        Personalization = new PersonalizationViewModel(preferences.Items ?? [],
+            items => Save(preferences with { Items = items }), Translate) { Professional = Professional };
+        VolumePolicy ReadPolicy() => new(preferences.VolumeLocked, preferences.MaximumVolume);
         applyTheme(preferences.Theme);
         var defaults = new DefaultAudioDevicesViewModel(defaultControl, monitor.Refresh, WindowsSoundSettings.Open, Translate, report);
-        AudioDevices = new AudioDevicesViewModel(monitor, control, Translate, report, dispatcher, defaults);
+        AudioDevices = new AudioDevicesViewModel(monitor, control, Translate, report, dispatcher, defaults,
+            personalization: Personalization, volumePolicy: ReadPolicy);
 
-        Mixer = new MixerViewModel(sessionMonitor, Translate, report, dispatcher, routing);
+        Mixer = new MixerViewModel(sessionMonitor, Translate, report, dispatcher, routing,
+            personalization: Personalization, volumePolicy: ReadPolicy);
+        Mixer.PeaksChanged += AudioDevices.SetPeaks;
         AudioDevices.SnapshotChanged += Mixer.SetEndpoints;
-        Duplication = new DuplicationViewModel(duplication, Translate, dispatcher, processCatalog);
+        Duplication = new DuplicationViewModel(duplication, Translate, dispatcher, processCatalog, volumePolicy: ReadPolicy);
         Mixer.InventoryChanged += Duplication.SetInventory;
         AudioDevices.SnapshotChanged += Duplication.SetEndpoints;
         Microphone = new MicrophoneViewModel(microphone, Translate, dispatcher);
         AudioDevices.SnapshotChanged += Microphone.SetEndpoints;
+        void SyncToolNavigation(object? sender, PropertyChangedEventArgs args)
+        {
+            if (args.PropertyName is nameof(Microphone.ShowActivity) or nameof(Duplication.IsActive))
+                PropertyChanged?.Invoke(this, new(nameof(ShowAdvancedTools)));
+        }
+        Microphone.PropertyChanged += SyncToolNavigation;
+        Duplication.PropertyChanged += SyncToolNavigation;
         OpenMicrophone = new UiCommand(() => Navigate(Screen.Microphone), () => ShowExperimentalTools);
         OpenHome = new UiCommand(() => Navigate(Screen.Home));
         OpenMixer = new UiCommand(() => Navigate(Screen.Mixer));
         OpenDuplication = new UiCommand(() => Navigate(Screen.Duplication), () => ShowExperimentalTools);
         OpenSettings = new UiCommand(() => Navigate(Screen.Settings));
-        OpenProfiles = new UiCommand(() => Navigate(Screen.Profiles));
-        Profiles = new ProfileViewModel(preferences.Profiles, new AudioProfileService(control, defaultControl, report),
+        OpenProfiles = new UiCommand(() =>
+        {
+            if (Ultra)
+                SetFormat(WindowFormat.Compact);
+            Navigate(Screen.Profiles);
+        });
+        Profiles = new ProfileViewModel(preferences.Profiles, new AudioProfileService(control, defaultControl, report, volumePolicy: ReadPolicy),
             entries => Save(preferences with { Profiles = entries }), Translate);
         AudioDevices.SnapshotChanged += Profiles.SetSnapshot;
+        Personalization.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(Personalization.Search))
+            {
+                UpdateMeters();
+                Refresh();
+                Navigated?.Invoke();
+            }
+        };
+        Diagnostics = new DiagnosticsViewModel(Translate, inspect, () => AudioDevices.Snapshot, () => Mixer.Inventory,
+            () => Mixer.Peaks, Duplication, Microphone, () => ShowExperimentalTools, () => Developer);
+        UseBasic = new UiCommand(() => SelectMode(false, false));
+        UseProfessional = new UiCommand(() => SelectMode(true, false));
+        UseDeveloper = new UiCommand(() => SelectMode(false, true));
+        OpenDiagnostics = new UiCommand(() =>
+        {
+            Navigate(Screen.Diagnostics);
+            Diagnostics.Refresh.Execute(null);
+        }, () => Developer);
+        ClearSearch = new UiCommand(() => Personalization.Search = "");
+        FullMode = new UiCommand(() => SetFormat(WindowFormat.Full));
+        CompactMode = new UiCommand(() => SetFormat(WindowFormat.Compact));
+        UltraMode = new UiCommand(() => SetFormat(WindowFormat.Ultra));
+        ResetAppearance = new UiCommand(ResetVisualSettings);
+        UseAutomatic = new UiCommand(() => Save(preferences with { Theme = AppTheme.Automatic }));
+        ToggleSidebar = new UiCommand(() => Save(preferences with { SidebarCollapsed = SidebarExpanded }));
         ToggleStartup = new UiCommand(ChangeStartup);
         HideToTray = new UiCommand(() => hideToTray?.Invoke());
         UseSpanish = new UiCommand(() => Save(preferences with { Language = AppLanguage.Spanish }));
@@ -70,11 +116,22 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public DuplicationViewModel Duplication { get; }
     public MicrophoneViewModel Microphone { get; }
     public ProfileViewModel Profiles { get; }
+    public DiagnosticsViewModel Diagnostics { get; }
+    public UiCommand OpenDiagnostics { get; }
+    public bool ShowDiagnostics => Developer && !Searching && currentScreen == Screen.Diagnostics;
+    public string MainDevices => Translate("MainDevices");
+    public string DesktopLabel => Translate("ShellDesktop");
+    public string ProfileEditorLabel => Translate("ShellProfileEditor");
+    public string RecoveryHint => Translate("ShellRecovery");
+    public string DiagnosticsLabel => Translate("DiagnosticsLabel");
+    public bool ShowAdvancedTools => ShowExperimentalTools && (Professional || Microphone.ShowActivity || Duplication.IsActive);
+    public ICommand ClearSearch { get; }
+    public bool CanEditLimit => !VolumeLocked;
     public ICommand OpenProfiles { get; }
     public ICommand ToggleStartup { get; }
     public ICommand HideToTray { get; }
     public bool CanHideToTray => hideToTray is not null;
-    public bool ShowProfiles => currentScreen == Screen.Profiles;
+    public bool ShowProfiles => !Searching && currentScreen == Screen.Profiles;
     public string ProfilesLabel => Translate("Profiles");
     public string TrayHideLabel => Translate("TrayHide");
     public string TrayShowLabel => Translate("TrayShow");
@@ -87,7 +144,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
         startupEnabled.Value ? "StartupOn" : "StartupOff");
     public ICommand OpenMicrophone { get; }
     public bool ShowExperimentalTools => !App.PublicDistribution;
-    public bool ShowMicrophone => ShowExperimentalTools && currentScreen == Screen.Microphone;
+    public bool ShowMicrophone => !Searching && ShowExperimentalTools && currentScreen == Screen.Microphone;
     public string MicrophoneLabel => Translate("MicrophoneSection");
     public ICommand OpenHome { get; }
     public ICommand OpenDuplication { get; }
@@ -97,17 +154,20 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public ICommand UseEnglish { get; }
     public ICommand UseLight { get; }
     public ICommand UseDark { get; }
-    public bool ShowHome => currentScreen == Screen.Home;
-    public bool ShowMixer => currentScreen == Screen.Mixer;
-    public bool ShowDuplication => ShowExperimentalTools && currentScreen == Screen.Duplication;
-    public bool ShowSettings => currentScreen == Screen.Settings;
+    public bool HomeSelected => !Searching && ShowHome;
+    public bool MixerSelected => !Searching && ShowMixer;
+    public bool ShowHome => Searching || currentScreen == Screen.Home;
+    public bool ShowMixer => Searching || currentScreen == Screen.Mixer;
+    public bool ShowDuplication => !Searching && ShowExperimentalTools && currentScreen == Screen.Duplication;
+    public bool ShowSettings => !Searching && currentScreen == Screen.Settings;
     public string Home => Translate("Home");
     public string MixerLabel => Translate("Mixer");
     public string Settings => Translate("Settings");
     public string DuplicationLabel => Translate("Duplication");
-    public string Heading => ShowProfiles ? ProfilesLabel : ShowMicrophone ? MicrophoneLabel : ShowMixer ? MixerLabel : ShowDuplication ? DuplicationLabel : ShowSettings ? Settings : Home;
+    public string Heading => Searching ? Personalization.SearchLabel : ShowDiagnostics ? DiagnosticsLabel : ShowProfiles ? ProfilesLabel : ShowMicrophone ? MicrophoneLabel : ShowMixer ? MixerLabel : ShowDuplication ? DuplicationLabel : ShowSettings ? Settings : Home;
     public string Description => Translate(currentScreen switch
     {
+        Screen.Diagnostics => "DiagnosticsHint",
         Screen.Microphone => "MicrophoneDescription",
         Screen.Mixer => "MixerDescription",
         Screen.Duplication => "DuplicationDescription",
@@ -121,23 +181,31 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     public string Theme => Translate("Theme");
     public string Light => Translate("Light");
     public string Dark => Translate("Dark");
-    public string LanguageStatus => preferences.Language == AppLanguage.English ? "English" : "Español";
-    public string ThemeStatus => preferences.Theme == AppTheme.Light ? Light : Dark;
+    public string SpanishName => Translate("SpanishName");
+    public string EnglishName => Translate("EnglishName");
+    public string LanguageStatus => preferences.Language == AppLanguage.English ? EnglishName : SpanishName;
+    public string ThemeStatus => preferences.Theme == AppTheme.Light ? Light : preferences.Theme == AppTheme.Dark ? Dark : Automatic;
     public string Error => saveFailed ? Translate("SaveError") : "";
 
-    private string Translate(string key) => Strings.GetString(key,
-        CultureInfo.GetCultureInfo(preferences.Language == AppLanguage.English ? "en" : "es")) ?? key;
+    private static readonly ResourceManager ItemStrings = new("AudioControl.App.Resources.Items", typeof(ShellViewModel).Assembly);
+
+    private string Translate(string key)
+    {
+        var culture = CultureInfo.GetCultureInfo(preferences.Language == AppLanguage.English ? "en" : "es");
+        return Strings.GetString(key, culture) ?? ItemStrings.GetString(key, culture) ?? key;
+    }
 
     public void SetWindowVisible(bool visible)
     {
         windowVisible = visible;
-        Mixer.SetVisible(windowVisible && ShowMixer);
+        UpdateMeters();
     }
 
     private void Navigate(Screen screen)
     {
+        Personalization.Search = "";
         currentScreen = screen;
-        Mixer.SetVisible(windowVisible && ShowMixer);
+        UpdateMeters();
         Refresh();
         Navigated?.Invoke();
     }
@@ -147,6 +215,12 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
         startup = platform;
         hideToTray = hide;
         ReadStartup();
+    }
+
+    public void SetTray(Action? hide)
+    {
+        hideToTray = hide;
+        Refresh();
     }
 
     private void ChangeStartup()
@@ -193,9 +267,23 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
                 applyTheme(change.Theme);
 
             var languageChanged = preferences.Language != change.Language;
+            var modeChanged = preferences.Developer != change.Developer;
+            var policyChanged = preferences.VolumeLocked != change.VolumeLocked || preferences.MaximumVolume != change.MaximumVolume;
             preferences = change;
+            Personalization.Professional = Professional;
+            if (modeChanged)
+                OpenDiagnostics.UpdateAvailability();
+            if (modeChanged || languageChanged)
+                Diagnostics.Clear();
+            if (policyChanged)
+            {
+                AudioDevices.RefreshVolumePolicy();
+                Mixer.RefreshVolumePolicy();
+                Duplication.RefreshVolumePolicy();
+            }
             if (languageChanged)
             {
+                Personalization.UpdateLanguage();
                 AudioDevices.UpdateLanguage();
                 AudioDevices.Defaults?.UpdateLanguage();
                 Mixer.UpdateLanguage();
@@ -216,5 +304,5 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
 
     private void Refresh() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
 
-    private enum Screen { Home, Mixer, Duplication, Microphone, Settings, Profiles }
+    private enum Screen { Home, Mixer, Duplication, Microphone, Settings, Profiles, Diagnostics }
 }

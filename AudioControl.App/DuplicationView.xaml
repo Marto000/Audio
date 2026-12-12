@@ -1,177 +1,182 @@
 <UserControl x:Class="AudioControl.App.DuplicationView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:local="clr-namespace:AudioControl.App"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="SourceModeVisibility" />
-        <Style TargetType="ComboBox">
-            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
-        </Style>
     </UserControl.Resources>
-    <Border Padding="20" CornerRadius="10" Background="{DynamicResource SurfaceBrush}"
-            BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
-        <StackPanel>
-            <TextBlock Text="{Binding Guidance}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
-                       Margin="0,0,0,12" />
-            <Label Content="{Binding SourceModeLabel}" Target="{Binding ElementName=SourceMode}" Padding="0,0,0,4"
-                   Foreground="{DynamicResource TextBrush}" />
-            <ComboBox x:Name="SourceMode" ItemsSource="{Binding SourceModes}" DisplayMemberPath="Name" SelectedValuePath="IsApplication"
-                      SelectedValue="{Binding ApplicationMode, Mode=TwoWay}" IsEnabled="{Binding CanSelect}"
-                      AutomationProperties.Name="{Binding SourceModeLabel}" Margin="0,0,0,8" />
-            <StackPanel Visibility="{Binding EndpointMode, Converter={StaticResource SourceModeVisibility}}">
-            <Label Content="{Binding SourceLabel}" Target="{Binding ElementName=Source}" Padding="0,0,0,4"
-                   Foreground="{DynamicResource TextBrush}" />
-            <ComboBox x:Name="Source" ItemsSource="{Binding Endpoints}" DisplayMemberPath="Name" SelectedValuePath="Id"
-                      SelectedValue="{Binding SourceId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                      IsEnabled="{Binding CanSelect}" AutomationProperties.Name="{Binding SourceLabel}" Margin="0,0,0,12" />
-            </StackPanel>
-            <StackPanel Visibility="{Binding ApplicationMode, Converter={StaticResource SourceModeVisibility}}" Margin="0,0,0,12">
-                <Label Content="{Binding ApplicationLabel}" Target="{Binding ElementName=Application}" Padding="0,0,0,4"
+    <StackPanel>
+        <Border Style="{DynamicResource CardStyle}">
+            <StackPanel>
+                <TextBlock Text="{Binding Guidance}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
+                           Margin="0,0,0,12" />
+                <Label Content="{Binding SourceModeLabel}" Target="{Binding ElementName=SourceMode}" Padding="0,0,0,4"
                        Foreground="{DynamicResource TextBrush}" />
-                <ComboBox x:Name="Application" ItemsSource="{Binding Applications}" SelectedValuePath="Key"
-                          SelectedValue="{Binding ApplicationKey, Mode=TwoWay}" IsEnabled="{Binding CanSelect}"
-                          AutomationProperties.Name="{Binding ApplicationLabel}">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel Orientation="Horizontal" AutomationProperties.Name="{Binding Name}">
-                                <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,6,0" />
-                                <StackPanel>
-                                    <TextBlock Text="{Binding Name}" />
-                                    <TextBlock Text="{Binding Playback}" />
-                                    <TextBlock Text="{Binding Availability}" />
+                <ComboBox x:Name="SourceMode" ItemsSource="{Binding SourceModes}" DisplayMemberPath="Name" SelectedValuePath="IsApplication"
+                          SelectedValue="{Binding ApplicationMode, Mode=TwoWay}" IsEnabled="{Binding CanSelect}"
+                          AutomationProperties.Name="{Binding SourceModeLabel}" Margin="0,0,0,8" />
+                <StackPanel Visibility="{Binding EndpointMode, Converter={StaticResource SourceModeVisibility}}">
+                <Label Content="{Binding SourceLabel}" Target="{Binding ElementName=Source}" Padding="0,0,0,4"
+                       Foreground="{DynamicResource TextBrush}" />
+                <ComboBox x:Name="Source" ItemsSource="{Binding Endpoints}" DisplayMemberPath="Name" SelectedValuePath="Id"
+                          SelectedValue="{Binding SourceId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                          IsEnabled="{Binding CanSelect}" AutomationProperties.Name="{Binding SourceLabel}" Margin="0,0,0,12" />
+                </StackPanel>
+                <StackPanel Visibility="{Binding ApplicationMode, Converter={StaticResource SourceModeVisibility}}" Margin="0,0,0,12">
+                    <Label Content="{Binding ApplicationLabel}" Target="{Binding ElementName=Application}" Padding="0,0,0,4"
+                           Foreground="{DynamicResource TextBrush}" />
+                    <ComboBox x:Name="Application" ItemsSource="{Binding Applications}" SelectedValuePath="Key"
+                              SelectedValue="{Binding ApplicationKey, Mode=TwoWay}" IsEnabled="{Binding CanSelect}"
+                              AutomationProperties.Name="{Binding ApplicationLabel}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" AutomationProperties.Name="{Binding Name}">
+                                    <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,6,0" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" />
+                                        <TextBlock Text="{Binding Playback}" />
+                                        <TextBlock Text="{Binding Availability}" />
+                                    </StackPanel>
                                 </StackPanel>
-                            </StackPanel>
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
-                <TextBlock Text="{Binding ApplicationScope}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
-                <TextBlock Text="{Binding ApplicationHint}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}"
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Text="{Binding ApplicationScope}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+                    <TextBlock Text="{Binding ApplicationHint}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}"
+                               AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+        <Border Style="{DynamicResource CardStyle}">
+            <StackPanel>
+                <Label Content="{Binding DestinationLabel}" Target="{Binding ElementName=Destination}" Padding="0,0,0,4"
+                       Foreground="{DynamicResource TextBrush}" />
+                <Grid Margin="0,0,0,8" IsEnabled="{Binding CanSelect}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ComboBox x:Name="Destination" ItemsSource="{Binding Endpoints}" DisplayMemberPath="Name" SelectedValuePath="Id"
+                              SelectedValue="{Binding CandidateId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                              AutomationProperties.Name="{Binding DestinationLabel}" />
+                    <Button Grid.Column="1" Content="{Binding AddLabel}" Command="{Binding Add}" Margin="8,0,0,0" />
+                </Grid>
+                <TextBlock Text="{Binding SelectionHint}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}"
                            AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
-            <Label Content="{Binding DestinationLabel}" Target="{Binding ElementName=Destination}" Padding="0,0,0,4"
-                   Foreground="{DynamicResource TextBrush}" />
-            <Grid Margin="0,0,0,8" IsEnabled="{Binding CanSelect}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <ComboBox x:Name="Destination" ItemsSource="{Binding Endpoints}" DisplayMemberPath="Name" SelectedValuePath="Id"
-                          SelectedValue="{Binding CandidateId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                          AutomationProperties.Name="{Binding DestinationLabel}" />
-                <Button Grid.Column="1" Content="{Binding AddLabel}" Command="{Binding Add}" Margin="8,0,0,0" />
-            </Grid>
-            <TextBlock Text="{Binding SelectionHint}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}"
-                       AutomationProperties.LiveSetting="Polite" />
-            <Border Padding="10" Margin="0,6,0,6" CornerRadius="6" BorderThickness="1"
-                    BorderBrush="{DynamicResource BorderBrush}" IsEnabled="{Binding CanAdjustVolume}">
-                <StackPanel>
-                    <Label Content="{Binding GeneralVolumeLabel}" Target="{Binding ElementName=GeneralVolume}"
-                           Foreground="{DynamicResource TextBrush}" Padding="0,0,0,4" />
-                    <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding GeneralVolumeText}" MinWidth="52"
-                                   TextAlignment="Right" Margin="8,0,0,0" />
-                        <Slider x:Name="GeneralVolume" Minimum="0" Maximum="100" TickFrequency="1"
-                                IsSnapToTickEnabled="True" SmallChange="1" LargeChange="5"
-                                Value="{Binding GeneralVolumePercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                AutomationProperties.Name="{Binding GeneralVolumeLabel}"
-                                Foreground="{DynamicResource AccentBrush}" />
-                    </DockPanel>
-                    <WrapPanel>
-                        <Button Content="{Binding GeneralMuteLabel}" Command="{Binding ToggleGeneralMute}" />
-                        <Button Content="{Binding ResetLevelsLabel}" Command="{Binding ResetLevels}" />
-                    </WrapPanel>
-                </StackPanel>
-            </Border>
-            <Expander Header="{Binding SynchronizationLabel}" Margin="0,6,0,6" Foreground="{DynamicResource TextBrush}">
-                <StackPanel Margin="10,4">
-                    <Label Content="{Binding ProfilesLabel}" Target="{Binding ElementName=LatencyProfile}"
-                           Foreground="{DynamicResource TextBrush}" Padding="0,0,0,4" />
-                    <ComboBox x:Name="LatencyProfile" ItemsSource="{Binding LatencyProfiles}" DisplayMemberPath="Name" SelectedValuePath="Mode"
-                              SelectedValue="{Binding LatencyProfile, Mode=TwoWay}" IsEnabled="{Binding CanSelect}"
-                              AutomationProperties.Name="{Binding ProfilesLabel}" />
-                    <CheckBox Content="{Binding CompensationLabel}" IsChecked="{Binding AutomaticCompensation}"
-                              IsEnabled="{Binding CanSelect}" Foreground="{DynamicResource TextBrush}" Margin="0,7,0,0" />
-                    <Button Content="{Binding ResetSynchronizationLabel}" Command="{Binding ResetSynchronization}"
-                            HorizontalAlignment="Left" />
-                    <TextBlock Text="{Binding SourceClockText}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
-                </StackPanel>
-            </Expander>
-            <ItemsControl x:Name="DestinationRows" ItemsSource="{Binding Destinations}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Border Padding="10" Margin="0,4,0,4" BorderThickness="1" CornerRadius="6"
-                                BorderBrush="{DynamicResource BorderBrush}">
-                            <StackPanel>
-                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                <TextBlock Text="{Binding Status}" AutomationProperties.LiveSetting="Polite" />
-                                <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}"
-                                           AutomationProperties.LiveSetting="Polite" />
-                                <Expander Header="{Binding DiagnosticLabel}" Foreground="{DynamicResource TextBrush}">
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding DiagnosticText}" TextWrapping="Wrap" />
-                                        <TextBlock Text="{Binding Format}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
-                                        <TextBlock Text="{Binding Metrics}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
-                                    </StackPanel>
-                                </Expander>
-                                <Label Content="{Binding VolumeLabel}" Target="{Binding ElementName=CopyVolume}"
-                                       Foreground="{DynamicResource TextBrush}" Padding="0,6,0,4" />
-                                <DockPanel>
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding VolumeText}" MinWidth="52"
-                                               TextAlignment="Right" Margin="8,0,0,0" />
-                                    <Slider x:Name="CopyVolume" Minimum="0" Maximum="100" TickFrequency="1"
-                                            IsSnapToTickEnabled="True" SmallChange="1" LargeChange="5"
-                                            Value="{Binding VolumePercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                            AutomationProperties.Name="{Binding AccessibleVolume}"
-                                            Foreground="{DynamicResource AccentBrush}" />
-                                </DockPanel>
-                                <TextBlock Text="{Binding EffectiveVolumeText}" Foreground="{DynamicResource MutedBrush}" />
-                                <Expander Header="{Binding SynchronizationLabel}" Margin="0,4,0,0" Foreground="{DynamicResource TextBrush}">
-                                    <StackPanel Margin="10,4">
-                                        <Label Content="{Binding DelayLabel}" Target="{Binding ElementName=ManualDelay}"
-                                               Foreground="{DynamicResource TextBrush}" Padding="0,0,0,4" />
-                                        <DockPanel>
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding DelayText}" Margin="8,0,0,0" />
-                                            <Slider x:Name="ManualDelay" Minimum="0" Maximum="{Binding MaximumDelayMs}" TickFrequency="1"
-                                                    IsSnapToTickEnabled="True" SmallChange="1" LargeChange="10"
-                                                    Value="{Binding DelayMs, Mode=TwoWay}" IsEnabled="{Binding CanEditDelay}"
-                                                    AutomationProperties.Name="{Binding DelayLabel}" />
-                                        </DockPanel>
-                                        <TextBlock Text="{Binding SynchronizationText}" TextWrapping="Wrap"
-                                                   Foreground="{DynamicResource MutedBrush}" />
-                                    </StackPanel>
-                                </Expander>
-                                <WrapPanel>
-                                    <Button Content="{Binding MuteLabel}" Command="{Binding ToggleMute}"
-                                            AutomationProperties.Name="{Binding AccessibleMute}" />
-                                    <Button Content="{Binding RemoveLabel}" Command="{Binding Remove}"
-                                            AutomationProperties.Name="{Binding AccessibleRemove}" />
-                                    <Button Content="{Binding StopLabel}" Command="{Binding Stop}"
-                                            AutomationProperties.Name="{Binding AccessibleStop}" />
-                                </WrapPanel>
-                            </StackPanel>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <WrapPanel Margin="0,8,0,0">
-                <Button Content="{Binding StartLabel}" Command="{Binding Start}" />
-                <Button Content="{Binding StopLabel}" Command="{Binding Stop}" />
-            </WrapPanel>
-            <TextBlock Text="{Binding ActiveApplication}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-            <TextBlock Text="{Binding Status}" FontWeight="SemiBold" Margin="0,8,0,4"
-                       AutomationProperties.LiveSetting="Polite" />
-            <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}"
-                       AutomationProperties.LiveSetting="Polite" />
-            <TextBlock Text="{Binding StopReason}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-            <TextBlock Text="{Binding RecoveryAction}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-            <Expander Header="{Binding DiagnosticLabel}" Foreground="{DynamicResource TextBrush}">
-                <StackPanel>
-                    <TextBlock Text="{Binding DiagnosticText}" TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding SourceFormat}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
-                    <TextBlock Text="{Binding Runtime}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
-                </StackPanel>
-            </Expander>
-        </StackPanel>
-    </Border>
+        </Border>
+        <Border Style="{DynamicResource CardStyle}">
+            <StackPanel>
+                <StackPanel IsEnabled="{Binding CanAdjustVolume}">
+                        <Label Content="{Binding GeneralVolumeLabel}" Target="{Binding ElementName=GeneralVolume}"
+                               Foreground="{DynamicResource TextBrush}" Padding="0,0,0,4" />
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding GeneralVolumeText}" MinWidth="52"
+                                       TextAlignment="Right" Margin="8,0,0,0" />
+                            <Slider x:Name="GeneralVolume" local:VolumeWheel.Enabled="True" IsEnabled="{Binding CanVolume}" Minimum="0" Maximum="100" TickFrequency="1"
+                                    IsSnapToTickEnabled="True" SmallChange="1" LargeChange="5"
+                                    Value="{Binding GeneralVolumePercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    AutomationProperties.Name="{Binding GeneralVolumeLabel}"
+                                    Foreground="{DynamicResource AccentBrush}" />
+                        </DockPanel>
+                        <WrapPanel>
+                            <Button Content="{Binding GeneralMuteLabel}" Command="{Binding ToggleGeneralMute}" />
+                            <Button Content="{Binding ResetLevelsLabel}" Command="{Binding ResetLevels}" />
+                        </WrapPanel>
+                    </StackPanel>
+                <Expander Header="{Binding SynchronizationLabel}" Margin="0,6,0,6" Foreground="{DynamicResource TextBrush}">
+                    <StackPanel Margin="10,4">
+                        <Label Content="{Binding ProfilesLabel}" Target="{Binding ElementName=LatencyProfile}"
+                               Foreground="{DynamicResource TextBrush}" Padding="0,0,0,4" />
+                        <ComboBox x:Name="LatencyProfile" ItemsSource="{Binding LatencyProfiles}" DisplayMemberPath="Name" SelectedValuePath="Mode"
+                                  SelectedValue="{Binding LatencyProfile, Mode=TwoWay}" IsEnabled="{Binding CanSelect}"
+                                  AutomationProperties.Name="{Binding ProfilesLabel}" />
+                        <CheckBox Content="{Binding CompensationLabel}" IsChecked="{Binding AutomaticCompensation}"
+                                  IsEnabled="{Binding CanSelect}" Foreground="{DynamicResource TextBrush}" Margin="0,7,0,0" />
+                        <Button Content="{Binding ResetSynchronizationLabel}" Command="{Binding ResetSynchronization}"
+                                HorizontalAlignment="Left" />
+                        <TextBlock Visibility="{Binding DataContext.Developer, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource SourceModeVisibility}}" Text="{Binding SourceClockText}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+        </Border>
+        <ItemsControl x:Name="DestinationRows" ItemsSource="{Binding Destinations}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Style="{DynamicResource CardStyle}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Status}" AutomationProperties.LiveSetting="Polite" />
+                            <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}"
+                                       AutomationProperties.LiveSetting="Polite" />
+                            <Expander Visibility="{Binding DataContext.Developer, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource SourceModeVisibility}}" Header="{Binding DiagnosticLabel}" Foreground="{DynamicResource TextBrush}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding DiagnosticText}" TextWrapping="Wrap" />
+                                    <TextBlock Visibility="{Binding DataContext.Developer, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource SourceModeVisibility}}" Text="{Binding Format}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+                                    <TextBlock Text="{Binding Metrics}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+                                </StackPanel>
+                            </Expander>
+                            <Label Content="{Binding VolumeLabel}" Target="{Binding ElementName=CopyVolume}"
+                                   Foreground="{DynamicResource TextBrush}" Padding="0,6,0,4" />
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding VolumeText}" MinWidth="52"
+                                           TextAlignment="Right" Margin="8,0,0,0" />
+                                <Slider x:Name="CopyVolume" local:VolumeWheel.Enabled="True" IsEnabled="{Binding CanVolume}" Minimum="0" Maximum="100" TickFrequency="1"
+                                        IsSnapToTickEnabled="True" SmallChange="1" LargeChange="5"
+                                        Value="{Binding VolumePercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                        AutomationProperties.Name="{Binding AccessibleVolume}"
+                                        Foreground="{DynamicResource AccentBrush}" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding EffectiveVolumeText}" Foreground="{DynamicResource MutedBrush}" />
+                            <Expander Header="{Binding SynchronizationLabel}" Margin="0,4,0,0" Foreground="{DynamicResource TextBrush}">
+                                <StackPanel Margin="10,4">
+                                    <Label Content="{Binding DelayLabel}" Target="{Binding ElementName=ManualDelay}"
+                                           Foreground="{DynamicResource TextBrush}" Padding="0,0,0,4" />
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding DelayText}" Margin="8,0,0,0" />
+                                        <Slider x:Name="ManualDelay" Minimum="0" Maximum="{Binding MaximumDelayMs}" TickFrequency="1"
+                                                IsSnapToTickEnabled="True" SmallChange="1" LargeChange="10"
+                                                Value="{Binding DelayMs, Mode=TwoWay}" IsEnabled="{Binding CanEditDelay}"
+                                                AutomationProperties.Name="{Binding DelayLabel}" />
+                                    </DockPanel>
+                                    <TextBlock Visibility="{Binding DataContext.Developer, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource SourceModeVisibility}}" Text="{Binding SynchronizationText}" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource MutedBrush}" />
+                                </StackPanel>
+                            </Expander>
+                            <WrapPanel>
+                                <Button Content="{Binding MuteLabel}" Command="{Binding ToggleMute}"
+                                        AutomationProperties.Name="{Binding AccessibleMute}" />
+                                <Button Content="{Binding RemoveLabel}" Command="{Binding Remove}"
+                                        AutomationProperties.Name="{Binding AccessibleRemove}" />
+                                <Button Content="{Binding StopLabel}" Command="{Binding Stop}"
+                                        AutomationProperties.Name="{Binding AccessibleStop}" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Border Style="{DynamicResource CardStyle}">
+            <StackPanel>
+                <WrapPanel Margin="0,16,0,0">
+                    <Button Content="{Binding StartLabel}" Command="{Binding Start}" />
+                    <Button Content="{Binding StopLabel}" Command="{Binding Stop}" />
+                </WrapPanel>
+                <TextBlock Text="{Binding ActiveApplication}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock Text="{Binding Status}" FontWeight="SemiBold" Margin="0,8,0,4"
+                           AutomationProperties.LiveSetting="Polite" />
+                <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}"
+                           AutomationProperties.LiveSetting="Polite" />
+                <TextBlock Text="{Binding StopReason}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock Text="{Binding RecoveryAction}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                <Expander Visibility="{Binding DataContext.Developer, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource SourceModeVisibility}}" Header="{Binding DiagnosticLabel}" Foreground="{DynamicResource TextBrush}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding DiagnosticText}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding SourceFormat}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+                        <TextBlock Text="{Binding Runtime}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+        </Border>
+    </StackPanel>
 </UserControl>

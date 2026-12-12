@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="GlobalSearch" xml:space="preserve"><value>Find devices and applications</value></data>
+  <data name="ShowHidden" xml:space="preserve"><value>Show hidden devices</value></data>
+  <data name="NextFavorite" xml:space="preserve"><value>Next favorite output</value></data>
+  <data name="ItemEdit" xml:space="preserve"><value>Customize</value></data>
+  <data name="ItemAlias" xml:space="preserve"><value>Alias</value></data>
+  <data name="ItemOrder" xml:space="preserve"><value>Order (0 = automatic)</value></data>
+  <data name="ItemIcon" xml:space="preserve"><value>Icon</value></data>
+  <data name="ItemClear" xml:space="preserve"><value>Clear customization</value></data>
+  <data name="ItemUnfavorite" xml:space="preserve"><value>Remove from favorites</value></data>
+  <data name="ItemFavorite" xml:space="preserve"><value>Add to favorites</value></data>
+  <data name="ItemRestore" xml:space="preserve"><value>Unhide</value></data>
+  <data name="ItemHide" xml:space="preserve"><value>Hide</value></data>
+  <data name="ItemHidden" xml:space="preserve"><value>Hidden</value></data>
+  <data name="ItemIconAutomatic" xml:space="preserve"><value>Automatic</value></data>
+  <data name="ItemIconSpeaker" xml:space="preserve"><value>Speaker</value></data>
+  <data name="ItemIconHeadphones" xml:space="preserve"><value>Headphones</value></data>
+  <data name="ItemIconMicrophone" xml:space="preserve"><value>Microphone</value></data>
+  <data name="ItemIconMusic" xml:space="preserve"><value>Music</value></data>
+  <data name="ItemIconGame" xml:space="preserve"><value>Gaming</value></data>
+  <data name="ItemIconChat" xml:space="preserve"><value>Chat</value></data>
+</root>

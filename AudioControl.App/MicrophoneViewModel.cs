@@ -76,6 +76,7 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
         ? "" : translate("MicrophoneValidationDisabled");
     public string Error => snapshot.Error == MicrophoneError.None ? "" : translate("MicrophoneError" + snapshot.Error);
     public string Saturation => snapshot.Clipped ? translate("MicrophoneClipped") : "";
+    public bool HasFormat => snapshot.Format.HasValue;
     public string Format => snapshot.Format is { } format
         ? string.Format(translate("MicrophoneFormat"), format.SampleRate, format.Channels,
             format.Float ? "Float" : "PCM", format.Bits, format.ValidBits)

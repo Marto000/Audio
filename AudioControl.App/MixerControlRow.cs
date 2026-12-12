@@ -23,14 +23,15 @@ internal abstract class MixerControlRow : MixerMeterRow
     {
         this.owner = owner;
         toggleMute = new UiCommand(() => owner.RequestMute(this), () => CanWrite);
-        resetVolume = new UiCommand(() => owner.RequestVolume(this, 100, immediate: true), () => CanWrite);
+        resetVolume = new UiCommand(() => owner.RequestVolume(this, 100, immediate: true), () => CanVolume);
     }
 
     public IReadOnlyList<AudioSessionTarget> Targets { get; private set; } = [];
     public bool CanWrite => owner.CanWrite && Targets.Count > 0;
+    public bool CanVolume => CanWrite && !owner.Policy.Locked;
     public ICommand ToggleMute => toggleMute;
     public ICommand ResetVolume => resetVolume;
-    public string ResetLabel => Translate("MixerReset100");
+    public string ResetLabel => string.Format(Translate("MixerReset100"), owner.Policy.Limit(100));
     public string MuteLabel => Translate(mute switch
     {
         (true, _) => "AudioUnmuteButton",
@@ -54,7 +55,7 @@ internal abstract class MixerControlRow : MixerMeterRow
         get => draft ?? pendingVolume ?? volume.Value ?? 50;
         set
         {
-            if (CanWrite && (!HasSliderValue || value != SliderValue))
+            if (CanVolume && (!HasSliderValue || value != SliderValue))
                 owner.RequestVolume(this, value);
         }
     }
@@ -73,6 +74,14 @@ internal abstract class MixerControlRow : MixerMeterRow
             toggleMute.UpdateAvailability();
             resetVolume.UpdateAvailability();
         }
+    }
+
+    public void RefreshVolumePolicy()
+    {
+        Changed(nameof(CanVolume));
+        Changed(nameof(ResetLabel));
+        Changed(nameof(ResetAccessName));
+        resetVolume.UpdateAvailability();
     }
 
     public void SetDraft(int? value)

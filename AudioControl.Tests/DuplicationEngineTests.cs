@@ -17,6 +17,35 @@ public sealed partial class DuplicationEngineTests(ITestOutputHelper output)
     private static readonly DuplicationFormat MonoFloat = new(48000, 1, 32, 32, PcmEncoding.Float);
 
     [Fact]
+    public Task PolicyCoversDuplicationLevelsAndResets() => AudioEndpointViewModelTests.OnDispatcher(async dispatcher =>
+    {
+        var policy = new VolumePolicy(false, 33);
+        var vm = new DuplicationViewModel(new DuplicationEngine(false), key => key, dispatcher, volumePolicy: () => policy);
+        try
+        {
+            var source = new AudioDevice(SourceId, "Speakers", AudioDirection.Output, AudioDeviceState.Active, 0, null, null);
+            vm.SetEndpoints(new([source, source with { Id = "output-1" }]));
+            vm.SourceId = source.Id;
+            vm.CandidateId = "output-1";
+            vm.Add.Execute(null);
+            var row = Assert.Single(vm.Destinations);
+            row.VolumePercent = 65;
+            Assert.Equal(33, row.VolumePercent);
+            vm.ResetLevels.Execute(null);
+            Assert.Equal(33, vm.GeneralVolumePercent);
+            Assert.Equal(10, row.VolumePercent);
+            policy = new(true, 33);
+            vm.RefreshVolumePolicy();
+            vm.GeneralVolumePercent = 19;
+            row.VolumePercent = 23;
+            Assert.False(vm.ResetLevels.CanExecute(null));
+            Assert.Equal(33, vm.GeneralVolumePercent);
+            Assert.Equal(10, row.VolumePercent);
+        }
+        finally { await vm.CloseAsync(); }
+    });
+
+    [Fact]
     public async Task DisabledEngineNeverStarts()
     {
         var engine = new DuplicationEngine(false);

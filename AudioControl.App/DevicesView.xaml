@@ -1,0 +1,220 @@
+<UserControl x:Class="AudioControl.App.DevicesView"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:AudioControl.App"
+        Foreground="{DynamicResource TextBrush}">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="ItemTools.xaml" /></ResourceDictionary.MergedDictionaries>
+            <BooleanToVisibilityConverter x:Key="BooleanVisibility" />
+            <Style x:Key="OptionalText" TargetType="TextBlock">
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Style.Triggers>
+                    <Trigger Property="Text" Value="">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+            <DataTemplate x:Key="DefaultDeviceSelector">
+                <Expander IsExpanded="{Binding IsExpanded, Mode=TwoWay}" IsEnabled="{Binding HasChoices}"
+                          AutomationProperties.Name="{Binding Header}" Foreground="{DynamicResource TextBrush}"
+                          Margin="0,6,0,14">
+                    <Expander.Header>
+                        <DockPanel>
+                            <TextBlock Text="{Binding Symbol}" Style="{DynamicResource FunctionIcon}" />
+                            <TextBlock Text="{Binding Header}" TextWrapping="Wrap" FontWeight="SemiBold">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsPrimaryOutput}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                            <Setter Property="FontSize" Value="17" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        </DockPanel>
+                    </Expander.Header>
+                    <ItemsControl Margin="20,6,0,2">
+                        <ItemsControl.Style>
+                            <Style TargetType="ItemsControl">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsExpanded, RelativeSource={RelativeSource AncestorType=Expander}}" Value="True">
+                                        <Setter Property="ItemsSource" Value="{Binding Choices}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ItemsControl.Style>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Command="{Binding Choose}" IsEnabled="{Binding CanChoose}"
+                                        AutomationProperties.Name="{Binding Name}">
+                                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Expander>
+            </DataTemplate>
+            <DataTemplate x:Key="DeviceCard">
+                <Border Style="{DynamicResource CardStyle}" ContextMenu="{StaticResource ItemMenu}"
+                        ContextMenuService.IsEnabled="{Binding DataContext.Professional, RelativeSource={RelativeSource AncestorType=Window}}">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock Text="{Binding Editor.Marker}" Foreground="{DynamicResource AccentBrush}" Margin="0,0,6,0" />
+                            <TextBlock Text="{Binding Editor.Alias}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        </DockPanel>
+                        <TextBlock Visibility="{Binding DataContext.Developer, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanVisibility}}" Text="{Binding Id}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+                        <TextBlock Text="{Binding Name}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource MutedBrush}" />
+                        <TextBlock Text="{Binding DefaultRoles}" Style="{StaticResource OptionalText}"
+                                   Foreground="{DynamicResource AccentBrush}" />
+                        <WrapPanel Margin="0,10,0,2">
+                            <TextBlock Text="{Binding State}" Margin="0,0,12,0" />
+                            <TextBlock Text="{Binding Volume}" Margin="0,0,12,0"
+                                       Foreground="{DynamicResource MutedBrush}" />
+                            <TextBlock Text="{Binding Mute}" Foreground="{DynamicResource MutedBrush}" />
+                        </WrapPanel>
+                        <ContentControl Content="{Binding Editor}" ContentTemplate="{StaticResource ItemTools}"
+                                        Visibility="{Binding DataContext.Professional, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanVisibility}}" />
+                    </StackPanel>
+                </Border>
+            </DataTemplate>
+            <DataTemplate x:Key="ActiveDeviceCard">
+                <Border Style="{DynamicResource CardStyle}" ContextMenu="{StaticResource ItemMenu}"
+                        ContextMenuService.IsEnabled="{Binding DataContext.Professional, RelativeSource={RelativeSource AncestorType=Window}}">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock Text="{Binding Editor.Marker}" Foreground="{DynamicResource AccentBrush}" Margin="0,0,6,0" />
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        </DockPanel>
+                        <TextBlock Visibility="{Binding DataContext.Developer, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanVisibility}}" Text="{Binding Details.Id}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+                        <TextBlock Text="{Binding OriginalName}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource MutedBrush}" />
+                        <StackPanel Visibility="{Binding DataContext.Professional, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanVisibility}}">
+                        <TextBlock Text="{Binding Details.DefaultRoles}" Style="{StaticResource OptionalText}"
+                                   Foreground="{DynamicResource AccentBrush}" />
+                        </StackPanel>
+                        <WrapPanel Margin="0,10,0,2">
+                            <TextBlock Visibility="{Binding DataContext.Professional, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanVisibility}}" Text="{Binding Details.State}" Margin="0,0,12,0" />
+                            <TextBlock Text="{Binding VolumeLabel}" Margin="0,0,12,0" />
+                            <TextBlock Text="{Binding MuteState}" Foreground="{DynamicResource MutedBrush}" />
+                        </WrapPanel>
+                        <ProgressBar Height="4" Margin="0,5,0,0" Maximum="100" Value="{Binding Meter.Peak, Mode=OneWay}"
+                                     Visibility="{Binding Meter.HasPeak, Converter={StaticResource BooleanVisibility}}"
+                                     ToolTip="{Binding Meter.Activity}" AutomationProperties.Name="{Binding Meter.Activity}"
+                                     Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource BackgroundBrush}" />
+                        <DockPanel Margin="0,12,0,0">
+                            <Button DockPanel.Dock="Right" Content="{Binding MuteLabel}" Command="{Binding ToggleMute}"
+                                    IsEnabled="{Binding CanMute}" AutomationProperties.Name="{Binding MuteAccessName}"
+                                    Margin="12,0,0,0" />
+                            <Slider local:VolumeWheel.Enabled="True" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                                    SmallChange="1" LargeChange="5" IsMoveToPointEnabled="True"
+                                    Value="{Binding SliderValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    VerticalAlignment="Center" IsEnabled="{Binding CanVolume}"
+                                    AutomationProperties.Name="{Binding VolumeAccessName}" />
+                        </DockPanel>
+                        <Button Command="{Binding MakeMainOutput}" HorizontalAlignment="Left" Margin="0,12,0,0"
+                                Visibility="{Binding CanShowQuickOutput, Converter={StaticResource BooleanVisibility}}"
+                                IsEnabled="{Binding DataContext.AudioDevices.Defaults.CanChange, RelativeSource={RelativeSource AncestorType=Window}}"
+                                Content="{Binding DataContext.AudioDevices.Defaults.QuickOutputLabel, RelativeSource={RelativeSource AncestorType=Window}}"
+                                AutomationProperties.HelpText="{Binding Details.Name}" />
+                        <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}"
+                                   Foreground="{DynamicResource AccentBrush}" AutomationProperties.LiveSetting="Polite" />
+                        <ContentControl Content="{Binding Editor}" ContentTemplate="{StaticResource ItemTools}"
+                                        Visibility="{Binding DataContext.Professional, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanVisibility}}" />
+                    </StackPanel>
+                </Border>
+            </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <StackPanel>
+        <WrapPanel Margin="0,6,0,8">
+            <Button Visibility="{Binding Personalization.Professional, Converter={StaticResource BooleanVisibility}}" Content="{Binding RefreshLabel}" Command="{Binding Refresh}" />
+            <Button Content="{Binding NextFavoriteLabel}" Command="{Binding NextFavorite}" IsEnabled="{Binding Defaults.CanChange}"
+                    Visibility="{Binding CanSwitchFavorite, Converter={StaticResource BooleanVisibility}}" />
+            <CheckBox Visibility="{Binding Personalization.Professional, Converter={StaticResource BooleanVisibility}}" Content="{Binding Personalization.ShowHiddenLabel}" IsChecked="{Binding Personalization.ShowHidden}" VerticalAlignment="Center" />
+        </WrapPanel>
+        <TextBlock Text="{Binding Status}" Style="{StaticResource OptionalText}"
+                   Margin="0,6,0,16" Foreground="{DynamicResource MutedBrush}"
+                   AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Text="{Binding InterruptedError}" Style="{StaticResource OptionalText}"
+                   Foreground="{DynamicResource AccentBrush}" AutomationProperties.LiveSetting="Polite" />
+        <StackPanel Visibility="{Binding Personalization.Browsing, Converter={StaticResource BooleanVisibility}}">
+            <Border DataContext="{Binding Defaults}" Style="{DynamicResource CardStyle}">
+                <StackPanel>
+                    <StackPanel IsEnabled="{Binding CanChange}">
+                        <TextBlock Text="{Binding DataContext.MainDevices, RelativeSource={RelativeSource AncestorType=Window}}" Style="{DynamicResource SectionTitleStyle}" />
+                        <ItemsControl ItemsSource="{Binding PrimarySelectors}" ItemTemplate="{StaticResource DefaultDeviceSelector}" />
+                        <Expander Visibility="{Binding DataContext.Personalization.Professional, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BooleanVisibility}}"
+                              Header="{Binding AdvancedLabel}" Foreground="{DynamicResource TextBrush}" Margin="0,12,0,8">
+                            <ItemsControl Margin="16,6,0,0" ItemTemplate="{StaticResource DefaultDeviceSelector}">
+                                <ItemsControl.Style>
+                                    <Style TargetType="ItemsControl">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsExpanded, RelativeSource={RelativeSource AncestorType=Expander}}" Value="True">
+                                                <Setter Property="ItemsSource" Value="{Binding AdvancedSelectors}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ItemsControl.Style>
+                            </ItemsControl>
+                        </Expander>
+                    </StackPanel>
+                    <TextBlock Text="{Binding Status}" Style="{StaticResource OptionalText}"
+                               AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource MutedBrush}" />
+                    <TextBlock Text="{Binding Result}" Style="{StaticResource OptionalText}"
+                               AutomationProperties.LiveSetting="Polite" Margin="0,4,0,6" />
+                    <Button Visibility="{Binding DataContext.Professional, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanVisibility}}" Content="{Binding SettingsLabel}" Command="{Binding OpenSettings}" HorizontalAlignment="Left"
+                            Margin="0,12,0,0" />
+                    <TextBlock Text="{Binding SettingsError}" Style="{StaticResource OptionalText}"
+                               AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource AccentBrush}" />
+                </StackPanel>
+            </Border>
+            <TextBlock Text="{Binding FeaturedHeading}" FontSize="20" FontWeight="SemiBold"
+                       Foreground="{DynamicResource AccentBrush}" Margin="0,12,0,8" />
+            <TextBlock Text="{Binding FeaturedEmpty}" Style="{StaticResource OptionalText}"
+                       Foreground="{DynamicResource MutedBrush}" />
+            <ContentControl Content="{Binding Featured}" ContentTemplate="{StaticResource ActiveDeviceCard}">
+                <ContentControl.Style>
+                    <Style TargetType="ContentControl">
+                        <Style.Triggers>
+                            <Trigger Property="Content" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </ContentControl.Style>
+            </ContentControl>
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Sections}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel Margin="0,12,0,16">
+                        <TextBlock Text="{Binding Heading}" FontSize="20" FontWeight="SemiBold"
+                                   Margin="0,0,0,8" />
+                        <TextBlock Text="{Binding Empty}" Style="{StaticResource OptionalText}"
+                                   Foreground="{DynamicResource MutedBrush}" />
+                        <ItemsControl ItemsSource="{Binding Active}" ItemTemplate="{StaticResource ActiveDeviceCard}" />
+                        <StackPanel Visibility="{Binding DataContext.Professional, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanVisibility}}">
+                        <Expander Header="{Binding InactiveLabel}" AutomationProperties.Name="{Binding InactiveLabel}"
+                                  Foreground="{DynamicResource TextBrush}"
+                                  Visibility="{Binding HasInactive, Converter={StaticResource BooleanVisibility}}">
+                            <ItemsControl ItemTemplate="{StaticResource DeviceCard}" Margin="0,12,0,0">
+                                <ItemsControl.Style>
+                                    <Style TargetType="ItemsControl">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsExpanded, RelativeSource={RelativeSource AncestorType=Expander}}" Value="True">
+                                                <Setter Property="ItemsSource" Value="{Binding Inactive}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ItemsControl.Style>
+                            </ItemsControl>
+                        </Expander>
+                        </StackPanel>
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

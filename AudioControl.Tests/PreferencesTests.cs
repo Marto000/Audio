@@ -37,7 +37,9 @@ public sealed class PreferencesTests : IDisposable
         var path = Path.Combine(directory, "preferences.json");
         File.WriteAllText(path, json);
 
-        Assert.Equal(new UserPreferences(), Store.Load());
+        var store = Store;
+        Assert.Equal(new UserPreferences(), store.Load());
+        Assert.False(store.CanAutoSave);
         Assert.Contains("preferences.load JsonException", File.ReadAllText(Path.Combine(directory, "logs", "errors.log")));
         Assert.Equal(json, File.ReadAllText(path));
     }
@@ -62,6 +64,50 @@ public sealed class PreferencesTests : IDisposable
         Assert.Equal(id, loaded.Id);
         Assert.Equal("Ctrl+Alt+1", loaded.Shortcut);
         Assert.Equal(entry, Assert.Single(loaded.Endpoints));
+    }
+
+    [Fact]
+    public void LegacyPreferencesMigrateLocallyAndAppearanceResetPreservesAudio()
+    {
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(Path.Combine(directory, "preferences.json"),
+            """{"Language":"English","Theme":"Dark","Profiles":[]}""");
+        var old = Store.Load();
+        Assert.Equal(100, old.MaximumVolume);
+        Assert.False(old.VolumeLocked);
+        Assert.Equal(AppTheme.Dark, old.Theme);
+        var item = new ItemAppearance("device:usb", "Desk", ItemIcon.Headphones, true, true, 5);
+        var placement = new WindowPlacement(-1000, 20, 800, 600, 144);
+        Store.Save(old with
+        {
+            Items = [item], Placement = placement, Format = WindowFormat.Ultra, AlwaysOnTop = true,
+            VolumeLocked = true, MaximumVolume = 42, Professional = true
+        });
+        var current = Store.Load();
+        Assert.Equal(item, Assert.Single(current.Items!));
+        Assert.Equal(placement, current.Placement);
+        Assert.Equal(WindowFormat.Ultra, current.Format);
+        Assert.True(current.AlwaysOnTop && current.Professional);
+        var reset = current.ResetAppearance();
+        Assert.Equal(AppLanguage.English, reset.Language);
+        Assert.Same(current.Profiles, reset.Profiles);
+        Assert.True(reset.VolumeLocked);
+        Assert.Equal(42, reset.MaximumVolume);
+        Assert.Null(reset.Items);
+        Assert.Null(reset.Placement);
+        Assert.Equal(WindowFormat.Full, reset.Format);
+    }
+
+    [Fact]
+    public void DeveloperViewIsLocalAndResetReturnsToBasic()
+    {
+        Store.Save(new(Developer: true, VolumeLocked: true, MaximumVolume: 28));
+        var settings = Store.Load();
+        Assert.True(settings.Developer);
+        var reset = settings.ResetAppearance();
+        Assert.False(reset.Developer || reset.Professional);
+        Assert.True(reset.VolumeLocked);
+        Assert.Equal(28, reset.MaximumVolume);
     }
 
     [Fact]

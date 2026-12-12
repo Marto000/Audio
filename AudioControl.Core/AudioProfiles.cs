@@ -9,7 +9,7 @@ public sealed record ProfileEndpoint(string Id, AudioDirection Direction, int? V
 public readonly record struct ProfileResult(int Applied, int Unavailable, int Failed);
 
 public sealed class AudioProfileService(IAudioEndpointControl endpoints, IDefaultAudioDeviceControl defaults,
-    Action<string, Exception> report)
+    Action<string, Exception> report, Func<VolumePolicy>? volumePolicy = null)
 {
     private const AudioDeviceRoles AllRoles =
         AudioDeviceRoles.Console | AudioDeviceRoles.Multimedia | AudioDeviceRoles.Communications;
@@ -53,7 +53,9 @@ public sealed class AudioProfileService(IAudioEndpointControl endpoints, IDefaul
         foreach (var endpoint in profile.Endpoints)
         {
             token.ThrowIfCancellationRequested();
-            if (!available[endpoint.Id].Any(device => device.Direction == endpoint.Direction))
+            // Never unmute or reroute if a required level cannot be established.
+            if (!available[endpoint.Id].Any(device => device.Direction == endpoint.Direction) ||
+                (endpoint.VolumePercent.HasValue && volumePolicy?.Invoke().Locked == true))
             {
                 unavailable++;
                 continue;
@@ -64,9 +66,13 @@ public sealed class AudioProfileService(IAudioEndpointControl endpoints, IDefaul
                 succeeded &= await WriteAsync(async () => IsSuccess(
                     (await endpoints.SetMuteAsync(endpoint.Id, true, token)), true), token);
             // A requested mute must be confirmed before changing the level or routing.
-            if (succeeded && endpoint.VolumePercent is int volume)
-                succeeded &= await WriteAsync(async () => IsSuccess(
+            if (succeeded && endpoint.VolumePercent is int requested)
+            {
+                var policy = volumePolicy?.Invoke() ?? VolumePolicy.Unrestricted();
+                var volume = policy.Limit(requested);
+                succeeded = !policy.Locked && await WriteAsync(async () => IsSuccess(
                     (await endpoints.SetVolumeAsync(endpoint.Id, volume, token)), volume), token);
+            }
             if (endpoint.IsMuted == false && succeeded)
                 succeeded &= await WriteAsync(async () => IsSuccess(
                     (await endpoints.SetMuteAsync(endpoint.Id, false, token)), false), token);

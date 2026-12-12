@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="GlobalSearch" xml:space="preserve"><value>Buscar dispositivos y aplicaciones</value></data>
+  <data name="ShowHidden" xml:space="preserve"><value>Mostrar ocultos</value></data>
+  <data name="NextFavorite" xml:space="preserve"><value>Siguiente salida favorita</value></data>
+  <data name="ItemEdit" xml:space="preserve"><value>Personalizar</value></data>
+  <data name="ItemAlias" xml:space="preserve"><value>Alias</value></data>
+  <data name="ItemOrder" xml:space="preserve"><value>Orden (0 = automático)</value></data>
+  <data name="ItemIcon" xml:space="preserve"><value>Icono</value></data>
+  <data name="ItemClear" xml:space="preserve"><value>Quitar personalización</value></data>
+  <data name="ItemUnfavorite" xml:space="preserve"><value>Quitar de favoritos</value></data>
+  <data name="ItemFavorite" xml:space="preserve"><value>Añadir a favoritos</value></data>
+  <data name="ItemRestore" xml:space="preserve"><value>Volver a mostrar</value></data>
+  <data name="ItemHide" xml:space="preserve"><value>Ocultar</value></data>
+  <data name="ItemHidden" xml:space="preserve"><value>Oculto</value></data>
+  <data name="ItemIconAutomatic" xml:space="preserve"><value>Automático</value></data>
+  <data name="ItemIconSpeaker" xml:space="preserve"><value>Altavoz</value></data>
+  <data name="ItemIconHeadphones" xml:space="preserve"><value>Auriculares</value></data>
+  <data name="ItemIconMicrophone" xml:space="preserve"><value>Micrófono</value></data>
+  <data name="ItemIconMusic" xml:space="preserve"><value>Música</value></data>
+  <data name="ItemIconGame" xml:space="preserve"><value>Juegos</value></data>
+  <data name="ItemIconChat" xml:space="preserve"><value>Mensajes</value></data>
+</root>

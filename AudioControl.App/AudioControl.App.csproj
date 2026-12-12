@@ -4,12 +4,17 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <PlatformTarget>x64</PlatformTarget>
     <UseWPF>true</UseWPF>
+    <ApplicationIcon>Branding/principal.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <NeutralLanguage>es</NeutralLanguage>
   </PropertyGroup>
   <PropertyGroup Condition="'$(PublicDistribution)' == 'true'">
     <DefineConstants>$(DefineConstants);AUDIOCONTROL_PUBLIC</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
+    <Resource Include="Branding/principal.ico" />
+    <None Update="Branding/principal.ico;Branding/bandeja-*.ico"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <InternalsVisibleTo Include="AudioControl.Tests" />
     <ProjectReference Include="../AudioControl.Core/AudioControl.Core.csproj" />
     <ProjectReference Include="../AudioControl.Audio/AudioControl.Audio.csproj" />

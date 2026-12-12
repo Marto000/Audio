@@ -1,6 +1,28 @@
 # AudioControl
 
-Aplicación de escritorio propietaria para Windows 11 x64. **Inicio** permite cambiar la entrada y la salida principales, elegir dispositivos de comunicaciones y gestionar roles individuales. Conserva el control de volumen y silencio de las entradas y salidas activas compatibles. Los dispositivos inactivos están en secciones desplegables. La información emergente de cada dispositivo muestra su identificador de Windows.
+Aplicación de escritorio propietaria para Windows 11 x64. **Inicio** permite cambiar la entrada y la salida principales, elegir dispositivos de comunicaciones y gestionar roles individuales. Conserva el control de volumen y silencio de las entradas y salidas activas compatibles. Los dispositivos inactivos están en secciones desplegables. El modo Desarrollador muestra los identificadores de Windows.
+
+## Personalización y volumen · bloque 8
+
+En **Preferencias** elige el tema claro, oscuro o según Windows. La selección de modo se guarda localmente y es independiente del formato de la ventana.
+
+- **Básico** muestra los selectores principales, el volumen, el silencio, la búsqueda y el acceso a perfiles guardados.
+- **Profesional** añade la personalización, los dispositivos inactivos, la edición de perfiles, los roles individuales, los filtros, el control por sesión y las herramientas disponibles en la edición actual.
+- **Desarrollador** añade identificadores y la sección **Diagnóstico**. Al abrirla o pulsar **Actualizar diagnóstico**, AudioControl consulta el formato de mezcla y los periodos del motor de los dispositivos activos. Describe las sesiones, los errores y los datos disponibles de los flujos existentes. Un periodo del motor no equivale a la latencia de reproducción. La cola estimada se identifica aparte de las mediciones. Cuando falta un dato se indica como no disponible. El modo no inicia capturas ni habilita funciones experimentales. **Copiar información técnica** copia la instantánea al portapapeles. Revisa los nombres e identificadores antes de compartirlos.
+
+La identidad oficial **A3.2 Marco premium** usa `principal.ico` en el ejecutable, la ventana y la barra de tareas. Para crear un acceso directo, selecciona `AudioControl.App.exe` como destino y conserva su icono predeterminado (índice 0). Los ICO y los SVG originales están en [AudioControl.App/Branding](AudioControl.App/Branding). El paquete incluye el icono principal y ambas variantes de bandeja.
+
+Para recuperar la ventana, busca el marco con cinco barras en el área de notificación de Windows, incluidos los iconos ocultos. El símbolo se muestra claro sobre la bandeja oscura y oscuro sobre la clara, independientemente del tema de AudioControl. Pulsa una vez, haz doble clic o usa su menú **Mostrar AudioControl**. También puedes enfocar la bandeja con **Win + B**, seleccionar el icono con las flechas y pulsar Intro.
+
+El botón de menú pliega la barra lateral. **Compacto** reduce los márgenes y pliega la navegación. **Ultracompacto** conserva la salida multimedia, sus controles y el cambio entre favoritas. Usa **Completo** para volver. Puedes mantener la ventana siempre visible. Al cerrar se recuerdan posición, tamaño y maximización. Al volver se ajustan al área de trabajo y la escala disponibles.
+
+- En una tarjeta, abre **Personalizar** o usa el menú contextual. El alias conserva el original como referencia. Elige un icono interno y una posición de 1 a 9999, o bien 0 para el orden automático. Usa **Ctrl + F** para buscar dispositivos y aplicaciones por nombre o alias y **Esc** para limpiar.
+- Marca dispositivos como favoritos. **Siguiente salida favorita** recorre las salidas activas y visibles en su orden y solicita los roles principales. **Mostrar ocultos** permite recuperar una tarjeta con **Volver a mostrar**. Ocultar solo afecta al inventario y los selectores de Inicio. Se mantienen los nombres de las selecciones reales y las referencias en otras herramientas.
+- **Ctrl + rueda** cambia el volumen en dos puntos sobre el deslizador. Sin Ctrl se conserva el desplazamiento. Los grupos con niveles mixtos requieren elegir primero un valor explícito.
+- **Bloquear volumen** impide ajustes de nivel en AudioControl. El silencio manual permanece disponible. Perfiles y atajos omiten los dispositivos que requieren ajustar el nivel para evitar reactivarlos sin confirmarlo. El máximo acota los niveles solicitados, incluso en perfiles, atajos y mezclador. Al bajarlo se ajustan las ganancias locales de duplicación. No se corrigen continuamente los valores de Windows y se muestra el nivel real aunque supere el máximo. El límite no proporciona protección auditiva.
+- **Restablecer apariencia** devuelve el tema al de Windows, la ventana al formato completo y el modo a básico. Quita alias, iconos personalizados, favoritos, orden y ocultación. Conserva idioma, perfiles, atajos, bloqueo, máximo y sonido.
+
+La configuración anterior se lee con valores predeterminados para los nuevos campos y se amplía al guardar. Los dispositivos se asocian al identificador de Windows. Las aplicaciones usan una huella SHA-256 del identificador de aplicación o de la ruta local normalizada. Los sonidos del sistema forman un grupo propio. Los grupos sin identidad estable no admiten personalización. Un cambio de identidad requiere personalizar de nuevo. No se hacen correspondencias por nombre ni por PID.
 
 Usa **Tab** para enfocar los controles. En un deslizador, las flechas cambian el volumen en un punto y **Re Pág**/**Av Pág** en cinco. Activa los botones de silencio con **Espacio**. El volumen se aplica tras una breve pausa. La lista refleja las notificaciones de Windows y **Actualizar** vuelve a consultar los dispositivos.
 
@@ -8,7 +30,7 @@ Usa **Tab** para enfocar los controles. En un deslizador, las flechas cambian el
 
 El cambio directo usa la interfaz privada IPolicyConfig, que Windows puede modificar o retirar. Si el cambio directo no está disponible o falla, **Configuración de sonido de Windows** abre la página oficial. Los controles de volumen y silencio siguen disponibles.
 
-**Mezclador** muestra las sesiones de reproducción de todas las salidas activas compatibles. Puedes buscar por aplicación o PID, filtrar por salida y estado y desplegar cada grupo para ver sus sesiones, procesos e identificadores. Los deslizadores y botones ajustan el volumen de sesión de 0 a 100 % y el silencio. **Establecer al 100 %** aplica ese nivel con una pulsación. Silenciar y reactivar conservan el volumen. Despliega **Detalles de sesiones** para editar cada sesión por separado. Una sesión activa puede permanecer sin señal. El medidor muestra el pico normalizado cuando Windows lo ofrece y se suspende al salir de Mezclador o minimizar la ventana.
+**Mezclador** muestra las sesiones de reproducción de todas las salidas activas compatibles. En Profesional puedes buscar por aplicación o PID, filtrar por salida y estado y desplegar cada grupo para ver sus sesiones. Desarrollador muestra los identificadores. Los deslizadores y botones ajustan el volumen de sesión de 0 a 100 % y el silencio. El botón de nivel máximo aplica el porcentaje configurado. Silenciar y reactivar conservan el volumen. Despliega **Detalles de sesiones** para editar cada sesión por separado. Una sesión activa puede permanecer sin señal. El medidor muestra el pico normalizado cuando Windows lo ofrece. En Inicio y en formato ultracompacto se muestra el mayor pico disponible entre las sesiones de cada salida. La medición se suspende al ocultar o minimizar la ventana y al salir de las vistas con medidores o diagnóstico.
 
 Los valores de un grupo se muestran como **mixtos** cuando difieren entre sus sesiones compatibles. En ese caso el deslizador no muestra un nivel común hasta que elijas uno. El grupo reactiva si todas las sesiones que admiten la operación están silenciadas. En los demás casos, silencia las sesiones que admiten la operación. Puedes dirigir el ajuste a varias salidas a la vez. Con filtros de salida o de estado, el control afecta sólo a las sesiones visibles y compatibles, tal como indica la tarjeta. El conjunto de sesiones se fija al solicitar el ajuste. Windows puede recordar los valores de una sesión y heredarlos al volver a abrirla. Los cambios externos se reflejan automáticamente. [Sesiones de audio de Windows](https://learn.microsoft.com/windows/win32/coreaudio/audio-sessions) Si parte de la operación falla, la tarjeta informa cuántos resultados confirmó Windows y los detalles muestran los estados efectivos disponibles.
 
@@ -23,7 +45,7 @@ dotnet test AudioControl.slnx -c Release --no-build --no-restore
 dotnet run --project AudioControl.App/AudioControl.App.csproj -c Release --no-build --no-restore
 ```
 
-En **Preferencias** puedes cambiar el idioma (español o inglés) y el tema (claro u oscuro). El cambio se guarda en `%LOCALAPPDATA%\AudioControl\preferences.json`. Los errores se registran en `%LOCALAPPDATA%\AudioControl\logs`. Si las preferencias faltan o no se pueden leer, se usa español y tema claro.
+En **Preferencias** puedes cambiar el idioma (español o inglés) y el tema (claro, oscuro o según Windows). El cambio se guarda en `%LOCALAPPDATA%\AudioControl\preferences.json`. Los errores se registran en `%LOCALAPPDATA%\AudioControl\logs`. Si las preferencias faltan o no se pueden leer, se usa español y tema claro.
 
 ## Verificación
 
@@ -229,7 +251,7 @@ La edición empaquetada deshabilita la duplicación, el micrófono experimental 
 
 En **Perfiles**, guarda los niveles y silencios de los dispositivos activos, o actualiza un perfil con el estado actual. **Opciones avanzadas** permite incluir los roles predeterminados y asignar un atajo global, como `Ctrl+Alt+1`. Usa un campo de atajo vacío para quitarlo. Al aplicar un perfil se resumen los dispositivos completados, ausentes y con errores. Los perfiles se guardan en las preferencias locales y se aplican solo mediante una acción explícita. Los perfiles excluyen las funciones de captura, duplicación y demás funciones experimentales.
 
-**Ocultar en la bandeja** mantiene disponibles los atajos. El menú de bandeja permite mostrar la ventana, aplicar un perfil o salir. **Preferencias** permite activar el inicio por usuario de Windows, desactivado por defecto. La activación registra el ejecutable sin argumentos en la clave Run del usuario. [Bandeja de Windows](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shell_notifyiconw) · [Atajos globales](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey) · [Inicio por usuario](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys)
+**Ocultar en bandeja** mantiene disponibles los atajos. El menú de bandeja permite mostrar la ventana, aplicar un perfil o salir. **Preferencias** permite activar el inicio por usuario de Windows, desactivado por defecto. La activación registra el ejecutable sin argumentos en la clave Run del usuario. [Bandeja de Windows](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shell_notifyiconw) · [Atajos globales](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey) · [Inicio por usuario](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys)
 
 ## Micrófono experimental
 

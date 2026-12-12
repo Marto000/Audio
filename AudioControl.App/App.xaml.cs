@@ -74,7 +74,7 @@ public partial class App : Application
         var microphoneEnabled = features.Microphone;
         var microphone = new MicrophoneEngine(microphoneEnabled);
         var shell = new ShellViewModel(store, ApplyTheme, monitor, control, defaultControl, sessionMonitor, log.Write,
-            Dispatcher, routing, duplication, processCatalog, microphone);
+            Dispatcher, routing, duplication, processCatalog, microphone, EndpointInspector.Read);
         void PowerModeChanged(object sender, PowerModeChangedEventArgs args)
         {
             if (args.Mode is not (PowerModes.Suspend or PowerModes.Resume))
@@ -111,6 +111,8 @@ public partial class App : Application
         }
         var window = new MainWindow { DataContext = shell };
         MainWindow = window;
+        WindowLayout.Attach(window, shell.Placement, shell.SavePlacement);
+        shell.ResizeRequested += (width, height) => WindowLayout.Resize(window, width, height);
         var source = HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle());
         WindowsProfileShortcuts? profileShortcuts = null;
         DesktopTray? tray = null;
@@ -186,11 +188,5 @@ public partial class App : Application
             MicrophoneEngine.ValidationRequested(args));
     }
 
-    private void ApplyTheme(AppTheme theme)
-    {
-        Resources.MergedDictionaries[0] = new ResourceDictionary
-        {
-            Source = new Uri($"Themes/{theme}.xaml", UriKind.Relative)
-        };
-    }
+    private void ApplyTheme(AppTheme theme) => ThemeManager.Apply(this, theme);
 }
