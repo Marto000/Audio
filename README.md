@@ -279,6 +279,14 @@ Durante la validación, en **Perfiles** selecciona un perfil existente y usa **G
 
 La monitorización es visual, sin escucha, grabación, transmisión ni salida virtual para otras aplicaciones. La reducción de ruido usa DSP convencional. La cancelación de eco sigue en simulación. [Procesamiento y resultados](docs/MICROPHONE_PROCESSING.md) · [Protocolo físico pendiente](docs/MICROPHONE_CAPTURE.md#validación-física-conjunta-4a4d)
 
+## Micrófono virtual · 9E
+
+**Viabilidad B.** Un cable virtual externo ya instalado y autorizado puede aportar la entrada de Windows. AudioControl aún no envía voz a otras aplicaciones. Sin compatibilidad validada con Discord, OBS, juegos ni clientes de comunicación. El ZIP público excluye el auxiliar experimental y los controladores.
+
+En desarrollo, `dotnet run --project AudioControl.RoutingProbe -c Release --no-build --no-restore -- --inspect-virtual-microphone` consulta metadatos sin activar audio. El ensayo sintético sigue reservado a la campaña final. [Investigación, límites y protocolo](docs/VIRTUAL_MICROPHONE_RESEARCH.md)
+
+Para generar el ZIP de comprobación sin sustituir el paquete general, usa `.\scripts\empaquetar.ps1 -Bloque 9e -ProbarInstalacion`. La etiqueta identifica la entrega local y conserva la versión del producto.
+
 ## Documentación
 
 - [Arquitectura](docs/ARCHITECTURE.md)

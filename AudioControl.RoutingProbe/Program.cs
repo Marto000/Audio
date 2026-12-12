@@ -20,13 +20,14 @@ if (args is ["--open-settings"])
     }
 }
 
-if (args is ["--probe-virtual-microphone"])
-    return VirtualMicrophoneProbe.Run();
+if (args is ["--inspect-virtual-microphone"] or ["--probe-virtual-microphone", ..])
+    return VirtualMicrophoneProbe.Run(args, VirtualPairInventory.Read, new AudioControl.Audio.WindowsMicrophoneBackend(),
+        new AudioControl.Audio.WindowsDuplicationBackend(), Console.Out);
 
 var verbose = args is ["--query", "--verbose"];
 if (args.Length != 0 && args is not ["--query"] && !verbose)
 {
-    Console.Error.WriteLine("AudioControl.RoutingProbe [--query [--verbose] | --open-settings | --probe-virtual-microphone]");
+    Console.Error.WriteLine("AudioControl.RoutingProbe [--query [--verbose] | --open-settings | --inspect-virtual-microphone | --probe-virtual-microphone steam-4f --synthetic]");
     return 2;
 }
 

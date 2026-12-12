@@ -23,7 +23,7 @@
 | 4C | Estimación de actividad por energía y puerta de ruido, implementadas |
 | 4D | Ganancia, compresión y limitación por muestra implementadas. 4A–4D superó la validación automatizada. Validación física aplazada a la campaña final |
 | 4E | Referencia administrada de cancelación de eco en simulación. Integración con hardware pendiente de autorización |
-| 4F | Aplazada hasta revisión estratégica. Ensayo con el par de Steam inconcluyente. Salida virtual sin integrar |
+| 4F | Ensayo con el par de Steam inconcluyente. Viabilidad revisada en 9E |
 | 4G | Aplazada hasta revisión estratégica. Estudio de aislamiento de voz objetivo conservado |
 | 4H | Campaña de validación física. Aplazada hasta la fase final |
 | 5 | Perfiles locales, atajos configurables, bandeja e inicio automático opcional implementados. Validación física aplazada |
@@ -34,6 +34,7 @@
 | 9B | Sincronización por destino, continuidad al perder el reloj, transiciones de ganancia y diagnóstico de faltas tras el prellenado. Calibración acústica y aceptación física pendientes. [Sincronización](AUDIO_SYNCHRONIZATION.md) · [Campaña final](RELEASE_VALIDATION.md) |
 | 9C | Enrutamiento por aplicación consolidado. Identidad, control de cambios externos, restauración por rol y convivencia con perfiles y duplicación. Escritura experimental limitada a Chrome Win32 en 26300.10248 x64. [Matriz](AUDIO_ROUTING_RESEARCH.md#consolidación-9c) · [Aceptación física pendiente en D1](RELEASE_VALIDATION.md) |
 | 9D | Captura WASAPI y procesamiento interno consolidados. Filtro paso alto, puerta, dinámica, diagnóstico y parámetros opcionales en perfiles. Sin salida virtual, IA ni eco en vivo. [Resultados sintéticos](MICROPHONE_PROCESSING.md) · [Aceptación física pendiente en D6](RELEASE_VALIDATION.md) |
+| 9E | [Viabilidad B](VIRTUAL_MICROPHONE_RESEARCH.md). Inventario pasivo y ensayo sintético acotado en desarrollo. Envío de voz condicionado a licencia, transporte, privacidad y validación por receptor. Sin controlador propio |
 
 El bloque 4 queda cerrado provisionalmente con procesamiento de micrófono experimental y validación física aplazada. El bloque 5 es independiente de 4F y 4G.
 

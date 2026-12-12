@@ -2,7 +2,7 @@
 
 Verificación documental del 11 de diciembre de 2026. Complementa la [investigación de 4A–4D](MICROPHONE_RESEARCH.md). Los precios publicados sirven para descartar o priorizar vías, sin cotizaciones ni compras. La compatibilidad documentada por terceros queda separada de la validación de AudioControl.
 
-4F y 4G quedan aplazadas hasta una futura revisión estratégica. Se conservan el diagnóstico aislado y la investigación como referencia del cierre provisional.
+Registro histórico. [9E](VIRTUAL_MICROPHONE_RESEARCH.md) revisa 4F y sustituye su orden de ensayo. El envío de voz continúa pendiente y 4G se mantiene aplazado.
 
 ## 4F · Salida virtual
 
@@ -30,9 +30,7 @@ pnputil /enum-devices /instanceid 'ROOT\SteamStreamingMicrophone\0000' /relation
 
 El modo de prueba abre únicamente los dos IDs verificados para este equipo. Antes de ejecutarlo, confirmar autorización explícita, comprobar la relación PnP anterior y cerrar Steam, Remote Play y las aplicaciones que puedan alimentar o consumir el micrófono virtual. No debe haber conversaciones ni otras fuentes enviando audio al par.
 
-```powershell
-dotnet run --project AudioControl.RoutingProbe -c Release --no-build --no-restore -- --probe-virtual-microphone
-```
+La orden original sin selección quedó bloqueada en 9E. Consultar el [protocolo actualizado](VIRTUAL_MICROPHONE_RESEARCH.md#campaña-final-y-condiciones-para-voz).
 
 Durante unos 4,4 segundos, la prueba alterna silencio, 697 Hz, 1237 Hz y silencio, con un pico de −40 dBFS. Resume las proyecciones de ambos tonos y descarta el PCM en cada iteración. El código 0 indica que ambos tonos superan el mínimo de detección y aparecen en sus ventanas con amplitud al menos ocho veces mayor que fuera de ellas. El 1 indica marcador no detectado en esas condiciones. El 2 indica ensayo inconcluyente. Un positivo acreditaría el paso local de señal de ese par y versión. Antes de incorporar soporte general, habría que verificar cada par autorizado y su licencia por separado.
 

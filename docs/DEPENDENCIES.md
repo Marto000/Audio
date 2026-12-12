@@ -74,3 +74,9 @@ El diagnóstico consulta los contratos públicos WASAPI IAudioClient.GetMixForma
 ## Auditoría de 9D · 12 de diciembre de 2026
 
 Se ejecutó `scripts/auditar.ps1` para resolver el pendiente de 9C. Código 3 en 19,0 s por denegación del socket a `api.nuget.org:443`. Resultado en línea **no concluyente**. Como contraste, los 15 pares únicos de paquete y versión directos o transitivos de los diez archivos de bloqueo de los seis proyectos se cotejaron con las páginas base y actualización de la caché oficial de NuGet, usando NuGet.Versioning del SDK. Cero coincidencias con los avisos hasta 2026-12-11 05:33:20 UTC. Sin cambios de dependencias, licencias ni runtime. La restauración y el empaquetado usaron las cachés locales sin auditoría de red. A1 sigue pendiente en un entorno con acceso.
+
+## 9E · Interoperabilidad opcional
+
+El propietario comunicó la auditoría externa de NuGet de los seis proyectos sin vulnerabilidades detectadas para la base `5b622b4`. 9E conserva los archivos de bloqueo y el runtime. Se reutilizó ese resultado para la entrega local. A1 mantiene la revisión de la candidata final y su runtime.
+
+Solo el auxiliar de desarrollo consulta Configuration Manager y SetupAPI para verificar los pares virtuales de Windows. Sin paquetes adicionales, SDK de terceros, controladores ni licencias nuevas. [Fuentes, condiciones comerciales y comprobaciones pendientes](VIRTUAL_MICROPHONE_RESEARCH.md).

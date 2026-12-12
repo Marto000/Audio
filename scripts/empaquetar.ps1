@@ -2,10 +2,13 @@
 param(
     [switch]$ProbarInstalacion,
     [ValidatePattern('^rc\.[1-9][0-9]*$')]
-    [string]$Candidata
+    [string]$Candidata,
+    [ValidatePattern('^[0-9]+[a-z]$')]
+    [string]$Bloque
 )
 
 $ErrorActionPreference = 'Stop'
+if ($Candidata -and $Bloque) { throw 'Usa una etiqueta de bloque o una candidata.' }
 
 function Invoke-PackageApplication([string]$Executable, [string]$Arguments) {
     $process = [Diagnostics.Process]::new()
@@ -98,8 +101,8 @@ try {
             throw "Icono A3.2 ausente o modificado: $icon"
         }
     }
-    foreach ($file in Get-ChildItem -LiteralPath $app -File -Recurse) {
-        if ($file.Name -match 'RoutingProbe|Tests\.|testhost|^xunit|^Microsoft\.TestPlatform|\.(pdb|csproj|nupkg)$' -or
+    foreach ($file in Get-ChildItem -LiteralPath $payload -File -Recurse) {
+        if ($file.Name -match 'RoutingProbe|VirtualMicrophone|Tests\.|testhost|^xunit|^Microsoft\.TestPlatform|\.(pdb|csproj|nupkg|sys|inf|cat|msi|cab)$' -or
             ($file.Extension -ieq '.exe' -and $file.Name -ine 'AudioControl.App.exe')) {
             throw "Archivo excluido en el paquete: $($file.Name)"
         }
@@ -143,7 +146,7 @@ try {
     }
     [IO.File]::WriteAllText((Join-Path $payload 'MANIFEST.sha256'), ($lines -join "`n") + "`n")
 
-    $label = if ($Candidata) { "$version-$Candidata" } else { $version }
+    $label = if ($Candidata) { "$version-$Candidata" } elseif ($Bloque) { "$version-$Bloque" } else { $version }
     $zipName = "AudioControl-$label-win-x64.zip"
     $temporaryZip = Join-Path $work $zipName
     $archive = [IO.Compression.ZipFile]::Open($temporaryZip, [IO.Compression.ZipArchiveMode]::Create)

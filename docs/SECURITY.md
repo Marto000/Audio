@@ -35,3 +35,7 @@ La captura exige el argumento experimental, una selección y una acción manual.
 ## Micrófono 9D
 
 La orden de guardar efectos conserva solo parámetros en el perfil local, sin muestras, contadores ni identificador de captura adicional. El procesamiento se carga por separado y nunca desde un atajo. El paquete público no permite activar la captura ni gestionar los efectos. [Límites y liberación](MICROPHONE_CAPTURE.md)
+
+## Diagnóstico de pares virtuales 9E
+
+El inventario manual lee metadatos y devuelve indicadores agregados. El ensayo separado exige selección literal y señal sintética. Solo admite el par histórico tras comprobar ambos extremos, padre, versión, proveedor, catálogo y firmante. Rechaza roles predeterminados y cambios observados. Nunca reenvía lo capturado ni busca una salida alternativa. Los mutex son locales a AudioControl. Otra aplicación podría escuchar el marcador o inyectar audio en el par, por lo que el [ensayo](VIRTUAL_MICROPHONE_RESEARCH.md#campaña-final-y-condiciones-para-voz) requiere aislamiento y autorización. Los búferes se borran al salir. No se guardan muestras ni se registran identificadores en la salida. El empaquetado público rechaza el auxiliar y los archivos de controlador.
