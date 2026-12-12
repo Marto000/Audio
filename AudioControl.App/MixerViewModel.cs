@@ -35,6 +35,7 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
     private Task? watch;
     private bool visible;
     private bool refreshing = true;
+    private bool windowsMixerFailed;
     private string search = "";
     private string endpointFilter = "";
     private AudioSessionFilter stateFilter;
@@ -46,13 +47,17 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
         this.routing = routing;
         OpenWindowsMixer = new UiCommand(() =>
         {
-            try { WindowsSoundSettings.OpenVolumeMixer(); }
+            try
+            {
+                WindowsSoundSettings.OpenVolumeMixer();
+                windowsMixerFailed = false;
+            }
             catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException)
             {
                 report("ui.audio.routing.settings", error);
-                WindowsMixerError = translate("RoutingSettingsFailed");
-                Changed(nameof(WindowsMixerError));
+                windowsMixerFailed = true;
             }
+            Changed(nameof(WindowsMixerError));
         });
         control = monitor as IAudioSessionControl;
         volumeTimer = new DispatcherTimer(DispatcherPriority.Background, dispatcher)
@@ -79,7 +84,7 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
     public ICommand Refresh { get; }
     public ICommand OpenWindowsMixer { get; }
     public string WindowsMixerLabel => translate("RoutingOpenSettings");
-    public string WindowsMixerError { get; private set; } = "";
+    public string WindowsMixerError => windowsMixerFailed ? translate("RoutingSettingsFailed") : "";
     public string SearchLabel => translate("MixerSearch");
     public string EndpointLabel => translate("MixerEndpoint");
     public string StateLabel => translate("MixerState");

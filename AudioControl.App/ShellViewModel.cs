@@ -4,6 +4,7 @@ using System.IO;
 using System.Resources;
 using System.Text.Json;
 using System.Windows.Input;
+using System.Windows.Markup;
 using System.Windows.Threading;
 using AudioControl.Core;
 
@@ -62,6 +63,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
+    public event Action? Navigated;
 
     public AudioDevicesViewModel AudioDevices { get; }
     public MixerViewModel Mixer { get; }
@@ -113,6 +115,8 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
         Screen.Profiles => "ProfilesDescription",
         _ => "HomeDescription"
     });
+    public XmlLanguage ContentLanguage => XmlLanguage.GetLanguage(
+        preferences.Language == AppLanguage.English ? "en-US" : "es-ES");
     public string Language => Translate("Language");
     public string Theme => Translate("Theme");
     public string Light => Translate("Light");
@@ -135,6 +139,7 @@ internal sealed class ShellViewModel : INotifyPropertyChanged
         currentScreen = screen;
         Mixer.SetVisible(windowVisible && ShowMixer);
         Refresh();
+        Navigated?.Invoke();
     }
 
     public void AttachDesktop(IStartupRegistration platform, Action? hide)

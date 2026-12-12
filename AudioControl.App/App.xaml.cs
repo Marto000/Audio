@@ -32,6 +32,13 @@ public partial class App : Application
             return;
         }
 
+        var features = ResolveStartupFeatures(e.Args);
+        if (e.Args.Contains("--verify-public-distribution", StringComparer.Ordinal))
+        {
+            Shutdown(PublicDistribution && features == (RoutingAccess.Disabled, false, false) ? 0 : 1);
+            return;
+        }
+
         var directory = System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AudioControl");
         var log = new LocalErrorLog(System.IO.Path.Combine(directory, "logs"));
@@ -47,14 +54,11 @@ public partial class App : Application
         var control = new AudioEndpointController(monitor, log.Write);
         var defaultControl = new DefaultAudioDeviceController(log.Write);
         var sessionMonitor = new AudioSessionMonitor(new WindowsAudioProcessResolver(), log.Write);
-        var routingAccess = PublicDistribution ? RoutingAccess.Disabled : RoutingEnrollment.Resolve(
-            e.Args.Contains("--disable-routing", StringComparer.Ordinal) ||
-                Environment.GetEnvironmentVariable(RoutingEnrollment.DisableVariable) == "1",
-            e.Args.Contains("--validate-routing", StringComparer.Ordinal), RoutingEnrollment.NormalWritesApproved);
+        var routingAccess = features.Routing;
         var routing = routingAccess == RoutingAccess.Disabled ? null :
             new RoutingProcessClient(routingAccess == RoutingAccess.Experimental);
         var processCatalog = new ProcessLoopbackCatalog((uint)Environment.ProcessId);
-        var duplicationEnabled = !PublicDistribution && e.Args.Contains("--validate-duplication", StringComparer.Ordinal);
+        var duplicationEnabled = features.Duplication;
         var diagnostics = Channel.CreateBounded<DuplicationDiagnostic>(new BoundedChannelOptions(32)
         {
             SingleReader = true,
@@ -67,7 +71,7 @@ public partial class App : Application
             await foreach (var item in diagnostics.Reader.ReadAllAsync())
                 log.WriteDuplication(item);
         }) : Task.CompletedTask;
-        var microphoneEnabled = !PublicDistribution && MicrophoneEngine.ValidationRequested(e.Args);
+        var microphoneEnabled = features.Microphone;
         var microphone = new MicrophoneEngine(microphoneEnabled);
         var shell = new ShellViewModel(store, ApplyTheme, monitor, control, defaultControl, sessionMonitor, log.Write,
             Dispatcher, routing, duplication, processCatalog, microphone);
@@ -167,6 +171,19 @@ public partial class App : Application
         shell.Mixer.Start();
         shell.AudioDevices.Start();
         window.Show();
+    }
+
+    private static (RoutingAccess Routing, bool Duplication, bool Microphone) ResolveStartupFeatures(string[] args)
+    {
+        if (PublicDistribution)
+            return (RoutingAccess.Disabled, false, false);
+
+        var routing = RoutingEnrollment.Resolve(
+            args.Contains("--disable-routing", StringComparer.Ordinal) ||
+                Environment.GetEnvironmentVariable(RoutingEnrollment.DisableVariable) == "1",
+            args.Contains("--validate-routing", StringComparer.Ordinal), RoutingEnrollment.NormalWritesApproved);
+        return (routing, args.Contains("--validate-duplication", StringComparer.Ordinal),
+            MicrophoneEngine.ValidationRequested(args));
     }
 
     private void ApplyTheme(AppTheme theme)

@@ -223,7 +223,7 @@ Desde la raíz, ejecuta `./scripts/empaquetar.ps1`. Requiere el SDK fijado en `g
 
 Extrae todo el ZIP y abre `app/AudioControl.App.exe`, o ejecuta `./Instalar.ps1 -Instalar` desde la carpeta extraída. El instalador conserva la ruta de ejecución bajo `%LOCALAPPDATA%\Programs\AudioControl`, deja una copia de la versión anterior y mantiene fuera de esa ruta las preferencias y los perfiles. Si usas el modo portable con inicio automático, conserva la ruta del ejecutable o vuelve a configurar el inicio al moverlo.
 
-La edición empaquetada deshabilita la duplicación, el micrófono experimental y el enrutamiento experimental por aplicación. El paquete omite el auxiliar RoutingProbe y las herramientas de pruebas. Sigue pendiente la validación en equipos limpios y la firma de distribución. [Publicación autónoma de .NET](https://learn.microsoft.com/en-us/dotnet/core/deploying/)
+La edición empaquetada deshabilita la duplicación, el micrófono experimental y el enrutamiento experimental por aplicación. El paquete omite el auxiliar RoutingProbe y las herramientas de pruebas. Sigue pendiente la validación en equipos limpios y la firma de distribución. La opción `-Candidata rc.1` etiqueta el ZIP y comprueba el bloqueo de los argumentos experimentales. [Campaña final unificada](docs/RELEASE_VALIDATION.md) [Publicación autónoma de .NET](https://learn.microsoft.com/en-us/dotnet/core/deploying/)
 
 ## Perfiles y escritorio
 

@@ -128,9 +128,31 @@ public sealed class WindowsAudioProcessResolver : IAudioProcessResolver
         return GetApplicationUserModelId(handle, ref size, id) == 0 && id.Length > 0 ? id.ToString() : null;
     }
 
-    internal static bool IsLocal(string? path) =>
-        path is { Length: > 3 } && char.IsAsciiLetter(path[0]) && path[1] == ':' &&
-        path[2] == Path.DirectorySeparatorChar && GetDriveType(path[..3]) == FixedDrive;
+    internal static bool IsLocal(string? path)
+    {
+        if (path is not { Length: > 3 } || !char.IsAsciiLetter(path[0]) || path[1] != ':' ||
+            path[2] != Path.DirectorySeparatorChar || GetDriveType(path[..3]) != FixedDrive)
+            return false;
+
+        try
+        {
+            path = Path.GetFullPath(path);
+            // Check each component before traversing it. A fixed drive can contain redirects.
+            var separator = Path.DirectorySeparatorChar;
+            for (var index = path.IndexOf(separator, 3); index >= 0; index = path.IndexOf(separator, index + 1))
+            {
+                if ((File.GetAttributes(path[..index]) & FileAttributes.ReparsePoint) != 0)
+                    return false;
+            }
+
+            var attributes = File.GetAttributes(path);
+            return (attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory)) == 0;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return false;
+        }
+    }
 
     private readonly record struct FileIdentity(string Path, DateTime WriteTimeUtc);
     private sealed record FilePresentation(string? Name, byte[] Icon);

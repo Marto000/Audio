@@ -43,6 +43,10 @@ La primera restauración dentro del entorno restringido falló con NU1301 por el
 
 3F conserva paquetes, versiones, licencias y archivos de bloqueo. Usa las primitivas de tiempo, cancelación y canales de .NET y la notificación de energía ya disponible en Windows Desktop. Los cambios de WASAPI usan interfaces públicas existentes. La auditoría inicial de 3F con `dotnet list AudioControl.slnx package --vulnerable --include-transitive --no-restore` no informó vulnerabilidades directas ni transitivas en los seis proyectos. Al repetirla para el cierre sobre `7f4e906`, el entorno denegó el acceso a `api.nuget.org:443`. Se cotejaron las versiones restauradas, incluidas las transitivas, con las páginas oficiales de avisos base y de actualización conservadas en la caché local de NuGet. Se usaron los rangos de versión del SDK instalado. No hubo coincidencias en los seis proyectos con los avisos disponibles hasta el **10 de diciembre de 2026 a las 17:29 UTC**.
 
+## Auditoría del candidato del bloque 7
+
+La auditoría directa y transitiva conservó la configuración habitual. NuGet tenía solo nuget.org habilitado. El nombre resolvió a una dirección IPv4 y la conexión TCP a 443 fue denegada por los permisos del entorno. La petición HTTPS al índice falló antes de establecer conexión. El resultado queda no concluyente. La campaña final conserva la auditoría en un entorno con acceso al origen. [NU1900](https://learn.microsoft.com/en-us/nuget/reference/errors-and-warnings/nu1900)
+
 ## Redistribución local en el bloque 6
 
 El ZIP incluye NAudio.Core y NAudio.Wasapi 2.2.1, los runtime packs oficiales de .NET y Windows Desktop fijados y los textos de licencia y avisos correspondientes en `licencias`. Los avisos agregados se copian del SDK fijado y complementan los que incluye el runtime. Los archivos de bloqueo públicos son independientes de los de desarrollo. [Licencia de NAudio](https://github.com/naudio/NAudio/blob/v2.2.1/license.txt) · [Avisos de WPF](https://github.com/dotnet/wpf/blob/v10.0.13/THIRD-PARTY-NOTICES.TXT)

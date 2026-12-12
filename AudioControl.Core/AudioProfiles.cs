@@ -63,14 +63,15 @@ public sealed class AudioProfileService(IAudioEndpointControl endpoints, IDefaul
             if (endpoint.IsMuted == true)
                 succeeded &= await WriteAsync(async () => IsSuccess(
                     (await endpoints.SetMuteAsync(endpoint.Id, true, token)), true), token);
-            if (endpoint.VolumePercent is int volume)
+            // A requested mute must be confirmed before changing the level or routing.
+            if (succeeded && endpoint.VolumePercent is int volume)
                 succeeded &= await WriteAsync(async () => IsSuccess(
                     (await endpoints.SetVolumeAsync(endpoint.Id, volume, token)), volume), token);
             if (endpoint.IsMuted == false && succeeded)
                 succeeded &= await WriteAsync(async () => IsSuccess(
                     (await endpoints.SetMuteAsync(endpoint.Id, false, token)), false), token);
 
-            if (endpoint.Roles != AudioDeviceRoles.None)
+            if (succeeded && endpoint.Roles != AudioDeviceRoles.None)
             {
                 succeeded &= await WriteAsync(async () =>
                 {

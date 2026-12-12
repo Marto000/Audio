@@ -1,7 +1,35 @@
 [CmdletBinding()]
-param([switch]$ProbarInstalacion)
+param(
+    [switch]$ProbarInstalacion,
+    [ValidatePattern('^rc\.[1-9][0-9]*$')]
+    [string]$Candidata
+)
 
 $ErrorActionPreference = 'Stop'
+
+function Invoke-PackageApplication([string]$Executable, [string]$Arguments) {
+    $process = [Diagnostics.Process]::new()
+    $process.StartInfo.FileName = $Executable
+    $process.StartInfo.Arguments = $Arguments
+    $process.StartInfo.UseShellExecute = $false
+    $process.StartInfo.CreateNoWindow = $true
+    $process.StartInfo.RedirectStandardOutput = $true
+    try {
+        $null = $process.Start()
+        $output = $process.StandardOutput.ReadToEndAsync()
+        if (!$process.WaitForExit(15000)) {
+            $process.Kill()
+            $null = $process.WaitForExit(5000)
+            throw "El ejecutable no termino la comprobacion: $Arguments"
+        }
+        if ($process.ExitCode -ne 0) {
+            throw "El ejecutable devolvio $($process.ExitCode) durante la comprobacion: $Arguments"
+        }
+        return $output.GetAwaiter().GetResult().Trim()
+    }
+    finally { $process.Dispose() }
+}
+
 $root = (Get-Item -LiteralPath (Split-Path -Parent $PSScriptRoot)).FullName
 Push-Location -LiteralPath $root
 try {
@@ -82,7 +110,8 @@ try {
     }
     [IO.File]::WriteAllText((Join-Path $payload 'MANIFEST.sha256'), ($lines -join "`n") + "`n")
 
-    $zipName = "AudioControl-$version-win-x64.zip"
+    $label = if ($Candidata) { "$version-$Candidata" } else { $version }
+    $zipName = "AudioControl-$label-win-x64.zip"
     $temporaryZip = Join-Path $work $zipName
     Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem
     $archive = [IO.Compression.ZipFile]::Open($temporaryZip, [IO.Compression.ZipArchiveMode]::Create)
@@ -108,31 +137,26 @@ try {
     & $installer
 
     $exe = Join-Path $extracted 'app/AudioControl.App.exe'
-    $process = [Diagnostics.Process]::new()
-    $process.StartInfo.FileName = $exe
-    $process.StartInfo.Arguments = '--version'
-    $process.StartInfo.UseShellExecute = $false
-    $process.StartInfo.CreateNoWindow = $true
-    $process.StartInfo.RedirectStandardOutput = $true
-    try {
-        $null = $process.Start()
-        $reportedVersion = $process.StandardOutput.ReadToEndAsync()
-        if (!$process.WaitForExit(15000)) {
-            $process.Kill()
-            throw 'El ejecutable no termino la comprobacion de version.'
-        }
-        if ($process.ExitCode -ne 0 -or $reportedVersion.GetAwaiter().GetResult().Trim() -ne $version) {
-            throw 'El ejecutable autonomo no devolvio la version esperada.'
-        }
+    if ((Invoke-PackageApplication $exe '--version') -ne $version) {
+        throw 'El ejecutable autonomo no devolvio la version esperada.'
     }
-    finally { $process.Dispose() }
+    $null = Invoke-PackageApplication $exe '--verify-public-distribution --validate-routing --validate-duplication --validate-microphone'
+    Write-Host 'Bloqueo de funciones experimentales verificado.'
 
     if ($ProbarInstalacion) {
-        $installation = Join-Path $work 'install-test'
+        $testLocal = Join-Path $work 'install-test'
+        $installation = Join-Path $testLocal 'Programs'
+        $preferences = Join-Path $testLocal 'AudioControl/preferences.json'
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $preferences))
+        [IO.File]::WriteAllText($preferences, '{"Language":"English","Theme":"Dark"}')
+        $preferencesHash = (Get-FileHash -LiteralPath $preferences).Hash
         & $installer -Instalar -RaizInstalacion $installation
         & $installer -Instalar -RaizInstalacion $installation
         if (!(Test-Path -LiteralPath (Join-Path $installation 'AudioControl/app/AudioControl.App.exe'))) {
             throw 'La prueba de actualizacion no conservo la ruta del ejecutable.'
+        }
+        if ((Get-FileHash -LiteralPath $preferences).Hash -ne $preferencesHash) {
+            throw 'La prueba de actualizacion modifico las preferencias.'
         }
     }
 

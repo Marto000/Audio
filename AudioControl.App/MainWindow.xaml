@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:AudioControl.App"
         Title="AudioControl" Height="520" Width="820" MinHeight="460" MinWidth="580"
+        Language="{Binding ContentLanguage}"
         WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="15"
         Background="{DynamicResource BackgroundBrush}" Foreground="{DynamicResource TextBrush}">
     <Window.Resources>
@@ -119,28 +120,31 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
         <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                BorderThickness="0,0,1,0" Padding="20,28">
-            <StackPanel>
-                <TextBlock Text="AudioControl" FontSize="20" FontWeight="SemiBold"
-                           Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,32" />
-                <Button Content="{Binding Home}" Command="{Binding OpenHome}" />
-                <Button Content="{Binding MixerLabel}" Command="{Binding OpenMixer}" />
-                <Button Content="{Binding DuplicationLabel}" Command="{Binding OpenDuplication}"
-                        Visibility="{Binding ShowExperimentalTools, Converter={StaticResource BooleanVisibility}}" />
-                <Button Content="{Binding MicrophoneLabel}" Command="{Binding OpenMicrophone}"
-                        Visibility="{Binding ShowExperimentalTools, Converter={StaticResource BooleanVisibility}}" />
-                <TextBlock Text="{Binding Microphone.Status}" Margin="0,8,0,8" TextWrapping="Wrap"
-                           Foreground="{DynamicResource AccentBrush}" FontWeight="Bold" AutomationProperties.LiveSetting="Polite"
-                           Visibility="{Binding Microphone.ShowActivity, Converter={StaticResource BooleanVisibility}}" />
-                <Button Content="{Binding ProfilesLabel}" Command="{Binding OpenProfiles}" />
-                <Button Content="{Binding Settings}" Command="{Binding OpenSettings}" />
-                <Button Content="{Binding TrayHideLabel}" Command="{Binding HideToTray}"
-                        Visibility="{Binding CanHideToTray, Converter={StaticResource BooleanVisibility}}" />
-            </StackPanel>
+                BorderThickness="0,0,1,0">
+            <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="20,28">
+                    <TextBlock Text="AudioControl" FontSize="20" FontWeight="SemiBold"
+                               Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,32" />
+                    <Button Content="{Binding Home}" Command="{Binding OpenHome}" />
+                    <Button Content="{Binding MixerLabel}" Command="{Binding OpenMixer}" />
+                    <Button Content="{Binding DuplicationLabel}" Command="{Binding OpenDuplication}"
+                            Visibility="{Binding ShowExperimentalTools, Converter={StaticResource BooleanVisibility}}" />
+                    <Button Content="{Binding MicrophoneLabel}" Command="{Binding OpenMicrophone}"
+                            Visibility="{Binding ShowExperimentalTools, Converter={StaticResource BooleanVisibility}}" />
+                    <TextBlock Text="{Binding Microphone.Status}" Margin="0,8,0,8" TextWrapping="Wrap"
+                               Foreground="{DynamicResource AccentBrush}" FontWeight="Bold" AutomationProperties.LiveSetting="Polite"
+                               Visibility="{Binding Microphone.ShowActivity, Converter={StaticResource BooleanVisibility}}" />
+                    <Button Content="{Binding ProfilesLabel}" Command="{Binding OpenProfiles}" />
+                    <Button Content="{Binding Settings}" Command="{Binding OpenSettings}" />
+                    <Button Content="{Binding TrayHideLabel}" Command="{Binding HideToTray}"
+                            Visibility="{Binding CanHideToTray, Converter={StaticResource BooleanVisibility}}" />
+                </StackPanel>
+            </ScrollViewer>
         </Border>
-        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer x:Name="PageScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="32">
-                <TextBlock Text="{Binding Heading}" FontSize="32" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Heading}" FontSize="32" FontWeight="SemiBold"
+                           AutomationProperties.HeadingLevel="Level1" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,8,0,24"
                            Foreground="{DynamicResource MutedBrush}" />
                 <StackPanel DataContext="{Binding AudioDevices}"
@@ -275,8 +279,8 @@
                         <TextBlock FontWeight="SemiBold" Text="{Binding Language}" />
                         <TextBlock Text="{Binding LanguageStatus}" Foreground="{DynamicResource MutedBrush}" />
                         <WrapPanel Margin="0,8,0,12">
-                            <Button Content="Español" Command="{Binding UseSpanish}" />
-                            <Button Content="English" Command="{Binding UseEnglish}" />
+                            <Button Content="Español" Command="{Binding UseSpanish}" Language="es-ES" />
+                            <Button Content="English" Command="{Binding UseEnglish}" Language="en-US" />
                         </WrapPanel>
                         <TextBlock FontWeight="SemiBold" Text="{Binding Theme}" />
                         <TextBlock Text="{Binding ThemeStatus}" Foreground="{DynamicResource MutedBrush}" />

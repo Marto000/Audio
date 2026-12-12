@@ -53,10 +53,12 @@ Write-Host 'Integridad del paquete verificada.'
 if (!$Instalar) { return }
 
 $parent = [IO.Path]::GetFullPath($RaizInstalacion)
-$null = [IO.Directory]::CreateDirectory($parent)
-for ($ancestor = Get-Item -LiteralPath $parent -Force; $ancestor; $ancestor = $ancestor.Parent) {
-    if ($ancestor.Attributes -band [IO.FileAttributes]::ReparsePoint) {
-        throw 'La ruta de instalacion contiene un enlace o punto de reanalisis.'
+for ($ancestor = [IO.DirectoryInfo]::new($parent); $ancestor; $ancestor = $ancestor.Parent) {
+    if (Test-Path -LiteralPath $ancestor.FullName) {
+        $item = Get-Item -LiteralPath $ancestor.FullName -Force
+        if (!$item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw 'La ruta de instalacion contiene un archivo, enlace o punto de reanalisis.'
+        }
     }
 }
 $target = Join-Path $parent 'AudioControl'
@@ -66,6 +68,7 @@ if ($source -ieq $target -or $source.StartsWith($target + '\', [StringComparison
     throw 'Extrae el paquete fuera del destino de instalacion.'
 }
 
+$null = [IO.Directory]::CreateDirectory($parent)
 $existing = Test-Path -LiteralPath $target
 if ($existing) {
     Confirm-Package $target
