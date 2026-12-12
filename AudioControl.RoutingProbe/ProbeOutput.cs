@@ -8,12 +8,12 @@ internal static class ProbeOutput
     {
         if (!verbose)
         {
-            foreach (var group in report.Observations.GroupBy(item => (item.Kind, item.Role, item.State, item.Effective, item.HResult)))
+            foreach (var group in report.Observations.GroupBy(item => (item.Kind, item.Role, item.State, item.Effective, item.HResult, item.EndpointState)))
             {
                 var item = group.Key;
                 var hresult = item.HResult is int code ? $" HRESULT={Format(code)}" : "";
                 output.WriteLine($"Kind={item.Kind} Role={item.Role?.ToString() ?? "-"} " +
-                    $"Policy={item.State} Effective={item.Effective}{hresult} Count={group.Count()}");
+                    $"Policy={item.State} Effective={item.Effective}{hresult} Count={group.Count()} EndpointState={item.EndpointState?.ToString() ?? "-"}");
             }
             return;
         }
@@ -36,7 +36,7 @@ internal static class ProbeOutput
                 var label = item?.State == PolicyState.Default ? "RoleDefaultOutput" : "ConfiguredOutput";
                 output.WriteLine($"  Role={role} Policy={item?.State.ToString() ?? "NotQueried"} " +
                     $"{label}={Quote(item?.ConfiguredOutput)} Effective={item?.Effective.ToString() ?? "NotCompared"} " +
-                    $"HRESULT={Format(item?.HResult)}");
+                    $"HRESULT={Format(item?.HResult)} EndpointState={item?.EndpointState?.ToString() ?? "-"}");
             }
         }
     }

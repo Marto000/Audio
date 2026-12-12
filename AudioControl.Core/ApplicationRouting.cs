@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 namespace AudioControl.Core;
 
 public enum ApplicationOutputRole { Console, Multimedia }
-public enum RoutingEndpointState { Default, Available, Disconnected, Disabled, NotFound, Unknown }
+public enum RoutingEndpointState { Default, Available, Disconnected, Disabled, NotFound, Unknown, NotPresent }
 
 public readonly record struct RoutingEndpoint(RoutingEndpointState State, string? Name)
 {
@@ -14,20 +14,28 @@ public readonly record struct RoutingEndpoint(RoutingEndpointState State, string
         if (id is null)
             return new(RoutingEndpointState.Default, null);
 
-        var device = outputs.FirstOrDefault(item => item.Direction == AudioDirection.Output && item.Id == id);
+        AudioDevice? device = null;
+        foreach (var item in outputs)
+        {
+            if (item.Direction != AudioDirection.Output || item.Id != id)
+                continue;
+            if (device is not null)
+                return new(RoutingEndpointState.Unknown, null);
+            device = item;
+        }
         return new(device?.State switch
         {
             AudioDeviceState.Active => RoutingEndpointState.Available,
             AudioDeviceState.Disconnected => RoutingEndpointState.Disconnected,
             AudioDeviceState.Disabled => RoutingEndpointState.Disabled,
-            AudioDeviceState.NotPresent => RoutingEndpointState.NotFound,
+            AudioDeviceState.NotPresent => RoutingEndpointState.NotPresent,
             null when complete => RoutingEndpointState.NotFound,
             _ => RoutingEndpointState.Unknown
         }, device?.Name);
     }
 }
 public enum RoutingRequestKind { Inspect, Apply }
-public enum RoutingReason { None, UnsupportedWindows, InterfaceUnavailable, ProcessNotEligible, ApplicationNotValidated }
+public enum RoutingReason { None, UnsupportedWindows, InterfaceUnavailable, ProcessNotEligible, ApplicationNotValidated, InventoryIncomplete }
 public enum RoutingAccess { Disabled, ReadOnly, Experimental }
 
 public static class RoutingEnrollment
@@ -51,8 +59,9 @@ public sealed record RoutingIdentity(uint ProcessId, long Creation, string Execu
     {
         if (session.ProcessId is not > 0 || session.ProcessCreation is not > 0 ||
             session.ProcessExited || session.IsSystemSound || session.IsMultiProcess ||
-            session.State is AudioStreamState.Expired or AudioStreamState.Unknown ||
-            string.IsNullOrEmpty(session.InstanceId) ||
+            session.State is not (AudioStreamState.Active or AudioStreamState.Inactive) ||
+            string.IsNullOrWhiteSpace(session.InstanceId) || string.IsNullOrWhiteSpace(session.Key.EndpointId) ||
+            session.Key.InstanceKey != "instance:" + session.InstanceId ||
             session.Application?.Key is not { } key || ExecutableHashFor(key) is not { } hash)
             return null;
 
@@ -60,14 +69,14 @@ public sealed record RoutingIdentity(uint ProcessId, long Creation, string Execu
     }
 
     public static string? ExecutableHashFor(string key) =>
-        key.StartsWith("exe:", StringComparison.Ordinal) ?
+        key.StartsWith("exe:", StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(key[4..]) ?
             Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))) : null;
 }
 
 // A null endpoint represents Default only inside a verified policy pair.
 public sealed record RoutingPolicyPair(string? Console, string? Multimedia);
 public sealed record RoutingRequest(RoutingRequestKind Kind, RoutingIdentity Target,
-    string? EndpointId = null, RoutingPolicyPair? Expected = null);
+    [property: JsonRequired] string? EndpointId = null, RoutingPolicyPair? Expected = null);
 public sealed record RoutingRoleResult(ApplicationOutputRole Role, string? EndpointId, bool Known,
     bool Confirmed = false, int? HResult = null);
 public sealed record RoutingResult(RoutingStatus Status, RoutingRoleResult[]? Roles = null,

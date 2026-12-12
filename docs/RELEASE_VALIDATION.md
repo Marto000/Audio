@@ -1,17 +1,17 @@
 # Campaña final de AudioControl
 
-rc.1 y rc.2 son referencias anteriores al bloque 8. Para el lanzamiento hace falta una candidata que incorpore 8, 9A y 9B con el runtime verificado. El ejemplo usa el ZIP local de comprobación de 9AB. Para cada nueva candidata, sustituye el nombre en los comandos y genera su propia hoja.
+rc.1 y rc.2 son referencias anteriores al bloque 8. Para el lanzamiento hace falta una candidata que incorpore 8, 9A, 9B y 9C con el runtime verificado. El ejemplo usa el ZIP local de comprobación de 9C. Para cada nueva candidata, sustituye el nombre en los comandos y genera su propia hoja.
 
 Prepara la hoja una sola vez por candidata. El script comprueba el SHA-256 exterior y todos los archivos del manifiesto sin extraer ni ejecutar el ZIP. Conserva el SHA-256 suministrado por el responsable junto al ZIP. Desde la raíz:
 
 ```powershell
-.\scripts\campana-final.ps1 -Paquete .\artifacts\distribution\AudioControl-1.0.0-9ab-win-x64.zip
+.\scripts\campana-final.ps1 -Paquete .\artifacts\distribution\AudioControl-1.0.0-9c-win-x64.zip
 ```
 
-Completa `artifacts/validation/AudioControl-1.0.0-9ab-win-x64/resultados.csv` tras ejecutar cada grupo. Usa `aprobado`, `fallido`, `bloqueado` o `pendiente`. En **Evidencia** registra versión de Windows, tipo de dispositivo o conexión, observaciones y restauración según proceda. Usa identificadores locales de caso y métricas agregadas. Excluye credenciales, nombres de usuario, identificadores de dispositivos, capturas de voz y archivos de audio. El resumen devuelve 1 si queda algún caso distinto de `aprobado`.
+Completa `artifacts/validation/AudioControl-1.0.0-9c-win-x64/resultados.csv` tras ejecutar cada grupo. Usa `aprobado`, `fallido`, `bloqueado` o `pendiente`. En **Evidencia** registra versión de Windows, tipo de dispositivo o conexión, observaciones y restauración según proceda. Usa identificadores locales de caso y métricas agregadas. Excluye credenciales, nombres de usuario, identificadores de dispositivos, capturas de voz y archivos de audio. El resumen devuelve 1 si queda algún caso distinto de `aprobado`.
 
 ```powershell
-.\scripts\campana-final.ps1 -Resultados .\artifacts\validation\AudioControl-1.0.0-9ab-win-x64\resultados.csv
+.\scripts\campana-final.ps1 -Resultados .\artifacts\validation\AudioControl-1.0.0-9c-win-x64\resultados.csv
 ```
 
 ## Preparación
@@ -32,7 +32,7 @@ Completa `artifacts/validation/AudioControl-1.0.0-9ab-win-x64/resultados.csv` tr
 
 | Caso | Acciones agrupadas y evidencia mínima |
 | --- | --- |
-| D1 | Cerrar las comprobaciones 2C pendientes en el entorno admitido. Verificar persistencia y restauración de la preferencia del caso de Chrome autorizado. Comprobar el aviso o alternativa oficial al encontrar una aplicación empaquetada o fuera del alcance admitido. Registrar las limitaciones sin ampliar la escritura privada. [Matriz de compatibilidad](AUDIO_ROUTING_RESEARCH.md) |
+| D1 | 9C. Reutilizar el [protocolo de 2C.3](../README.md#validación-física-de-2c3) con Chrome autorizado. Contrastar ambos roles, flujos abiertos y nuevos, persistencia, reconexión, cambio de instancia y duración del auxiliar. Verificar que Comunicaciones, volumen y silencio se conservan. Probar desactivación, conflicto externo, consulta sin escritura durante perfil o duplicación y alternativa de Windows para procesos ambiguos o fuera de alcance. [Matriz](AUDIO_ROUTING_RESEARCH.md#consolidación-9c) |
 | D2 | G. Con referencia común, medir latencia acústica y desfase entre salidas. Registrar método, resolución y valores. [Pendientes de 3G](BLOCK_3_VALIDATION.md#requisitos-pendientes-de-aceptación-definitiva) |
 | D3 | J. Si se autoriza expresamente la intervención, interrumpir y restaurar el servicio de audio con ambos modos de captura. Verificar parada, liberación, ausencia de recuperación automática y reinicio manual. |
 | D4 | M. Repetir M5 con aplicación y cuatro destinos durante N4. Registrar CPU, ocupación, faltas, descartes, RAM, hilos, manejadores y tiempos físicos de inicio y parada. |

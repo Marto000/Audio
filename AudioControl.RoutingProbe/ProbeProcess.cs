@@ -1,19 +1,28 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using AudioControl.Core;
 using Microsoft.Win32.SafeHandles;
 
 namespace AudioControl.RoutingProbe;
 
-internal sealed record ProcessDetails(string? Name, string? Package, string? Aumid, bool Unpackaged = false);
+internal sealed record ProcessDetails(string? Name, string? Package, string? Aumid, bool Unpackaged = false,
+    string? ImageHash = null);
 internal readonly record struct ProcessSnapshot(ProcessLifetime Lifetime, ProcessDetails? Details = null);
 
 internal static class ProbeProcess
 {
-    internal static ProcessSnapshot Read(uint pid, bool details = false, bool packageOnly = false)
+    // Query limited information and synchronize. Keep the original process object during IPC.
+    internal static SafeProcessHandle Open(uint pid) => OpenProcess(0x1000 | 0x00100000, false, pid);
+
+    internal static ProcessSnapshot Read(uint pid, bool details = false)
     {
-        const uint access = 0x1000 | 0x00100000; // Query limited information and synchronize.
-        using var handle = OpenProcess(access, false, pid);
+        using var handle = Open(pid);
+        return Read(handle, details);
+    }
+
+    internal static ProcessSnapshot Read(SafeProcessHandle handle, bool details = false)
+    {
         if (handle.IsInvalid)
         {
             var code = Marshal.GetLastWin32Error();
@@ -23,8 +32,7 @@ internal static class ProbeProcess
         if (!GetProcessTimes(handle, out var creation, out _, out _, out _))
             return new(new(ProcessState.Inaccessible, HResult: Win32HResult(Marshal.GetLastWin32Error())));
 
-        var metadata = details ? ReadDetails(handle) :
-            packageOnly ? new(null, ReadAppModelString(handle, GetPackageFullName, out _), null) : null;
+        var metadata = details ? ReadDetails(handle) : null;
         return WaitForSingleObject(handle, 0) switch
         {
             0 => new(new(ProcessState.Exited)),
@@ -37,10 +45,12 @@ internal static class ProbeProcess
     {
         var path = new StringBuilder(32768);
         var length = (uint)path.Capacity;
-        var name = QueryFullProcessImageName(handle, 0, path, ref length) ? Path.GetFileName(path.ToString()) : null;
+        var image = QueryFullProcessImageName(handle, 0, path, ref length) ? path.ToString() : null;
+        var hash = image is null ? null : RoutingIdentity.ExecutableHashFor("exe:" + Path.GetFullPath(image).ToUpperInvariant());
         var package = ReadAppModelString(handle, GetPackageFullName, out var packageResult);
         var aumid = ReadAppModelString(handle, GetApplicationUserModelId, out var aumidResult);
-        return new(name, package, aumid, Unpackaged: packageResult == 15700 && aumidResult == 15703);
+        return new(Path.GetFileName(image), package, aumid, Unpackaged: packageResult == 15700 && aumidResult == 15703,
+            ImageHash: hash);
     }
 
     private static string? ReadAppModelString(SafeProcessHandle handle, ReadIdentity read, out int result)

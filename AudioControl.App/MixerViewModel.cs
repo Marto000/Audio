@@ -13,6 +13,7 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
     private readonly IAudioSessionMonitor monitor;
     private readonly IAudioSessionControl? control;
     private readonly IApplicationRouting? routing;
+    internal RoutingActivity RoutingActivity { get; } = new();
     private readonly CancellationTokenSource routingLifetime = new();
     private AudioDevice[] routingOutputs = [];
     private bool routingTopologyComplete;
@@ -51,6 +52,11 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
         Personalization.FilterChanged += UpdateGroups;
         Personalization.AppearanceChanged += UpdateEndpointOptions;
         this.routing = routing;
+        RoutingActivity.Changed += () =>
+        {
+            foreach (var row in rows.Values)
+                row.Routing?.Notify();
+        };
         OpenWindowsMixer = new UiCommand(() =>
         {
             try
@@ -320,7 +326,7 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
                 {
                     Editor = editor,
                     Routing = routing is null ? null : new MixerRoutingRow(routing, translate, () => routingLifetime.Token,
-                        TrackRoutingTask, monitor.Refresh)
+                        TrackRoutingTask, monitor.Refresh, RoutingActivity)
                 });
 
             row.OriginalName = name == original ? "" : original;

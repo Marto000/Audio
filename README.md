@@ -158,11 +158,23 @@ Se hicieron seis arranques y cierres con audio real en solo lectura. Todos termi
 
 Cada muestra se tomó tras 12 s de estabilización y durante 10 s de medición. Inicio registró **146,5–146,7 MiB residentes**, **114,3–114,7 MiB privados** y **0 ms de CPU**. Mezclador con señal preexistente antes y después de la muestra registró **169,3–170,0 MiB residentes**, **129,7–130,5 MiB privados** y **78,1–93,8 ms de CPU**. Inicio tenía 22 hilos y 676–677 manejadores y Mezclador 26 hilos y 693–697 manejadores antes del cierre. La comprobación prolongada de recursos COM con aperturas y cierres de sesiones reales y la muestra de Mezclador sin señal siguen pendientes.
 
+### Enrutamiento por aplicación (9C)
+
+En **Mezclador**, **Abrir mezclador de Windows** está disponible en los tres modos y también en la distribución pública. En Ultracompacto vuelve al formato completo para acceder al mezclador.
+
+1. En desarrollo, usa **Profesional** o **Desarrollador** y pulsa **Consultar salida**. La última consulta muestra las preferencias de Consola y Multimedia. **Salida observada** refleja las sesiones activas. Un flujo abierto puede seguir en otro dispositivo y una sesión activa no garantiza sonido audible.
+2. Solo para **Chrome de escritorio en Windows 11 x64 26300.10248**, con una identidad de audio inequívoca y la interfaz moderna comprobada, elige una salida activa o **Predeterminado** y pulsa **Aplicar prueba**. Tab desplaza el foco y las flechas cambian la selección sin escribir. Predeterminado quita la preferencia de la aplicación para ambos roles. Windows conserva las preferencias. AudioControl no las incorpora a perfiles ni las reaplica al arrancar.
+3. Si la sesión cambia, hay un conflicto o el cambio queda parcial, vuelve a consultar ambos roles. Comprueba el selector de la aplicación y usa el mezclador de Windows para recuperar la salida. No hay reinicios automáticos. Solo podrás aplicar una salida cuando la duplicación esté detenida y haya terminado cualquier aplicación de perfil. Durante el cambio se bloquea el inicio de duplicación y la aplicación de perfiles por botón o atajo.
+
+En Desarrollador, la tarjeta añade recuentos de procesos y sesiones y los HRESULT disponibles por rol. Otras aplicaciones Win32 atribuibles pueden admitir lectura en esa revisión. Los grupos ambiguos, las aplicaciones empaquetadas y las demás revisiones conservan la alternativa oficial. [Compatibilidad, riesgos y evidencia de 9C](docs/AUDIO_ROUTING_RESEARCH.md#consolidación-9c) · [Validación pendiente](docs/RELEASE_VALIDATION.md)
+
+El cierre automatizado de 9C pasó 488 pruebas sin fallos ni omisiones. Release compiló con cero errores y advertencias. La regresión física de 9C queda reservada para la campaña final.
+
 ### Enrutamiento experimental de Chrome (2C.2)
 
 Mezclador permite consultar la salida configurada de Chrome de escritorio en Windows 11 x64 **26300.10248**. El proceso auxiliar comprueba la interfaz moderna y exige una sesión atribuida a un único proceso verificado. La salida observada de un flujo se muestra por separado de la preferencia de Consola y Multimedia.
 
-El arranque normal conserva la consulta de solo lectura y **Abrir mezclador de Windows**. Las escrituras de validación quedan deshabilitadas por defecto. El único modo experimental se activa para esa ejecución con el argumento indicado abajo y requiere **Consultar salida**, elegir un destino y pulsar **Aplicar prueba**. La selección por teclado o ratón por sí sola no escribe una política. Comunicaciones queda fuera del cambio.
+En 2C.2 se exigía el argumento de validación. Desde la aprobación de 2C.3 también se permite la orden explícita en desarrollo ordinario con las restricciones de 9C. Comunicaciones queda fuera del cambio.
 
 #### Procedimiento de validación física del setter (2C.2)
 
@@ -217,7 +229,7 @@ Los valores de la consulta son picos muestreados. La suma de conjuntos residente
 
 La observación de 30 minutos terminó en **209,0 / 167,6 MiB** residentes y privados en 2C.2 y en **210,05 / 166,22 MiB** en 2C.3. La ejecución de 2C.3 incluyó 11 consultas de solo lectura y acabó con cero auxiliares. Hubo crecimiento inicial en ambas versiones y, durante los últimos 10 minutos, la memoria privada de 2C.3 pasó de 171,06 a 166,22 MiB. Los manejadores variaron de 713 al inicio a 724 al final, con 17 hilos al cierre de la muestra frente a 25 al inicio. No se observó crecimiento sostenido al final de las muestras. El muestreo no permite certificar la ausencia de fugas COM.
 
-En cuatro muestras breves de Mezclador con señal, la memoria privada osciló entre 125,23 y 146,19 MiB en modo normal y entre 124,26 y 129,71 MiB con la desactivación local. El control de 10 minutos con enrutamiento desactivado terminó en 206,60 / 167,01 MiB. Estos resultados no aíslan una causa única del incremento histórico. El selector crea su lista de destinos sólo cuando una consulta confirma que puede escribir en modo de prueba.
+En cuatro muestras breves de Mezclador con señal, la memoria privada osciló entre 125,23 y 146,19 MiB en modo normal y entre 124,26 y 129,71 MiB con la desactivación local. El control de 10 minutos con enrutamiento desactivado terminó en 206,60 / 167,01 MiB. Estos resultados no aíslan una causa única del incremento histórico. El selector crea su lista de destinos cuando una consulta confirma la capacidad de escritura experimental.
 
 El ensayo de 2.000 cambios y restauraciones simulados registró 76,80 → 80,95 MiB residentes, 34,97 → 39,11 MiB privados, 15,6 ms de CPU y 375 manejadores antes y después en el proceso de pruebas. Se verificó la liberación de cada adaptador simulado.
 

@@ -31,7 +31,7 @@ internal sealed class ProfileViewModel : INotifyPropertyChanged
         Capture = new UiCommand(Create, () => !Busy && snapshot is not null);
         Update = new UiCommand(Replace, () => !Busy && snapshot is not null && Selected?.Version == 1);
         Remove = new UiCommand(Delete, () => !Busy && Selected is not null);
-        Apply = new UiCommand(() => StartApply(Selected!.Id), () => !Busy && snapshot is not null && CompatibleSelection);
+        Apply = new UiCommand(() => StartApply(Selected!.Id), () => !Busy && !routingBusy && snapshot is not null && CompatibleSelection);
         SaveShortcut = new UiCommand(AssignShortcut, () => !Busy && shortcuts is not null && CompatibleSelection);
         commands = [Capture, Update, Remove, Apply, SaveShortcut];
     }
@@ -99,10 +99,24 @@ internal sealed class ProfileViewModel : INotifyPropertyChanged
         Refresh();
     }
 
+    private bool routingBusy;
+    internal void SetRoutingBusy(bool value)
+    {
+        if (routingBusy == value)
+            return;
+        routingBusy = value;
+        Apply.UpdateAvailability();
+    }
+
     public void StartApply(Guid id)
     {
         if (Busy || lifetime.IsCancellationRequested)
             return;
+        if (routingBusy)
+        {
+            SetStatus("RoutingPending");
+            return;
+        }
         var profile = Profiles.FirstOrDefault(item => item.Id == id);
         if (profile is null || !AudioProfileService.IsCompatible(profile))
         {

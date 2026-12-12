@@ -76,6 +76,23 @@ internal sealed partial class ShellViewModel : INotifyPropertyChanged
         Profiles = new ProfileViewModel(preferences.Profiles, new AudioProfileService(control, defaultControl, report, volumePolicy: ReadPolicy),
             entries => Save(preferences with { Profiles = entries }), Translate);
         AudioDevices.SnapshotChanged += Profiles.SetSnapshot;
+        if (routing is not null)
+        {
+            var activity = Mixer.RoutingActivity;
+            void UpdateRouting() => activity.Update(Duplication.IsActive, Profiles.Busy);
+            Duplication.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(Duplication.IsActive))
+                    UpdateRouting();
+            };
+            Profiles.PropertyChanged += (_, _) => UpdateRouting();
+            activity.Changed += () =>
+            {
+                Duplication.SetRoutingBusy(activity.Writing);
+                Profiles.SetRoutingBusy(activity.Writing);
+            };
+            UpdateRouting();
+        }
         Personalization.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(Personalization.Search))

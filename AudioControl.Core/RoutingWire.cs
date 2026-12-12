@@ -10,6 +10,8 @@ public static class RoutingWire
     private static readonly JsonSerializerOptions Options = new()
     {
         MaxDepth = 12,
+        AllowDuplicateProperties = false,
+        RespectRequiredConstructorParameters = true,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
     };
 

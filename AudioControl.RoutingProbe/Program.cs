@@ -30,6 +30,12 @@ if (args.Length != 0 && args is not ["--query"] && !verbose)
     return 2;
 }
 
+if (Environment.GetEnvironmentVariable(AudioControl.Core.RoutingEnrollment.DisableVariable) == "1")
+{
+    Console.WriteLine("Routing=Disabled");
+    return 0;
+}
+
 var query = verbose || args is ["--query"];
 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
 var revision = WindowsRoutingPolicySession.ReadUpdateRevision();

@@ -628,6 +628,10 @@ public sealed partial class DuplicationEngineTests(ITestOutputHelper output)
         vm.Add.Execute(null);
         vm.SetEndpoints(new([input with { Name = "A renamed" }, first, second]));
         Assert.Equal(SourceId, source.SelectedValue);
+        vm.SetRoutingBusy(true);
+        vm.Start.Execute(null);
+        Assert.False(vm.Start.CanExecute(null));
+        vm.SetRoutingBusy(false);
         Assert.True(vm.Start.CanExecute(null));
         Assert.Equal(0, backend.Captures);
         try

@@ -17,7 +17,7 @@ public sealed class RoutingTransactionTests(ITestOutputHelper output)
     private static readonly AudioSessionKey Anchor = new(Old, "instance:chrome");
     private static readonly RoutingIdentity Identity = new(37, 17, RoutingIdentity.ExecutableHashFor(Key)!, Anchor);
     private static readonly RoutingCandidate Chrome = new(ApplicationKind.DesktopBrowser, TargetEligibility.Eligible,
-        Identity.ProcessId, Identity.Creation, [Old], Details: new("chrome.exe", null, null, Unpackaged: true),
+        Identity.ProcessId, Identity.Creation, [Old], Details: new("chrome.exe", null, null, Unpackaged: true, ImageHash: Identity.ExecutableHash),
         ExecutableHash: Identity.ExecutableHash, SessionKeys: [Anchor], ExecutableDescription: "Google Chrome");
 
     [Fact]
@@ -324,18 +324,20 @@ public sealed class RoutingTransactionTests(ITestOutputHelper output)
     public void VerifiedIdentityOfAnotherWin32ProductPermitsInspectionOnly()
     {
         using var native = new SimulatedPolicy();
+        var identity = Identity with { ExecutableHash = RoutingIdentity.ExecutableHashFor(@"exe:C:\APPS\STEAM.EXE")! };
         var steam = Chrome with
         {
             Kind = ApplicationKind.Win32,
-            Details = new("steam.exe", null, null, Unpackaged: true),
+            ExecutableHash = identity.ExecutableHash,
+            Details = new("steam.exe", null, null, Unpackaged: true, ImageHash: identity.ExecutableHash),
             ExecutableDescription = "Steam"
         };
         var service = Service(native, [steam]);
-        var read = service.Run(new(RoutingRequestKind.Inspect, Identity), trial: true);
+        var read = service.Run(new(RoutingRequestKind.Inspect, identity), trial: true);
         Assert.Equal(RoutingStatus.Ready, read.Status);
         Assert.Equal(RoutingReason.ApplicationNotValidated, read.Reason);
         Assert.False(read.CanWrite);
-        Assert.Equal(RoutingStatus.Incompatible, service.Run(Change(New, Old), trial: true).Status);
+        Assert.Equal(RoutingStatus.Incompatible, service.Run(Change(New, Old) with { Target = identity }, trial: true).Status);
         Assert.Empty(native.Writes);
     }
 
@@ -457,6 +459,260 @@ public sealed class RoutingTransactionTests(ITestOutputHelper output)
         Assert.Equal(2100, native.Disposals);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RechecksBothRolesAfterValidationAndBeforeEveryWrite(bool first)
+    {
+        using var native = new SimulatedPolicy();
+        var checks = 0;
+        var result = Service(native, active: _ =>
+        {
+            if (++checks == (first ? 1 : 2))
+                native.Policy[first ? RoutingRole.Multimedia : RoutingRole.Console] = null;
+            return true;
+        }).Run(Change(New, Old), true);
+
+        Assert.Equal(RoutingStatus.ExternalChange, result.Status);
+        Assert.Equal(first ? 0 : 1, native.Writes.Count);
+        Assert.False(result.CanWrite);
+        Assert.Equal(Old, native.Policy[RoutingRole.Communications]);
+    }
+
+    [Fact]
+    public void FirstFailureStopsBeforeChangingTheOtherRole()
+    {
+        using var native = new SimulatedPolicy { Reject = ApplicationOutputRole.Console };
+        var result = Service(native).Run(Change(null, Old), true);
+        Assert.Equal(RoutingStatus.Failed, result.Status);
+        Assert.Single(native.Writes);
+        Assert.False(result.CanWrite);
+        Assert.Equal(Failure, result.Roles![0].HResult);
+        Assert.Equal(new RoutingPolicyPair(Old, Old), result.VerifiedPolicy);
+    }
+
+    [Theory]
+    [InlineData(2, false)]
+    [InlineData(3, false)]
+    [InlineData(2, true)]
+    [InlineData(3, true)]
+    public void LostAnchorOrAdditionalOwnerStopsEvenDefaultRestoration(int changeAt, bool anotherPid)
+    {
+        using var native = new SimulatedPolicy();
+        var captures = 0;
+        RoutingInventory Capture()
+        {
+            RoutingCandidate[] changed = anotherPid ? [Chrome, Chrome with { Pid = 87 }] : [Chrome with { SessionKeys = [] }];
+            return new(++captures >= changeAt ? changed : [Chrome], [Device(Old)], true);
+        }
+        var result = new RoutingTransaction(() => native, Capture, _ => new(ProcessState.Alive, 17),
+            _ => throw new InvalidOperationException()).Run(Change(null, Old), true);
+        Assert.False(result.CanWrite);
+        Assert.Null(result.VerifiedPolicy);
+        Assert.Equal(changeAt - 2, native.Writes.Count);
+        Assert.NotEqual(RoutingStatus.Confirmed, result.Status);
+    }
+
+    [Fact]
+    public void InterruptedValidationCancelsBeforeSetter()
+    {
+        using var native = new SimulatedPolicy();
+        using var stop = new CancellationTokenSource();
+        var service = Service(native, active: _ => { stop.Cancel(); return true; });
+        Assert.Throws<OperationCanceledException>(() => service.Run(Change(New, Old), true, stop.Token));
+        Assert.Empty(native.Writes);
+        Assert.Equal(1, native.Disposals);
+    }
+
+    [Fact]
+    public void AmbiguousMetadataCannotAuthorizeChrome()
+    {
+        using var native = new SimulatedPolicy();
+        RoutingCandidate[][] rejected =
+        [
+            [Chrome with { ReportedPidOnly = true }],
+            [Chrome with { Details = Chrome.Details! with { ImageHash = RoutingIdentity.ExecutableHashFor(@"exe:D:\CHROME.EXE") } }],
+            [Chrome with { Details = Chrome.Details! with { Package = "Package" } }],
+            [Chrome with { Details = Chrome.Details! with { Aumid = "A!B" } }],
+            [Chrome with { SessionKeys = [Anchor, Anchor] }],
+            [Chrome, Chrome with { Creation = 41, ExecutableHash = null, SessionKeys = [] }],
+            [Chrome, Chrome with { Pid = 47, ExecutableHash = null, SessionKeys = [], ReportedPidOnly = true }]
+        ];
+        foreach (var candidates in rejected)
+        {
+            var service = Service(native, candidates);
+            Assert.False(service.Run(new(RoutingRequestKind.Inspect, Identity), true).CanWrite);
+            Assert.NotEqual(RoutingStatus.Confirmed, service.Run(Change(New, Old), true).Status);
+        }
+        Assert.Empty(native.Writes);
+    }
+
+    [Theory]
+    [InlineData(AudioDeviceState.NotPresent, RoutingEndpointState.NotPresent)]
+    [InlineData(AudioDeviceState.Disabled, RoutingEndpointState.Disabled)]
+    [InlineData(AudioDeviceState.Disconnected, RoutingEndpointState.Disconnected)]
+    [InlineData(AudioDeviceState.Unknown, RoutingEndpointState.Unknown)]
+    public void InactiveOutputIsRecognizedButNeverWritten(AudioDeviceState state, RoutingEndpointState expected)
+    {
+        using var native = new SimulatedPolicy();
+        AudioDevice[] devices = [Device(Old), Device(New) with { State = state }];
+        Assert.Equal(expected, RoutingEndpoint.Resolve(New, devices, true).State);
+        var service = new RoutingTransaction(() => native, () => new([Chrome], devices, true),
+            _ => new(ProcessState.Alive, 17), _ => true);
+        Assert.Equal(RoutingStatus.DeviceUnavailable, service.Run(Change(New, Old), true).Status);
+        Assert.Empty(native.Writes);
+    }
+
+    [Fact]
+    public async Task IpcCannotInterpretAnOmittedOrDuplicateDestinationAsRestore()
+    {
+        using var message = new StringWriter();
+        await RoutingWire.WriteAsync(message, Change(null, Old), default);
+        var json = message.ToString();
+        Assert.Equal(Change(null, Old), await RoutingWire.ReadAsync<RoutingRequest>(new StringReader(json), default));
+        foreach (var invalid in new[] { json.Replace("\"EndpointId\":null,", ""),
+            json.Replace("\"EndpointId\":null", "\"EndpointId\":null,\"EndpointId\":null"),
+            json.Replace($"\"Console\":\"{Old}\",", "") })
+            await Assert.ThrowsAsync<System.Text.Json.JsonException>(() =>
+                RoutingWire.ReadAsync<RoutingRequest>(new StringReader(invalid), default));
+    }
+
+    [Fact]
+    public void SessionEvidenceAgreesWithCurrentProcessAndAppModel()
+    {
+        var lifetime = new ProcessLifetime(ProcessState.Alive, 17);
+        var session = Session(37);
+        RoutingCandidate Describe(AudioSession item, ProcessDetails details) =>
+            ProbeInventory.Describe([item], new(lifetime, item.Application!.Key), new(lifetime, details), false);
+
+        var win32 = Describe(session, Chrome.Details!);
+        Assert.Equal(TargetEligibility.Eligible, win32.Eligibility);
+        Assert.Equal(ApplicationKind.DesktopBrowser, win32.Kind);
+        Assert.Null(win32.Details);
+        Assert.Equal(CandidateReason.ConflictingIdentity, Describe(session, Chrome.Details! with { ImageHash = "other" }).Reason);
+        var app = session with { Application = new("app:Player!Music", "Player", default) };
+        var package = new ProcessDetails("player.exe", "Player_package", "Player!Music");
+        var packaged = Describe(app, package);
+        Assert.Equal(ApplicationKind.Packaged, packaged.Kind);
+        Assert.Equal(TargetEligibility.Eligible, packaged.Eligibility);
+        Assert.Null(packaged.ExecutableHash);
+        Assert.Null(MixerRoutingRow.SelectTarget([app]).Target);
+        Assert.Equal(CandidateReason.ConflictingIdentity, Describe(app, package with { Aumid = "Player!Video" }).Reason);
+        foreach (var invalid in new[] { session with { ProcessCreation = 32 }, session with { InstanceId = "other" },
+            session with { IsMultiProcess = true }, session with { State = AudioStreamState.Unknown } })
+        {
+            Assert.Equal(TargetEligibility.Ambiguous, Describe(invalid, Chrome.Details!).Eligibility);
+            Assert.Null(MixerRoutingRow.SelectTarget([session, invalid]).Target);
+        }
+    }
+
+    [Fact]
+    public Task StableOrderingPreservesSelectionButReplacingAnInstanceRequiresInspection() => OnDispatcher(async _ =>
+    {
+        var service = new SimulatedViewRouting(true);
+        var tasks = new List<Task>();
+        var row = new MixerRoutingRow(service, key => key, () => default, tasks.Add, () => { });
+        var session = Session(37);
+        var second = session with { Key = new(New, "instance:next"), InstanceId = "next" };
+        AudioDevice[] outputs = [Device(Old), Device(New)];
+        row.Update([session, second], outputs, inventoryRevision: 3);
+        row.Inspect.Execute(null);
+        await tasks[^1];
+        Assert.False(row.CanApply);
+        row.SelectedOutput = New;
+        row.Update([second, session], outputs, inventoryRevision: 4);
+        Assert.True(row.CanApply);
+        row.Update([second], outputs, inventoryRevision: 5);
+        row.Update([session], outputs, inventoryRevision: 4);
+        row.SelectedOutput = "";
+        row.Apply.Execute(null);
+        Assert.Equal("RoutingStale", row.Status);
+        Assert.False(row.CanSelect);
+        Assert.Single(service.Requests);
+    });
+
+    [Fact]
+    public Task IncompleteAndConflictingInventoriesNeverOfferAnUnsafeWrite() => OnDispatcher(async _ =>
+    {
+        var service = new SimulatedViewRouting(true);
+        var tasks = new List<Task>();
+        var row = new MixerRoutingRow(service, key => key, () => default, tasks.Add, () => { });
+        var session = Session(37);
+        AudioDevice[] devices = [Device(Old), Device(New), Device(New), Device("input") with { Direction = AudioDirection.Input }];
+        row.Update([session], devices);
+        row.Inspect.Execute(null);
+        await tasks[^1];
+        Assert.Equal(["", Old], row.Options.Select(option => option.Id));
+        Assert.Equal(RoutingEndpointState.Unknown, RoutingEndpoint.Resolve(New, devices, true).State);
+        row.SelectedOutput = "";
+        Assert.True(row.CanApply);
+        row.Update([session], devices, inventoryComplete: false);
+        Assert.False(row.CanApply);
+        Assert.Equal("RoutingObservationUnknown", row.Effective);
+        row.Update([session], devices, complete: false);
+        Assert.False(row.CanSelect);
+        Assert.Single(service.Requests);
+    });
+
+    [Fact]
+    public Task NewerMonitorObservationWinsOverAnInFlightInspectionAndRoleDefaultsStayDistinct() => OnDispatcher(async _ =>
+    {
+        var service = new SimulatedViewRouting(true) { Pending = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+        var tasks = new List<Task>();
+        var row = new MixerRoutingRow(service, key => key switch
+        {
+            "RoutingPolicy" => "{0} {1}", "RoutingEffective" => "{0}", "RoutingDefaultDevice" => "Default ({0})",
+            "RoutingRoleCode" => "{0} 0x{1:X8}", _ => key
+        }, () => default, tasks.Add, () => { });
+        var session = Session(37);
+        AudioDevice[] outputs = [Device(Old) with { DefaultRoles = AudioDeviceRoles.Console },
+            Device(New) with { DefaultRoles = AudioDeviceRoles.Multimedia }];
+        row.Update([session], outputs, inventoryRevision: 1);
+        row.Inspect.Execute(null);
+        row.Update([session with { State = AudioStreamState.Inactive }], outputs, inventoryRevision: 2);
+        service.Pending.SetResult(new(RoutingStatus.Ready,
+            [new(ApplicationOutputRole.Console, null, true, HResult: 0), new(ApplicationOutputRole.Multimedia, null, true)],
+            [Old], true));
+        await tasks[^1];
+        Assert.Contains($"Default ({Old})", row.Configured);
+        Assert.Contains($"Default ({New})", row.Configured);
+        Assert.Equal("RoutingNoStream", row.Effective);
+        Assert.Equal("RoutingSplit", row.PlaybackHint);
+        Assert.Contains("0x00000000", row.Diagnostics);
+        Assert.DoesNotContain(Identity.ExecutableHash, row.Diagnostics);
+        Assert.False(row.CanApply);
+    });
+
+    [Fact]
+    public Task ProfilesAndDuplicationAllowInspectionButExcludeConcurrentWrites() => OnDispatcher(async _ =>
+    {
+        var activity = new RoutingActivity();
+        var service = new SimulatedViewRouting(true);
+        var tasks = new List<Task>();
+        var row = new MixerRoutingRow(service, key => key, () => default, tasks.Add, () => { }, activity);
+        row.Update([Session(37)], [Device(Old), Device(New)]);
+        activity.Update(true, false);
+        row.Inspect.Execute(null);
+        await tasks[^1];
+        row.SelectedOutput = "";
+        Assert.Equal("RoutingDuplicationActive", row.Status);
+        row.Apply.Execute(null);
+        activity.Update(false, true);
+        Assert.Equal("RoutingProfileBusy", row.Status);
+        row.Apply.Execute(null);
+        Assert.Single(service.Requests);
+        activity.Update(false, false);
+        service.Pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        row.Apply.Execute(null);
+        Assert.True(activity.Writing);
+        Assert.Null(service.Requests[1].EndpointId);
+        service.Pending.SetResult(new(RoutingStatus.Timeout));
+        await tasks[^1];
+        Assert.False(activity.Writing);
+        Assert.False(row.CanSelect);
+        Assert.True(row.CanInspect);
+    });
+
     private static AudioSession Session(uint pid) => AudioSessionGroupingTests.Session("test", endpoint: Old) with
     {
         Key = Anchor,
@@ -481,7 +737,7 @@ public sealed class RoutingTransactionTests(ITestOutputHelper output)
     {
         public bool TrialEnabled => trial;
         public List<RoutingRequest> Requests { get; } = [];
-        public TaskCompletionSource<RoutingResult>? Pending { get; init; }
+        public TaskCompletionSource<RoutingResult>? Pending { get; set; }
 
         public Task<RoutingResult> ExecuteAsync(RoutingRequest request, CancellationToken token)
         {

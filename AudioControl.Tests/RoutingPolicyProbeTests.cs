@@ -53,6 +53,9 @@ public sealed class RoutingPolicyProbeTests
         Assert.False(WindowsRoutingPolicySession.IsQueryBuild(28000, 3779, Architecture.X64));
         Assert.False(WindowsRoutingPolicySession.IsQueryBuild(26300, null, Architecture.X64));
         Assert.False(WindowsRoutingPolicySession.IsQueryBuild(26300, 10075, Architecture.X64));
+        Assert.False(WindowsRoutingPolicySession.IsQueryBuild(26300, 10249, Architecture.X64));
+        Assert.False(WindowsRoutingPolicySession.IsQueryBuild(26100, 10248, Architecture.X64));
+        Assert.False(WindowsRoutingPolicySession.IsQueryBuild(22631, 10248, Architecture.X64));
     }
 
     [Fact]
@@ -126,12 +129,17 @@ public sealed class RoutingPolicyProbeTests
     [Theory]
     [InlineData(AudioDeviceState.Disconnected, (int)PolicyState.AssignedUnavailable)]
     [InlineData(AudioDeviceState.Disabled, (int)PolicyState.AssignedUnavailable)]
+    [InlineData(AudioDeviceState.NotPresent, (int)PolicyState.AssignedUnavailable)]
     [InlineData(AudioDeviceState.Unknown, (int)PolicyState.Unknown)]
     public void KeepsConfiguredEndpointEvenWhenUnavailable(AudioDeviceState state, int expected)
     {
         var native = new SimulatedSession { Result = _ => new(0, Wrapped) };
         var report = Run(native, [Candidate], [Device(First, state)]);
-        Assert.All(report.Observations, item => Assert.Equal((PolicyState)expected, item.State));
+        Assert.All(report.Observations, item =>
+        {
+            Assert.Equal((PolicyState)expected, item.State);
+            Assert.Equal(state.ToString(), item.EndpointState.ToString());
+        });
     }
 
     [Fact]

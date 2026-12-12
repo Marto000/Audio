@@ -121,10 +121,22 @@
   <data name="MixerToggleMute" xml:space="preserve"><value>Alternar silencio</value></data>
   <data name="RoutingOpenSettings" xml:space="preserve"><value>Abrir mezclador de Windows</value></data>
   <data name="RoutingSettingsFailed" xml:space="preserve"><value>No se pudo abrir el mezclador de Windows.</value></data>
+  <data name="RoutingCounts" xml:space="preserve"><value>PID observados · {0}   Sesiones · {1}</value></data>
+  <data name="RoutingRoleCode" xml:space="preserve"><value>{0} HRESULT 0x{1:X8}</value></data>
+  <data name="RoutingDefaultDevice" xml:space="preserve"><value>Predeterminado ({0})</value></data>
+  <data name="RoutingEndpointNotPresent" xml:space="preserve"><value>no presente</value></data>
+  <data name="RoutingInventoryIncomplete" xml:space="preserve"><value>Inventario incompleto. Actualiza el mezclador antes de aplicar.</value></data>
+  <data name="RoutingObservationUnknown" xml:space="preserve"><value>Salida observada sin verificar.</value></data>
+  <data name="RoutingSplit" xml:space="preserve"><value>Los roles apuntan a salidas distintas. Aplicar cambiará ambos al destino elegido.</value></data>
+  <data name="RoutingDiffers" xml:space="preserve"><value>La salida observada difiere de la última consulta. Comprueba el selector de la aplicación y vuelve a consultar.</value></data>
+  <data name="RoutingAppModel" xml:space="preserve"><value>Identidad de aplicación (AUMID). Usa el mezclador de Windows para comprobar la salida.</value></data>
+  <data name="RoutingStale" xml:space="preserve"><value>Cambió la sesión. Vuelve a consultar antes de aplicar.</value></data>
+  <data name="RoutingDuplicationActive" xml:space="preserve"><value>Detén la duplicación antes de cambiar la salida.</value></data>
+  <data name="RoutingProfileBusy" xml:space="preserve"><value>Espera a que termine de aplicarse el perfil.</value></data>
   <data name="RoutingInspect" xml:space="preserve"><value>Consultar salida</value></data>
   <data name="RoutingApply" xml:space="preserve"><value>Aplicar prueba</value></data>
   <data name="RoutingOutput" xml:space="preserve"><value>Salida experimental</value></data>
-  <data name="RoutingPolicy" xml:space="preserve"><value>{0} configurada · {1}</value></data>
+  <data name="RoutingPolicy" xml:space="preserve"><value>{0} configurada (última consulta) · {1}</value></data>
   <data name="RoutingConsole" xml:space="preserve"><value>Consola</value></data>
   <data name="RoutingMultimedia" xml:space="preserve"><value>Multimedia</value></data>
   <data name="RoutingEffective" xml:space="preserve"><value>Salida observada · {0}</value></data>
@@ -136,13 +148,13 @@
   <data name="RoutingIdentity" xml:space="preserve"><value>Enrutamiento no disponible. Falta una sesión con identidad verificable.</value></data>
   <data name="RoutingAppUnsupported" xml:space="preserve"><value>La consulta directa requiere una aplicación de escritorio con identidad Win32 comprobable.</value></data>
   <data name="RoutingIncompatible" xml:space="preserve"><value>Enrutamiento no disponible para esta aplicación, versión de Windows o interfaz de audio.</value></data>
-  <data name="RoutingIdentityChanged" xml:space="preserve"><value>Cambió la identidad de la sesión. Vuelve a consultar la aplicación.</value></data>
-  <data name="RoutingDeviceUnavailable" xml:space="preserve"><value>Salida no disponible</value></data>
+  <data name="RoutingIdentityChanged" xml:space="preserve"><value>Se perdió la identidad de la sesión. Comprueba ambos roles en Windows antes de volver a intentarlo.</value></data>
+  <data name="RoutingDeviceUnavailable" xml:space="preserve"><value>Salida no disponible. Actualiza los dispositivos y vuelve a consultar.</value></data>
   <data name="RoutingDisabled" xml:space="preserve"><value>Consulta disponible. Las escrituras experimentales están deshabilitadas.</value></data>
-  <data name="RoutingPolicyUnknown" xml:space="preserve"><value>Windows no devolvió una política verificable.</value></data>
-  <data name="RoutingExternalChange" xml:space="preserve"><value>La política cambió desde la última lectura. Revisa los valores actuales antes de volver a aplicar.</value></data>
+  <data name="RoutingPolicyUnknown" xml:space="preserve"><value>No se pudo verificar la preferencia. Vuelve a consultar o usa el mezclador de Windows.</value></data>
+  <data name="RoutingExternalChange" xml:space="preserve"><value>La preferencia cambió durante la operación. Vuelve a consultar antes de aplicar.</value></data>
   <data name="RoutingConfirmed" xml:space="preserve"><value>Preferencia confirmada en Consola y Multimedia.</value></data>
-  <data name="RoutingPartial" xml:space="preserve"><value>Windows confirmó el cambio en uno de los dos roles.</value></data>
+  <data name="RoutingPartial" xml:space="preserve"><value>Solo se confirmó un rol. Vuelve a consultar ambos o usa el mezclador de Windows.</value></data>
   <data name="RoutingFailed" xml:space="preserve"><value>No se pudo verificar el cambio. Consulta la política antes de volver a aplicar.</value></data>
   <data name="RoutingTimeout" xml:space="preserve"><value>El auxiliar excedió el tiempo de espera. Consulta la política para comprobar qué quedó aplicado.</value></data>
   <data name="RoutingUnsupportedWindows" xml:space="preserve"><value>La prueba requiere Windows 11 x64 26300.10248.</value></data>

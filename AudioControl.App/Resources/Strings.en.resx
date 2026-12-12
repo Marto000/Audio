@@ -121,10 +121,22 @@
   <data name="MixerToggleMute" xml:space="preserve"><value>Toggle mute</value></data>
   <data name="RoutingOpenSettings" xml:space="preserve"><value>Open Windows volume mixer</value></data>
   <data name="RoutingSettingsFailed" xml:space="preserve"><value>Windows volume mixer could not be opened.</value></data>
+  <data name="RoutingCounts" xml:space="preserve"><value>Observed PIDs · {0}   Sessions · {1}</value></data>
+  <data name="RoutingRoleCode" xml:space="preserve"><value>{0} HRESULT 0x{1:X8}</value></data>
+  <data name="RoutingDefaultDevice" xml:space="preserve"><value>Default ({0})</value></data>
+  <data name="RoutingEndpointNotPresent" xml:space="preserve"><value>not present</value></data>
+  <data name="RoutingInventoryIncomplete" xml:space="preserve"><value>Incomplete inventory. Refresh the mixer before applying.</value></data>
+  <data name="RoutingObservationUnknown" xml:space="preserve"><value>Observed output unverified.</value></data>
+  <data name="RoutingSplit" xml:space="preserve"><value>The roles use different outputs. Applying will set both to your selection.</value></data>
+  <data name="RoutingDiffers" xml:space="preserve"><value>The observed output differs from the last check. Review the application’s output selector and check again.</value></data>
+  <data name="RoutingAppModel" xml:space="preserve"><value>Application identity (AUMID). Use the Windows volume mixer to check its output.</value></data>
+  <data name="RoutingStale" xml:space="preserve"><value>The session changed. Check the output again before applying.</value></data>
+  <data name="RoutingDuplicationActive" xml:space="preserve"><value>Stop duplication before changing the output.</value></data>
+  <data name="RoutingProfileBusy" xml:space="preserve"><value>Wait for the profile to finish applying.</value></data>
   <data name="RoutingInspect" xml:space="preserve"><value>Check output</value></data>
   <data name="RoutingApply" xml:space="preserve"><value>Apply trial change</value></data>
   <data name="RoutingOutput" xml:space="preserve"><value>Experimental output</value></data>
-  <data name="RoutingPolicy" xml:space="preserve"><value>{0} configured · {1}</value></data>
+  <data name="RoutingPolicy" xml:space="preserve"><value>{0} configured (last check) · {1}</value></data>
   <data name="RoutingConsole" xml:space="preserve"><value>Console</value></data>
   <data name="RoutingMultimedia" xml:space="preserve"><value>Multimedia</value></data>
   <data name="RoutingEffective" xml:space="preserve"><value>Observed output · {0}</value></data>
@@ -136,13 +148,13 @@
   <data name="RoutingIdentity" xml:space="preserve"><value>Routing is unavailable. A session with a verifiable identity is required.</value></data>
   <data name="RoutingAppUnsupported" xml:space="preserve"><value>Direct inspection requires a desktop application with a verifiable Win32 identity.</value></data>
   <data name="RoutingIncompatible" xml:space="preserve"><value>Routing is unavailable for this application, Windows build or audio interface.</value></data>
-  <data name="RoutingIdentityChanged" xml:space="preserve"><value>The session identity changed. Check the application again.</value></data>
-  <data name="RoutingDeviceUnavailable" xml:space="preserve"><value>Output unavailable</value></data>
+  <data name="RoutingIdentityChanged" xml:space="preserve"><value>Session identity was lost. Check both roles in Windows before trying again.</value></data>
+  <data name="RoutingDeviceUnavailable" xml:space="preserve"><value>Output unavailable. Refresh devices and check again.</value></data>
   <data name="RoutingDisabled" xml:space="preserve"><value>Read-only inspection. Experimental writes are disabled.</value></data>
-  <data name="RoutingPolicyUnknown" xml:space="preserve"><value>Windows did not return a verifiable policy.</value></data>
-  <data name="RoutingExternalChange" xml:space="preserve"><value>The policy changed since it was read. Review the current values before applying again.</value></data>
+  <data name="RoutingPolicyUnknown" xml:space="preserve"><value>Could not verify the preference. Check again or use the Windows volume mixer.</value></data>
+  <data name="RoutingExternalChange" xml:space="preserve"><value>The preference changed during the operation. Check again before applying.</value></data>
   <data name="RoutingConfirmed" xml:space="preserve"><value>Preference confirmed for Console and Multimedia.</value></data>
-  <data name="RoutingPartial" xml:space="preserve"><value>Windows confirmed the change for one of the two roles.</value></data>
+  <data name="RoutingPartial" xml:space="preserve"><value>Only one role was confirmed. Check both again or use the Windows volume mixer.</value></data>
   <data name="RoutingFailed" xml:space="preserve"><value>The change could not be verified. Check the policy before applying again.</value></data>
   <data name="RoutingTimeout" xml:space="preserve"><value>The helper timed out. Check the policy to see what was applied.</value></data>
   <data name="RoutingUnsupportedWindows" xml:space="preserve"><value>The trial requires Windows 11 x64 26300.10248.</value></data>

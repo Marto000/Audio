@@ -20,6 +20,11 @@ public sealed class AudioProfileTests
 
         policy = new(false, 35);
         model.Selected = profile;
+        model.SetRoutingBusy(true);
+        Assert.False(model.Apply.CanExecute(null));
+        model.StartApply(profile.Id);
+        Assert.Empty(control.Writes);
+        model.SetRoutingBusy(false);
         model.Apply.Execute(null);
         await model.CloseAsync();
         Assert.Equal(["volume:present:35", "mute:present:False", "roles:present:Console"], control.Writes);

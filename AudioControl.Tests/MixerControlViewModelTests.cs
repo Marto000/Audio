@@ -220,6 +220,58 @@ public sealed class MixerControlViewModelTests
         finally { await mixer.StopAsync(); }
     });
 
+    [Fact]
+    public Task RoutingTemplateKeepsWindowsAvailableAndFiltersCannotHideAnAmbiguousOwner() => OnDispatcher(async dispatcher =>
+    {
+        var session = Controllable("one") with
+        {
+            Key = new("a", "instance:one"), ProcessCreation = 17,
+            Application = new(@"exe:C:\APPS\CHROME.EXE", "Chrome", default)
+        };
+        var fake = new MixerService(session);
+        var requests = new List<RoutingRequest>();
+        var routing = new RoutingProcessClient(true, (request, _) =>
+        {
+            requests.Add(request);
+            return Task.FromResult(new RoutingResult(RoutingStatus.Ready,
+                [new(ApplicationOutputRole.Console, "a", true), new(ApplicationOutputRole.Multimedia, "a", true)], ["a"], true));
+        });
+        var mixer = new MixerViewModel(fake, key => key, (_, error) => throw error, dispatcher, routing);
+        var output = new AudioDevice("a", "Speakers", AudioDirection.Output, AudioDeviceState.Active, 0, 23, false);
+        mixer.SetEndpoints(new([output, output with { Id = "b", Name = "Headset" }]));
+        mixer.Start();
+        var view = new MixerView { DataContext = mixer };
+        try
+        {
+            await Until(() => mixer.Groups.Count == 1);
+            Layout(view);
+            var windows = Assert.Single(Find<Button>(view), value => value.Command == mixer.OpenWindowsMixer);
+            Assert.True(windows.Focusable && windows.IsEnabled);
+            Assert.Equal(Visibility.Visible, windows.Visibility);
+            mixer.Personalization.Professional = true;
+            Layout(view);
+            var row = Assert.IsType<MixerRoutingRow>(mixer.Groups[0].Routing);
+            var check = Assert.Single(Find<Button>(view), value => value.Command == row.Inspect);
+            Assert.True(check.Focusable && check.IsEnabled);
+            check.Command.Execute(null);
+            await Until(() => row.CanSelect);
+            Layout(view);
+            var selector = Assert.Single(Find<ComboBox>(view), value => value.DataContext == row);
+            Assert.Equal("RoutingOutput", System.Windows.Automation.AutomationProperties.GetName(selector));
+            Assert.True(selector.Focusable && selector.IsEnabled);
+            selector.SelectedValue = "b";
+            await Until(() => row.CanApply);
+            mixer.EndpointFilter = "a";
+            fake.External(session, session with { Key = new("b", "instance:two"), InstanceId = "two", ProcessId = 79 });
+            await Until(() => row.Status == "RoutingAmbiguous");
+            Assert.Single(mixer.Groups[0].Sessions);
+            row.Apply.Execute(null);
+            Assert.Equal(RoutingRequestKind.Inspect, Assert.Single(requests).Kind);
+            Assert.Empty(fake.Operations);
+        }
+        finally { await mixer.StopAsync(); }
+    });
+
     private static MixerViewModel Start(MixerService fake, System.Windows.Threading.Dispatcher dispatcher,
         Func<VolumePolicy>? volumePolicy = null)
     {

@@ -29,7 +29,7 @@ internal sealed class ProbeInventory(Action<string, Exception> report, bool verb
                 var pid = group.Key.ProcessId.GetValueOrDefault();
                 var evidence = observed.TryGetValue(pid, out var captured) ? captured : (IdentityEvidence?)null;
                 var current = group.Key.IsSystemSound || pid == 0 ? default :
-                    ProbeProcess.Read(pid, details: verbose, packageOnly: evidence?.Key?.StartsWith("app:", StringComparison.Ordinal) == true);
+                    ProbeProcess.Read(pid, details: true);
                 return Describe(group.ToArray(), evidence, current, verbose);
             }).ToArray();
         return new(candidates, topology.Devices, complete);
@@ -65,7 +65,7 @@ internal sealed class ProbeInventory(Action<string, Exception> report, bool verb
         var pid = first.ProcessId.GetValueOrDefault();
         var active = sessions.Where(session => session.State == AudioStreamState.Active && !session.ProcessExited)
             .Select(session => session.Key.EndpointId).Distinct(StringComparer.Ordinal).ToArray();
-        var reason = ReasonFor(sessions, evidence, current.Lifetime);
+        var reason = ReasonFor(sessions, evidence, current.Lifetime, current.Details);
         var eligibility = reason switch
         {
             CandidateReason.None => TargetEligibility.Eligible,
@@ -89,7 +89,7 @@ internal sealed class ProbeInventory(Action<string, Exception> report, bool verb
             verified ? first.Application?.Name : null);
     }
 
-    private static CandidateReason ReasonFor(AudioSession[] sessions, IdentityEvidence? evidence, ProcessLifetime current)
+    private static CandidateReason ReasonFor(AudioSession[] sessions, IdentityEvidence? evidence, ProcessLifetime current, ProcessDetails? details)
     {
         if (sessions[0].IsSystemSound)
             return CandidateReason.SystemSounds;
@@ -105,7 +105,7 @@ internal sealed class ProbeInventory(Action<string, Exception> report, bool verb
             return CandidateReason.NoProcessObservation;
         if (observation.Problem != CandidateReason.None)
             return observation.Problem;
-        if (observation.Lifetime.State != ProcessState.Alive)
+        if (observation.Lifetime.State != ProcessState.Alive || observation.Lifetime.Creation <= 0)
             return CandidateReason.ProcessNotVerified;
         if (observation.Lifetime.Creation != current.Creation)
             return CandidateReason.ProcessReused;
@@ -116,18 +116,31 @@ internal sealed class ProbeInventory(Action<string, Exception> report, bool verb
         if (!observation.Key.StartsWith("app:", StringComparison.Ordinal) &&
             !observation.Key.StartsWith("exe:", StringComparison.Ordinal))
             return CandidateReason.NoStableApplicationIdentity;
-        if (sessions.Any(session => session.Application?.Key != observation.Key))
+        if (sessions.Any(session => session.ProcessId != sessions[0].ProcessId ||
+            session.ProcessCreation != observation.Lifetime.Creation || session.ProcessExited ||
+            session.State is not (AudioStreamState.Active or AudioStreamState.Inactive) ||
+            string.IsNullOrWhiteSpace(session.InstanceId) || session.Key.InstanceKey != "instance:" + session.InstanceId) ||
+            sessions.DistinctBy(session => session.Key).Count() != sessions.Length)
+            return CandidateReason.InconsistentSession;
+        if (sessions.Any(session => session.Application?.Key != observation.Key) ||
+            (observation.Key.StartsWith("app:", StringComparison.Ordinal)
+                ? string.IsNullOrWhiteSpace(details?.Aumid) || observation.Key != "app:" + details.Aumid
+                : details is not { Unpackaged: true, Aumid: null, Package: null } ||
+                  details.ImageHash != RoutingIdentity.ExecutableHashFor(observation.Key) ||
+                  !string.Equals(Path.GetFileName(observation.Key[4..]), details.Name, StringComparison.OrdinalIgnoreCase)))
             return CandidateReason.ConflictingIdentity;
         return CandidateReason.None;
     }
 
     private static ApplicationKind KindFor(string? key, ProcessDetails? details)
     {
+        if (details?.Package is not null)
+            return ApplicationKind.Packaged;
         if (key?.StartsWith("app:", StringComparison.Ordinal) == true)
-            return details?.Package is not null ? ApplicationKind.Packaged : ApplicationKind.Aumid;
+            return ApplicationKind.Aumid;
         if (key?.StartsWith("exe:", StringComparison.Ordinal) != true)
             return ApplicationKind.Unattributed;
-        return Path.GetFileNameWithoutExtension(key[4..]) switch
+        return Path.GetFileNameWithoutExtension(key[4..]).ToUpperInvariant() switch
         {
             "CHROME" or "MSEDGE" or "FIREFOX" or "BRAVE" or "OPERA" or "VIVALDI" => ApplicationKind.DesktopBrowser,
             _ => ApplicationKind.Win32

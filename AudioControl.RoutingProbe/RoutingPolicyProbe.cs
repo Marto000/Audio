@@ -11,7 +11,7 @@ internal enum CandidateReason
 {
     None, SystemSounds, NoProcessId, MultiProcessSession, NoProcessObservation, ProcessNotVerified,
     ProcessExited, ProcessInaccessible, ProcessReused, NoApplicationIdentity, SharedHostWithoutAumid,
-    NoStableApplicationIdentity, ConflictingIdentity
+    NoStableApplicationIdentity, ConflictingIdentity, InconsistentSession
 }
 internal enum ProcessState { Alive, Exited, Inaccessible }
 internal enum PolicyState
@@ -33,7 +33,8 @@ internal sealed record RoutingCandidate(ApplicationKind Kind, TargetEligibility 
 internal sealed record RoutingInventory(IReadOnlyList<RoutingCandidate> Candidates,
     IReadOnlyList<AudioDevice> Devices, bool Complete);
 internal sealed record PolicyObservation(ApplicationKind Kind, RoutingRole? Role, PolicyState State,
-    EffectiveRoute Effective = EffectiveRoute.NotCompared, int? HResult = null, string? ConfiguredOutput = null);
+    EffectiveRoute Effective = EffectiveRoute.NotCompared, int? HResult = null, string? ConfiguredOutput = null,
+    RoutingEndpointState? EndpointState = null);
 internal sealed record CandidateReport(RoutingCandidate Target, IReadOnlyList<string?> ActiveOutputs,
     IReadOnlyList<PolicyObservation> Observations);
 internal sealed record ProbeReport(ProbeCapability Capability, int InitializationResult,
@@ -149,18 +150,25 @@ internal sealed class RoutingPolicyProbe(Func<IRoutingPolicySession> open, Func<
             var defaults = outputs.Where(device => device.State == AudioDeviceState.Active &&
                 device.DefaultRoles.HasFlag(defaultRole)).ToArray();
             var device = inventory.Complete && defaults.Length == 1 ? defaults[0] : null;
-            return new(target.Kind, role, PolicyState.Default, Compare(target, device?.Id), result.HResult, device?.Name);
+            return new(target.Kind, role, PolicyState.Default, inventory.Complete ? Compare(target, device?.Id) : EffectiveRoute.NotCompared,
+                result.HResult, device?.Name, RoutingEndpointState.Default);
         }
 
         var id = UnwrapEndpoint(result.DeviceInterfaceId);
 
-        var endpoint = outputs.FirstOrDefault(device => EqualId(device.Id, id));
-        if (endpoint?.State == AudioDeviceState.Active)
-            return new(target.Kind, role, PolicyState.Assigned, Compare(target, endpoint.Id), result.HResult, endpoint.Name);
-        if (endpoint is { State: not AudioDeviceState.Unknown } || endpoint is null && inventory.Complete && IsRecognizedRenderEndpoint(id))
-            return new(target.Kind, role, PolicyState.AssignedUnavailable, Compare(target, id), result.HResult, endpoint?.Name);
+        if (!IsRecognizedRenderEndpoint(id))
+            return new(target.Kind, role, PolicyState.Unknown, HResult: result.HResult);
 
-        return new(target.Kind, role, PolicyState.Unknown, HResult: result.HResult);
+        var endpoint = RoutingEndpoint.Resolve(id, inventory.Devices, inventory.Complete);
+        var state = endpoint.State switch
+        {
+            RoutingEndpointState.Available => PolicyState.Assigned,
+            RoutingEndpointState.Unknown => PolicyState.Unknown,
+            _ => PolicyState.AssignedUnavailable
+        };
+        return new(target.Kind, role, state,
+            inventory.Complete && state != PolicyState.Unknown ? Compare(target, id) : EffectiveRoute.NotCompared,
+            result.HResult, endpoint.Name, endpoint.State);
     }
 
     internal static string UnwrapEndpoint(string value) =>
@@ -169,6 +177,7 @@ internal sealed class RoutingPolicyProbe(Func<IRoutingPolicySession> open, Func<
             ? value[DeviceInterfacePrefix.Length..^RenderInterfaceSuffix.Length] : value;
 
     internal static bool IsRecognizedRenderEndpoint(string id) =>
+        id.Length == RenderEndpointPrefix.Length + 38 &&
         id.StartsWith(RenderEndpointPrefix, StringComparison.OrdinalIgnoreCase) &&
         Guid.TryParseExact(id.AsSpan(RenderEndpointPrefix.Length), "B", out _);
 

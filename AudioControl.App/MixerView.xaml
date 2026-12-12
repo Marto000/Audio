@@ -97,7 +97,7 @@
                 <WrapPanel>
                     <Button Command="{Binding Inspect}" Content="{Binding InspectLabel}" Margin="0,0,8,4"
                             Visibility="{Binding ShowInspect, Converter={StaticResource MeterVisibility}}" />
-                    <ComboBox ItemsSource="{Binding Options}" DisplayMemberPath="Name" SelectedValuePath="Id"
+                    <ComboBox MinWidth="155" ItemsSource="{Binding Options}" DisplayMemberPath="Name" SelectedValuePath="Id"
                               SelectedValue="{Binding SelectedOutput, Mode=TwoWay}" IsEnabled="{Binding CanSelect}"
                               Visibility="{Binding ShowTrial, Converter={StaticResource MeterVisibility}}"
                               AutomationProperties.Name="{Binding OutputLabel}" Margin="0,0,8,4" MaxWidth="310" />
@@ -108,6 +108,8 @@
                 <TextBlock Text="{Binding Effective}" Style="{StaticResource MixerNotice}" />
                 <TextBlock Text="{Binding Status}" Style="{StaticResource MixerNotice}" AutomationProperties.LiveSetting="Polite" />
                 <TextBlock Text="{Binding PlaybackHint}" Style="{StaticResource MixerNotice}" />
+                <TextBlock Text="{Binding Diagnostics}" Style="{StaticResource MixerNotice}"
+                           Visibility="{Binding DataContext.Developer, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource MeterVisibility}}" />
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="ApplicationGroup">
@@ -222,12 +224,13 @@
                           SelectedValue="{Binding StateFilter, Mode=TwoWay}" AutomationProperties.Name="{Binding StateLabel}" />
             </StackPanel>
         </WrapPanel>
-        <WrapPanel>
-            <Button Content="{Binding RefreshLabel}" Command="{Binding Refresh}" Margin="0,0,8,0" />
-            <Button Content="{Binding WindowsMixerLabel}" Command="{Binding OpenWindowsMixer}" />
-        </WrapPanel>
         </StackPanel>
         </Border>
+        <WrapPanel Margin="0,6,0,6">
+            <Button Content="{Binding RefreshLabel}" Command="{Binding Refresh}" Margin="0,0,8,0"
+                    Visibility="{Binding Personalization.Professional, Converter={StaticResource MeterVisibility}}" />
+            <Button Content="{Binding WindowsMixerLabel}" Command="{Binding OpenWindowsMixer}" />
+        </WrapPanel>
         <TextBlock Text="{Binding WindowsMixerError}" Style="{StaticResource MixerNotice}" AutomationProperties.LiveSetting="Polite" />
         <TextBlock Text="{Binding Status}" Style="{StaticResource MixerNotice}" Margin="0,3,0,8"
                    AutomationProperties.LiveSetting="Polite" />

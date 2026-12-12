@@ -32,6 +32,17 @@ internal static class RoutingHelper
         if (Environment.GetEnvironmentVariable(RoutingEnrollment.DisableVariable) == "1")
             return new(RoutingStatus.Disabled);
 
+        if (!RoutingTransaction.Valid(request))
+            return new(RoutingStatus.Failed);
+        var revision = WindowsRoutingPolicySession.ReadUpdateRevision();
+        if (RuntimeInformation.OSArchitecture != Architecture.X64 ||
+            !WindowsRoutingPolicySession.IsQueryBuild(Environment.OSVersion.Version.Build, revision, RuntimeInformation.ProcessArchitecture))
+            return new(RoutingStatus.Incompatible, Reason: RoutingReason.UnsupportedWindows);
+
+        using var process = ProbeProcess.Open(request.Target.ProcessId);
+        if (process.IsInvalid)
+            return new(RoutingStatus.IdentityChanged);
+
         static void IgnoreReadError(string operation, Exception error) { }
         RoutingInventory ReadInventory() =>
             new ProbeInventory(IgnoreReadError, verbose: true).CaptureAsync(token).GetAwaiter().GetResult();
@@ -39,18 +50,13 @@ internal static class RoutingHelper
         bool ActiveOutput(string id)
         {
             var snapshot = ProbeInventory.ReadDevicesAsync(IgnoreReadError, token).GetAwaiter().GetResult();
-            return snapshot.Devices.Any(device => device.Id == id && device.Direction == AudioDirection.Output &&
-                device.State == AudioDeviceState.Active);
+            return (snapshot.Issues & (AudioReadIssues.Unavailable | AudioReadIssues.PartialData)) == 0 &&
+                RoutingEndpoint.Resolve(id, snapshot.Devices, true).State == RoutingEndpointState.Available;
         }
 
-        var revision = WindowsRoutingPolicySession.ReadUpdateRevision();
         var operation = new RoutingTransaction(
             () => WindowsRoutingPolicySession.Open(true, revision, requestWrite: trial),
-            ReadInventory, ProbeInventory.ReadLifetime, ActiveOutput);
-        var result = operation.Run(request, trial);
-        return result.Status == RoutingStatus.Incompatible &&
-            (RuntimeInformation.OSArchitecture != Architecture.X64 ||
-             !WindowsRoutingPolicySession.IsQueryBuild(Environment.OSVersion.Version.Build, revision, RuntimeInformation.ProcessArchitecture))
-                ? result with { Reason = RoutingReason.UnsupportedWindows } : result;
+            ReadInventory, _ => ProbeProcess.Read(process).Lifetime, ActiveOutput);
+        return operation.Run(request, trial, token);
     }
 }

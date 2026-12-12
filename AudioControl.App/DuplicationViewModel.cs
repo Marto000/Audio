@@ -293,7 +293,16 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         UpdateCommands();
     }
 
-    private bool CanStart() => engine?.IsEnabled == true && snapshot.CanRestart && CanSelect && destinations.Count != 0 &&
+    private bool routingBusy;
+    internal void SetRoutingBusy(bool value)
+    {
+        if (routingBusy == value)
+            return;
+        routingBusy = value;
+        start.UpdateAvailability();
+    }
+
+    private bool CanStart() => !routingBusy && engine?.IsEnabled == true && snapshot.CanRestart && CanSelect && destinations.Count != 0 &&
         (ApplicationMode
             ? engine.SupportsApplicationCapture && SelectedApplication?.Identity is { } identity && processCatalog?.Matches(identity) == true &&
                 destinations.All(row => row.Available && !KnownApplicationRoute(row.Id))

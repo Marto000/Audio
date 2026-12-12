@@ -2,7 +2,7 @@
 
 ## Alcance de 2C.1
 
-La prueba de concepto es un ejecutable de diagnóstico separado de AudioControl. Separa la activación del contrato privado, la consulta de preferencias y la observación de endpoints de sesión. El acceso privado se limita al getter contrastado. Las funciones de escritura y borrado quedan fuera del ejecutable.
+La prueba de concepto es un ejecutable de diagnóstico separado de AudioControl. Separa la activación del contrato privado, la consulta de preferencias y la observación de endpoints de sesión. El diagnóstico manual se limita al getter contrastado. Desde 2C.2 el mismo ejecutable ofrece un modo auxiliar independiente para solicitudes de la aplicación.
 
 ## Contratos estudiados
 
@@ -144,7 +144,7 @@ La capacidad de leer una política, la escritura experimental verificada y la ap
 
 | Candidato | Estado en 2C.3 | Comprobación física futura por categoría |
 | --- | --- | --- |
-| Chrome de escritorio | Setter y restitución confirmados por el propietario para Consola y Multimedia en 26300.10248. El modo normal sigue en lectura y la prueba explícita se conserva. | Repetir toda la matriz de persistencia sobre una asignación hecha por AudioControl, incluido reinicio y reconexión. Conservar Communications y el control independiente de Wallpaper Engine. |
+| Chrome de escritorio | Setter y restitución confirmados por el propietario para Consola y Multimedia en 26300.10248. Tras las 20 comprobaciones de 2C.3 se autorizó la orden explícita también en desarrollo ordinario. | Repetir toda la matriz de persistencia sobre una asignación hecha por AudioControl, incluido reinicio y reconexión. Conservar Communications y el control independiente de Wallpaper Engine. |
 | Steam | Consulta potencial si hay una única identidad Win32 comprobada. El chat tiene selector propio. | Separar interfaz, chat y un juego que ejecute otro proceso. Contrastar el chat con su selector en Predeterminado y conservar Communications. [Steam Voice](https://help.steampowered.com/en/faqs/view/1E45-57ED-9153-7EF4) |
 | Discord | Consulta potencial para el cliente de escritorio atribuible. Voz y vídeo tienen selector de salida propio. | Distinguir aplicación de escritorio y pestaña, y probar Predeterminado frente a dispositivo explícito de voz. Registrar si ya existe un flujo en otro rol. [Configuración de Discord](https://support.discord.com/hc/en-us/articles/360045138471-Discord-Voice-and-Video-Troubleshooting-Guide) |
 | VLC | Consulta potencial para proceso único. Los módulos de salida tienen selecciones propias. | Usar PCM compartido con dispositivo predeterminado. Comparar un flujo nuevo, pausa/reanudación y reinicio; probar por separado un dispositivo explícito de VLC. [Salida en VLC para Windows](https://docs.videolan.me/vlc-user/desktop/3.0/en/support/faq/faqwindows.html) |
@@ -162,6 +162,25 @@ Las políticas persistentes de Windows son la única fuente de verdad. AudioCont
 
 La interfaz cruza los endpoints explícitos con el inventario MMDevice. Distingue predeterminado, activo, desconectado, deshabilitado, no encontrado y estado desconocido si el inventario es incompleto. La reconexión actualiza el estado y los destinos seleccionables al llegar la notificación de Windows, sin borrar la preferencia. Una salida efectiva alternativa se muestra junto a la preferencia explícita. Un destino ausente queda fuera de las nuevas selecciones y se permite solicitar Predeterminado de forma explícita si el proceso, la capacidad y la política son verificables. [Estados de dispositivos](https://learn.microsoft.com/windows/win32/coreaudio/device-state-xxx-constants)
 
+## Consolidación 9C
+
+La auditoría reutiliza las matrices de Windows y productos anteriores y las 15 y 20 comprobaciones físicas de 2C.2 y 2C.3. No se amplía la lista de escritura. La disponibilidad de un IID, una lectura correcta o la independencia observada de Wallpaper Engine no prueban una escritura segura para otra combinación.
+
+| Caso | Decisión de 9C |
+| --- | --- |
+| Chrome Win32, Windows 11 x64 26300.10248, IID moderno | Consulta, cambio y restitución experimentales en desarrollo. La consolidación requiere regresión física final. |
+| Steam, Discord, VLC, Firefox, Edge, Wallpaper Engine y otros Win32 | Como máximo consulta condicionada a identidad única en esa revisión. Los selectores internos y procesos auxiliares requieren los ensayos individuales de la matriz de 2C.3. |
+| AUMID, MSIX, UWP y sesiones multiproceso | El diagnóstico independiente contrasta el AUMID actual y distingue el paquete del proceso reportado. Un PID reportado en una sesión compartida no identifica al propietario. Mezclador remite a Windows. |
+| 22631, 26100, 26200, otras revisiones de 26300, compilaciones posteriores o UBR desconocida | El auxiliar rechaza la petición antes de activar la factoría. La sonda manual puede detectar interfaces en x64 sin invocar sus métodos privados. Cada ABI requiere evidencia independiente. |
+
+**Identidad.** El auxiliar mantiene abierto el proceso original con consulta limitada y sincronización. Cruza su creación con la de cada sesión, la clave de instancia y la huella SHA-256 de la ruta normalizada obtenida de nuevo. La huella identifica la ruta, no acredita al proveedor ni el contenido del fichero. Se excluyen conflictos de paquete, sesión, PID, ejecutable o producto, también si un filtro del mezclador oculta otra sesión. El diagnóstico agregado evita publicar las identidades.
+
+**Escritura.** Antes se comprobaba solo el rol a punto de escribirse. Ahora se repiten el inventario, la atribución, la disponibilidad del destino explícito y la lectura de ambos roles antes de cada llamada. El segundo paso exige observar el resultado previsto del primero. El JSON exige un destino explícito, incluido el valor nulo para Predeterminado, y rechaza campos duplicados. Se omiten roles ya conformes. Un error o conflicto detiene la secuencia. Si desaparece la instancia tras el primer cambio puede quedar un solo rol aplicado. Hay que volver a consultar, sin reversión automática.
+
+**Observación.** La sonda y Mezclador distinguen desconexión, deshabilitación, ausencia declarada, falta en un inventario completo y disponibilidad desconocida. Un identificador duplicado no es seleccionable. Los predeterminados se resuelven por rol cuando son únicos. Una revisión de sesiones más reciente prevalece sobre la observación de una petición en curso. El diagnóstico de sesión no mide señal audible.
+
+**Pendiente.** La exclusión con perfiles y duplicación se limita a la instancia de AudioControl. Persisten ventanas de carrera entre lectura y escritura nativas. Los nuevos inventarios consumen parte del plazo del auxiliar. En [D1](RELEASE_VALIDATION.md) se comprobarán los tiempos, los cambios de instancia durante el traslado, la persistencia, la reconexión y la recuperación manual. Las simulaciones de 9C no amplían la evidencia física.
+
 ## Riesgos y decisión
 
-**B. Parcialmente viable.** El getter moderno funciona en una revisión física x64 para preferencias vacías y para la asignación explícita de Chrome confirmada por el usuario. Existe una alternativa pública. La restauración con el setter privado quedó verificada para Chrome en esa revisión. Quedan por validar la identidad persistente exacta, el alcance entre procesos y los casos de asignación explícita en aplicaciones empaquetadas. Una llamada contra otra ABI puede terminar el proceso. La compatibilidad técnica de un paquete y la aceptación en un canal comercial requieren verificación separada. Cada revisión del sistema puede exigir revisar el permiso de uso de la integración experimental o desactivarla. La aprobación final de 2C.3 debe depender de la matriz de persistencia y restitución de Chrome. Ampliar a otros productos o revisiones exige evidencia física independiente.
+**B. Parcialmente viable.** El getter moderno funciona en una revisión física x64 para preferencias vacías y para la asignación explícita de Chrome confirmada por el usuario. Existe una alternativa pública. La restauración con el setter privado quedó verificada para Chrome en esa revisión. Quedan por validar la identidad persistente exacta, el alcance entre procesos y los casos de asignación explícita en aplicaciones empaquetadas. Una llamada contra otra ABI puede terminar el proceso. La compatibilidad técnica de un paquete y la aceptación en un canal comercial requieren verificación separada. Cada revisión del sistema puede exigir revisar el permiso de uso de la integración experimental o desactivarla. Ampliar a otros productos o revisiones exige evidencia física independiente.
