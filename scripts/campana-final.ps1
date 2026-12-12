@@ -23,7 +23,7 @@ $cases = [ordered]@{
     'D3' = 'Recuperacion 3G-J'
     'D4' = 'Rendimiento 3G-M'
     'D5' = 'Estabilidad prolongada 3G-N'
-    'D6' = 'Microfono experimental 4A-4D'
+    'D6' = 'Microfono experimental 9D (regresion 4A-4D)'
 }
 
 if ($PSCmdlet.ParameterSetName -eq 'Muestrear') {

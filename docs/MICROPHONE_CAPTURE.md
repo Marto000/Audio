@@ -4,13 +4,13 @@ Implementación experimental y verificación simulada completadas. Por decisión
 
 ## Uso
 
-La sección **Micrófono** muestra las entradas conocidas en cualquier arranque. Seleccionar una entrada actualiza su disponibilidad. Para habilitar la orden manual de captura, arranca con:
+En desarrollo, **Profesional** y **Desarrollador** muestran el inventario de entradas. En **Básico** la sección está disponible durante la validación. Seleccionar una entrada actualiza su disponibilidad. Para habilitar la orden manual de captura, arranca con:
 
 ```powershell
 dotnet run --project AudioControl.App/AudioControl.App.csproj -c Release --no-build --no-restore -- --validate-microphone
 ```
 
-Selecciona el micrófono y pulsa **Iniciar captura**. **Detener captura** también cancela la preparación. El estado se muestra en la sección y en la barra lateral mientras se prepara, captura o libera el flujo. **Detalles profesionales** muestra contadores y código técnico. `--validate-duplication` y `--validate-microphone` son independientes y pueden combinarse. `--disable-routing` conserva su alcance sobre enrutamiento. Ningún argumento inicia audio por sí solo ni se guarda una orden de inicio.
+Selecciona el micrófono y pulsa **Iniciar captura**. **Detener captura** también cancela la preparación. El estado se muestra en la sección y en la barra lateral mientras se prepara, captura o libera el flujo. En **Desarrollador** los detalles incluyen contadores y código técnico. `--validate-duplication` y `--validate-microphone` son independientes y pueden combinarse. `--disable-routing` conserva su alcance sobre enrutamiento. Ningún argumento inicia audio por sí solo ni se guarda una orden de inicio.
 
 ## Arquitectura
 
@@ -24,6 +24,12 @@ Selecciona el micrófono y pulsa **Iniciar captura**. **Detener captura** tambi�
 WASAPI compartido, por eventos, con formato de mezcla, sin reproducción y con `NoPersist`. Se aceptan PCM16, PCM24 empaquetado, PCM32 e IEEE Float32. `WAVEFORMATEXTENSIBLE` admite subtipos PCM y Float, metadatos de bits válidos y máscara de canales coherentes (o máscara cero). En PCM se admiten de 2 bits válidos al ancho del contenedor, alineados a la izquierda según el formato extensible, incluido PCM24 en contenedor de 32 bits. Float exige 32 bits válidos. Se comprueba coherencia de alineación y tasa de bytes, mono o estéreo y 8–192 kHz. El rango permite perfiles HFP y 44,1/48 kHz sin remuestreo. Matrices con más de dos canales quedan pendientes de validar su tratamiento. Los canales se analizan todos y el RMS agrega energía por muestra, sin mezclar canales para producir audio.
 
 Un buffer administrado de un paquete, sin colas, con máximo de **32.768 tramas × 8 bytes = 256 KiB** para PCM. Windows asigna su búfer de captura y el motor valida su capacidad antes de iniciar. El límite de 256 KiB se refiere al almacenamiento administrado de PCM, sin incluir búfer de Windows, pila, objetos ni memoria de terceros. Se cuenta y omite un paquete inválido o que exceda la capacidad. Los paquetes silenciosos cuentan como ceros y los valores no finitos se tratan como cero para el análisis. El búfer se limpia tras consumir los bytes y de nuevo al terminar. El indicador de saturación es detección digital a escala completa, no diagnóstico sobre un previo analógico.
+
+### Cambios de captura en 9D
+
+El trabajador contrasta las posiciones de trama de paquetes consecutivos del mismo flujo. Un salto o la marca de discontinuidad de WASAPI reinician la cadena una sola vez por paquete. Si la marca temporal es inválida, se cuenta el error y se descarta la referencia de posición hasta la siguiente válida. Estas observaciones no estiman automáticamente las tramas perdidas.
+
+Se comprueban estado y formato también al drenar paquetes continuos. Los paquetes malformados no renuevan el plazo del supervisor y se borra el búfer completo. Ante baja confirmada o identidad duplicada de la entrada seleccionada, la vista solicita parada. Una ausencia en un inventario parcial no se interpreta por sí sola como desconexión. El trabajador sigue comprobando directamente el dispositivo. Una reconexión requiere otra orden manual. Al cerrar se espera la liberación del flujo, el mutex y el trabajador y se detiene el temporizador de la vista.
 
 ## Estados, recuperación y privacidad
 
@@ -72,5 +78,7 @@ Protocolo conservado para la campaña final. Las comprobaciones físicas de esta
 3. Con una señal local controlada, activar cada efecto, mover los ajustes, combinar etapas y restablecer. Comparar solo medidores y estados, incluidos atenuación de un ruido estable, respuesta a ráfagas, techo digital y ausencia de amplificación de silencio. Reservar la escucha comparativa para un mecanismo autorizado posteriormente.
 4. Durante la sesión, comprobar parada, desconexión y reconexión, suspensión y reanudación, cierre durante preparación o captura y exclusión entre dos instancias. Verificar que reanudar, reconectar o seleccionar no reinicia. Si ya hay una restricción de privacidad o dispositivo deshabilitado, registrar la respuesta sin alterar Windows.
 5. Con una aplicación que ya use el micrófono, comprobar coexistencia. En un ensayo de duplicación autorizado, verificar parada independiente con los dos parámetros de validación. Comprobar liberación, ausencia de reproducción, grabaciones o medidas persistidas, y observar recursos y discontinuidades durante captura repetida. Registrar solo agregados.
+6. **Regresión 9D.** En Básico comprobar la parada en Ultracompacto y el restablecimiento. En Profesional comparar paso directo y filtro paso alto, variar mantenimiento y profundidad de puerta, observar la ganancia automática en pausas y probar los techos base y ajustable. En Desarrollador registrar ventanas de cálculo, capacidad, descartes, discontinuidades y marcas inválidas. Usar ambos idiomas. Un cambio de formato autorizado debe terminar la captura y permitir un nuevo inicio manual.
+7. Guardar y cargar solo efectos en un perfil de prueba. Verificar que esas operaciones no actúan sobre niveles, silencios o roles de Windows. Comprobar que actualizar el perfil conserva sus efectos, que el atajo de dispositivos no los carga y que al reabrir la aplicación no se aplican. Quitar el ajuste de prueba. Confirmar que la edición pública oculta la captura y los controles experimentales de perfiles aun con los argumentos de validación.
 
 Los pendientes G, J, M y N del bloque 3 permanecen abiertos. [Procesamiento y límites de 4B–4D](MICROPHONE_PROCESSING.md)

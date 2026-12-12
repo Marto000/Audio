@@ -13,6 +13,7 @@ internal sealed class ProfileViewModel : INotifyPropertyChanged
     private readonly Dictionary<Guid, ProfileShortcut> registered = [];
     private readonly CancellationTokenSource lifetime = new();
     private readonly UiCommand[] commands;
+    private readonly MicrophoneViewModel? microphone;
     private IProfileShortcuts? shortcuts;
     private AudioDeviceSnapshot? snapshot;
     private AudioProfile? selected;
@@ -21,8 +22,9 @@ internal sealed class ProfileViewModel : INotifyPropertyChanged
     private Task? pending;
 
     public ProfileViewModel(AudioProfile[]? profiles, AudioProfileService service, Func<AudioProfile[], bool> save,
-        Func<string, string> translate)
+        Func<string, string> translate, MicrophoneViewModel? microphone = null)
     {
+        this.microphone = microphone;
         this.service = service;
         this.save = save;
         this.translate = translate;
@@ -33,7 +35,20 @@ internal sealed class ProfileViewModel : INotifyPropertyChanged
         Remove = new UiCommand(Delete, () => !Busy && Selected is not null);
         Apply = new UiCommand(() => StartApply(Selected!.Id), () => !Busy && !routingBusy && snapshot is not null && CompatibleSelection);
         SaveShortcut = new UiCommand(AssignShortcut, () => !Busy && shortcuts is not null && CompatibleSelection);
-        commands = [Capture, Update, Remove, Apply, SaveShortcut];
+        SaveProcessing = new UiCommand(() => SaveEffects(microphone!.Settings), () => CanEditProcessing);
+        ClearProcessing = new UiCommand(() => SaveEffects(null), () => CanEditProcessing && Selected?.Microphone is not null);
+        LoadProcessing = new UiCommand(() =>
+        {
+            microphone!.LoadProcessing(Selected!.Microphone!);
+            SetStatus("MicrophoneProfileLoaded");
+        }, () => CanEditProcessing && Selected?.Microphone is not null);
+        commands = [Capture, Update, Remove, Apply, SaveShortcut, SaveProcessing, LoadProcessing, ClearProcessing];
+        if (microphone is not null)
+            microphone.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(microphone.CanProcess))
+                    Refresh();
+            };
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -43,6 +58,25 @@ internal sealed class ProfileViewModel : INotifyPropertyChanged
     public UiCommand Remove { get; }
     public UiCommand Apply { get; }
     public UiCommand SaveShortcut { get; }
+    public UiCommand SaveProcessing { get; }
+    public UiCommand LoadProcessing { get; }
+    public UiCommand ClearProcessing { get; }
+    public bool ShowProcessing => microphone?.CanProcess == true;
+    private bool CanEditProcessing => ShowProcessing && !Busy && CompatibleSelection;
+    public string ProcessingHint => translate("MicrophoneProfileHint");
+    public string SaveProcessingLabel => translate("MicrophoneProfileSave");
+    public string LoadProcessingLabel => translate("MicrophoneProfileLoad");
+    public string ClearProcessingLabel => translate("MicrophoneProfileClear");
+
+    private void SaveEffects(MicrophoneProcessingSettings? settings)
+    {
+        var draft = (Name, Shortcut, IncludeRoles);
+        if (!Persist(Selected! with { Microphone = settings?.Normalize() }))
+            return;
+        (Name, Shortcut, IncludeRoles) = draft;
+        SetStatus(settings is null ? "MicrophoneProfileRemoved" : "MicrophoneProfileSaved");
+    }
+
     public string Name { get; set; } = "";
     public string Shortcut { get; set; } = "";
     public bool IncludeRoles { get; set; }
@@ -175,7 +209,10 @@ internal sealed class ProfileViewModel : INotifyPropertyChanged
                 IncludeRoles ? device.DefaultRoles : AudioDeviceRoles.None))
             .Where(endpoint => endpoint.VolumePercent.HasValue || endpoint.IsMuted.HasValue || endpoint.Roles != AudioDeviceRoles.None)
             .ToArray();
-        var profile = new AudioProfile(existing?.Id ?? Guid.NewGuid(), name, endpoints, existing?.Shortcut);
+        var profile = new AudioProfile(existing?.Id ?? Guid.NewGuid(), name, endpoints, existing?.Shortcut)
+        {
+            Microphone = existing?.Microphone
+        };
         if (snapshot.Issues.HasFlag(AudioReadIssues.Unavailable) || !AudioProfileService.IsCompatible(profile))
         {
             SetStatus("ProfileNoDevices");

@@ -55,7 +55,7 @@ internal sealed partial class ShellViewModel : INotifyPropertyChanged
         AudioDevices.SnapshotChanged += Microphone.SetEndpoints;
         void SyncToolNavigation(object? sender, PropertyChangedEventArgs args)
         {
-            if (args.PropertyName == nameof(Microphone.ShowActivity))
+            if (args.PropertyName is nameof(Microphone.ShowActivity) or nameof(Microphone.ValidationEnabled))
                 PropertyChanged?.Invoke(this, new(nameof(ShowAdvancedTools)));
             if (args.PropertyName == nameof(Duplication.IsActive))
                 PropertyChanged?.Invoke(this, new(nameof(ShowDuplicationActivity)));
@@ -74,7 +74,7 @@ internal sealed partial class ShellViewModel : INotifyPropertyChanged
             Navigate(Screen.Profiles);
         });
         Profiles = new ProfileViewModel(preferences.Profiles, new AudioProfileService(control, defaultControl, report, volumePolicy: ReadPolicy),
-            entries => Save(preferences with { Profiles = entries }), Translate);
+            entries => Save(preferences with { Profiles = entries }), Translate, ShowExperimentalTools ? Microphone : null);
         AudioDevices.SnapshotChanged += Profiles.SetSnapshot;
         if (routing is not null)
         {
@@ -143,7 +143,7 @@ internal sealed partial class ShellViewModel : INotifyPropertyChanged
     public string ProfileEditorLabel => Translate("ShellProfileEditor");
     public string RecoveryHint => Translate("ShellRecovery");
     public string DiagnosticsLabel => Translate("DiagnosticsLabel");
-    public bool ShowAdvancedTools => ShowExperimentalTools && (Professional || Microphone.ShowActivity);
+    public bool ShowAdvancedTools => ShowExperimentalTools && (Professional || Microphone.ValidationEnabled || Microphone.ShowActivity);
     public bool ShowDuplicationTool => ShowExperimentalTools && (Professional || Duplication.ValidationEnabled);
     public bool ShowDuplicationActivity => ShowExperimentalTools && Duplication.IsActive;
     public ICommand ClearSearch { get; }

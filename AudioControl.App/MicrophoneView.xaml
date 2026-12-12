@@ -16,13 +16,15 @@
                 <TextBlock Text="{Binding Availability}" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0"
                            TextWrapping="Wrap" />
                 <TextBlock Visibility="{Binding DataContext.Developer, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ShowParameters}}" Text="{Binding Format}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
-                <StackPanel Orientation="Horizontal" Margin="0,12,0,6">
+                <WrapPanel Margin="0,12,0,6">
                     <Button Content="{Binding StartLabel}" Command="{Binding Start}" Margin="0,0,8,0"
                             FocusVisualStyle="{DynamicResource KeyboardFocus}" />
                     <Button Content="{Binding StopLabel}" Command="{Binding Stop}" FocusVisualStyle="{DynamicResource KeyboardFocus}" />
-                </StackPanel>
+                </WrapPanel>
                 <TextBlock Text="{Binding Status}" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold"
                            AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Scope}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Recovery}" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding Guidance}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding Error}" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"
                            AutomationProperties.LiveSetting="Polite" />
@@ -37,6 +39,8 @@
                 <TextBlock Visibility="{Binding DataContext.Developer, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ShowParameters}}" Text="{Binding Levels}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding Saturation}" Foreground="{DynamicResource AccentBrush}"
                            AutomationProperties.LiveSetting="Polite" />
+                <TextBlock Text="{Binding ProcessingStatus}" Foreground="{DynamicResource MutedBrush}"
+                           TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                 <TextBlock Text="{Binding OutputLabel}" Margin="0,10,0,4" />
                 <ProgressBar Maximum="1" Value="{Binding OutputPeak, Mode=OneWay}" Height="12"
                              Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource BackgroundBrush}"
@@ -49,16 +53,23 @@
         </Border>
         <Border Style="{DynamicResource CardStyle}">
             <StackPanel>
-                <Expander Header="{Binding EffectsLabel}" IsEnabled="{Binding CanProcess}" Margin="0,16,0,0"
+                <Button Content="{Binding ResetEffectsLabel}" Command="{Binding ResetEffects}" HorizontalAlignment="Left"
+                        Visibility="{Binding CanProcess, Converter={StaticResource ShowParameters}}"
+                        FocusVisualStyle="{DynamicResource KeyboardFocus}" />
+                <Expander x:Name="AdvancedEffects" Header="{Binding EffectsLabel}" IsEnabled="{Binding CanProcess}" Margin="0,12,0,0"
+                          Visibility="{Binding DataContext.Professional, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ShowParameters}}"
+                          FocusVisualStyle="{DynamicResource KeyboardFocus}"
                           Foreground="{DynamicResource TextBrush}">
                     <StackPanel>
                         <ItemsControl ItemsSource="{Binding Effects}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel Margin="0,10,0,10">
-                                        <CheckBox Content="{Binding Label}" IsChecked="{Binding Enabled}"
+                                        <CheckBox IsChecked="{Binding Enabled}" AutomationProperties.Name="{Binding Label}"
                                                   Foreground="{DynamicResource TextBrush}"
-                                                  FocusVisualStyle="{DynamicResource KeyboardFocus}" />
+                                                  FocusVisualStyle="{DynamicResource KeyboardFocus}">
+                                            <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+                                        </CheckBox>
                                         <ItemsControl ItemsSource="{Binding Parameters}" Margin="12,3,0,0"
                                                       Visibility="{Binding ShowParameters, Converter={StaticResource ShowParameters}}">
                                             <ItemsControl.ItemTemplate>
@@ -69,7 +80,7 @@
                                                                        Foreground="{DynamicResource MutedBrush}" />
                                                             <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
                                                         </DockPanel>
-                                                        <Slider Value="{Binding Value}" Minimum="{Binding Minimum}" Maximum="{Binding Maximum}"
+                                                        <Slider Minimum="{Binding Minimum}" Maximum="{Binding Maximum}" Value="{Binding Value, Mode=TwoWay}"
                                                                 TickFrequency="{Binding Step}" SmallChange="{Binding Step}" IsSnapToTickEnabled="True"
                                                                 AutomationProperties.Name="{Binding Label}"
                                                                 FocusVisualStyle="{DynamicResource KeyboardFocus}" />
@@ -81,11 +92,9 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <Button Content="{Binding ResetEffectsLabel}" Command="{Binding ResetEffects}" HorizontalAlignment="Left"
-                                FocusVisualStyle="{DynamicResource KeyboardFocus}" />
                     </StackPanel>
                 </Expander>
-                <Expander Visibility="{Binding DataContext.Developer, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ShowParameters}}" FocusVisualStyle="{DynamicResource KeyboardFocus}" Header="{Binding DetailsLabel}" Foreground="{DynamicResource TextBrush}" Margin="0,16,0,0">
+                <Expander x:Name="TechnicalDetails" Visibility="{Binding DataContext.Developer, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ShowParameters}}" FocusVisualStyle="{DynamicResource KeyboardFocus}" Header="{Binding DetailsLabel}" Foreground="{DynamicResource TextBrush}" Margin="0,16,0,0">
                     <TextBlock Text="{Binding Details}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
                 </Expander>
             </StackPanel>

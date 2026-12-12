@@ -1,17 +1,23 @@
+using System.Runtime.CompilerServices;
 using AudioControl.Core;
 
 namespace AudioControl.Audio;
 
 // Owned by one capture worker. Samples are borrowed for one frame and never retained here.
-internal sealed class MicrophoneProcessingChain(int sampleRate, int channels)
+internal sealed class MicrophoneProcessingChain(int sampleRate, int channels, IMicrophoneActivityEstimator? estimator = null)
 {
+    private readonly MicrophoneHighPass highPass = new(sampleRate);
     private readonly MicrophoneNoiseReduction noise = new(sampleRate, channels);
-    private readonly MicrophoneActivity activity = new(sampleRate);
+    private readonly MicrophoneActivity activity = new(sampleRate, estimator);
     private readonly MicrophoneDynamics dynamics = new(sampleRate);
+    private bool effectsEnabled;
+    private bool activityEnabled;
     private MicrophoneProcessingSettings settings = MicrophoneProcessingSettings.Default;
 
     public bool ActivityDetected => settings.HasActivity && activity.Active;
     public double ReductionGain => dynamics.ReductionGain;
+    public double GateGain => activity.GateGain;
+    public double AutomaticGain => dynamics.AutomaticGain;
 
     public void Configure(MicrophoneProcessingSettings next)
     {
@@ -22,25 +28,91 @@ internal sealed class MicrophoneProcessingChain(int sampleRate, int channels)
             Reset();
         else if (settings.HasActivity && !next.HasActivity && activity.GateSettled)
             activity.Reset();
-        activity.Configure(next.ActivityThresholdDb, next.GateEnabled);
+        highPass.Configure(next.HighPassEnabled, next.HighPassHz);
+        activity.Configure(next.ActivityThresholdDb, next.GateEnabled, next.GateDepthDb, next.GateHoldMs);
         dynamics.Configure(next);
+        effectsEnabled = next.HasEffects;
+        activityEnabled = next.HasActivity;
         settings = next;
     }
 
     public void Reset()
     {
+        highPass.Reset();
         noise.Reset();
         activity.Reset();
         dynamics.Reset();
     }
 
+    // WASAPI silence must not replay samples from the filter memories. Keep envelope timing.
+    public void ClearSamples()
+    {
+        highPass.ClearSamples();
+        noise.ClearSamples();
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Process(Span<double> frame)
     {
+        if (settings.HighPassEnabled || !highPass.Bypassed)
+            highPass.Process(frame);
         if (settings.NoiseReductionEnabled || !noise.IsBypassed)
             noise.Process(frame, settings.NoiseReductionEnabled ? settings.NoiseIntensity : 0, smoothBypass: true);
-        if (settings.HasActivity || !activity.GateSettled)
+        if (activityEnabled || !activity.GateSettled)
             activity.Process(frame);
-        if (settings.HasDynamics || !dynamics.DynamicsSettled)
-            dynamics.Process(frame);
+        if (effectsEnabled)
+            dynamics.Process(frame, !settings.GateEnabled || activity.Active);
+    }
+}
+
+// One-pole, unity gain at Nyquist. The two integrators never mix channels.
+internal sealed class MicrophoneHighPass(int sampleRate)
+{
+    private readonly double smoothing = 1 - Math.Exp(-1d / (sampleRate * 0.008));
+    private double coefficient, target, mix, wet;
+    private double left, right;
+
+    public bool Bypassed => mix == 0;
+
+    public void Configure(bool enabled, double cutoff)
+    {
+        var g = Math.Tan(Math.PI * cutoff / sampleRate);
+        target = g / (1 + g);
+        if (Bypassed)
+            coefficient = target;
+        wet = enabled ? 1 : 0;
+    }
+
+    public void ClearSamples() => left = right = 0;
+
+    public void Reset()
+    {
+        ClearSamples();
+        coefficient = target;
+        mix = 0;
+    }
+
+    public void Process(Span<double> frame)
+    {
+        coefficient += smoothing * (target - coefficient);
+        mix += smoothing * (wet - mix);
+        if (wet == 0 && mix < 1e-6)
+        {
+            Reset();
+            return;
+        }
+        frame[0] = Filter(frame[0], ref left);
+        if (frame.Length == 2)
+            frame[1] = Filter(frame[1], ref right);
+    }
+
+    private double Filter(double sample, ref double state)
+    {
+        var delta = coefficient * (sample - state);
+        var low = state + delta;
+        state = low + delta;
+        if (Math.Abs(state) < 1e-16)
+            state = 0;
+        return sample - mix * low;
     }
 }

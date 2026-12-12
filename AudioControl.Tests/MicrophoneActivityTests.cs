@@ -126,12 +126,31 @@ public sealed class MicrophoneActivityTests
         Assert.True(activity.GateSettled);
     }
 
+    [Fact]
+    public void ProcessingChainForwardsSettingsAndResetsToTheSelectedEstimator()
+    {
+        var estimator = new StubEstimator { Decision = true };
+        var chain = new MicrophoneProcessingChain(Rate, 1, estimator);
+        chain.Configure(new() { GateEnabled = true, GateHoldMs = 225, ActivityThresholdDb = -41 });
+        Assert.Equal(225, estimator.Hold);
+        Assert.Equal(-41, estimator.Threshold);
+        Assert.False(estimator.Decision);
+        estimator.Decision = true;
+        Span<double> frame = stackalloc double[] { 0.1 };
+        chain.Process(frame);
+        Assert.True(chain.ActivityDetected);
+        chain.Reset();
+        Assert.False(chain.ActivityDetected);
+        Assert.Equal(2, estimator.Resets);
+    }
+
     private sealed class StubEstimator : IMicrophoneActivityEstimator
     {
         public double Threshold { get; private set; }
         public bool Decision { get; set; }
         public int Resets { get; private set; }
-        public void Configure(double thresholdDb) => Threshold = thresholdDb;
+        public double Hold { get; private set; }
+        public void Configure(double thresholdDb, double holdMs) => (Threshold, Hold) = (thresholdDb, holdMs);
         public void Reset() { Resets++; Decision = false; }
         public bool Detect(ReadOnlySpan<double> frame) => Decision;
     }

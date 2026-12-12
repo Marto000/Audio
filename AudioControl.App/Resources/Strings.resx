@@ -284,10 +284,28 @@ Máximo declarado WASAPI {9} · Procesamiento PCM, últimos bloques {10:F3} ms</
   <data name="DuplicationFailureAccessDenied" xml:space="preserve"><value>Windows denegó el acceso al origen o al destino.</value></data>
   <data name="DuplicationFailureSystemSuspended" xml:space="preserve"><value>La sesión de audio se interrumpió por la suspensión del equipo.</value></data>
   <data name="DuplicationFailureClosed" xml:space="preserve"><value>AudioControl se está cerrando.</value></data>
+  <data name="MicrophoneHighPass" xml:space="preserve"><value>Filtro paso alto</value></data>
+  <data name="MicrophoneCutoff" xml:space="preserve"><value>Frecuencia de corte</value></data>
+  <data name="MicrophoneHz" xml:space="preserve"><value>{0:F0} Hz</value></data>
+  <data name="MicrophoneGateDepth" xml:space="preserve"><value>Atenuación al cerrar</value></data>
+  <data name="MicrophoneAttenuation" xml:space="preserve"><value>{0:F0} dB</value></data>
+  <data name="MicrophoneGateHold" xml:space="preserve"><value>Tiempo de mantenimiento</value></data>
+  <data name="MicrophoneScope" xml:space="preserve"><value>Medición local sin grabación ni escucha. El audio procesado solo está disponible dentro de AudioControl.</value></data>
+  <data name="MicrophoneRecovery" xml:space="preserve"><value>Comprueba la entrada y el formato. Una vez liberado el micrófono, selecciónalo y vuelve a iniciar manualmente.</value></data>
+  <data name="MicrophoneBypass" xml:space="preserve"><value>Sin efectos · la salida conserva la señal original.</value></data>
+  <data name="MicrophoneProcessingActive" xml:space="preserve"><value>Efectos configurados · protección de picos por muestra.</value></data>
+  <data name="MicrophoneTiming" xml:space="preserve"><value>Ventana de audio {0:F1} ms · cálculo máximo por paquete {1:F3} ms · capacidad {2:F1} ms&#10;Muestras no finitas {3} · marcas de tiempo inválidas {4}&#10;Atenuación de puerta {5:F1} dB · ganancia automática {6:+0.0;-0.0;0.0} dB</value></data>
+  <data name="MicrophoneProfileHint" xml:space="preserve"><value>Efectos de micrófono del perfil seleccionado. Solo se cargan con este botón. No inician la captura ni cambian los dispositivos.</value></data>
+  <data name="MicrophoneProfileSave" xml:space="preserve"><value>Guardar efectos en el perfil</value></data>
+  <data name="MicrophoneProfileLoad" xml:space="preserve"><value>Cargar efectos</value></data>
+  <data name="MicrophoneProfileClear" xml:space="preserve"><value>Quitar efectos del perfil</value></data>
+  <data name="MicrophoneProfileLoaded" xml:space="preserve"><value>Efectos cargados en el procesador local.</value></data>
+  <data name="MicrophoneProfileSaved" xml:space="preserve"><value>Efectos guardados en el perfil.</value></data>
+  <data name="MicrophoneProfileRemoved" xml:space="preserve"><value>Efectos quitados del perfil.</value></data>
   <data name="MicrophoneSelector" xml:space="preserve"><value>Micrófono de captura</value></data>
   <data name="MicrophoneStart" xml:space="preserve"><value>Iniciar captura</value></data>
   <data name="MicrophoneStop" xml:space="preserve"><value>Detener captura</value></data>
-  <data name="MicrophoneLevel" xml:space="preserve"><value>Entrada del micrófono</value></data>
+  <data name="MicrophoneLevel" xml:space="preserve"><value>Entrada original</value></data>
   <data name="MicrophoneInventoryUnavailable" xml:space="preserve"><value>Inventario de micrófonos no disponible.</value></data>
   <data name="MicrophoneSelect" xml:space="preserve"><value>Selecciona un micrófono.</value></data>
   <data name="MicrophoneUnnamed" xml:space="preserve"><value>Micrófono sin nombre</value></data>
@@ -326,7 +344,7 @@ Estado técnico {7} · 0x{8:X8}</value></data>
   <data name="MicrophoneErrorPowerNotificationsUnavailable" xml:space="preserve"><value>La captura está deshabilitada porque Windows no ofrece notificaciones de suspensión.</value></data>
   <data name="MicrophoneEffects" xml:space="preserve"><value>Procesamiento experimental</value></data>
   <data name="MicrophoneResetEffects" xml:space="preserve"><value>Restablecer efectos</value></data>
-  <data name="MicrophoneOutputLevel" xml:space="preserve"><value>Salida procesada</value></data>
+  <data name="MicrophoneOutputLevel" xml:space="preserve"><value>Salida procesada interna</value></data>
   <data name="MicrophoneActivityDetected" xml:space="preserve"><value>Actividad estimada por nivel</value></data>
   <data name="MicrophoneActivityQuiet" xml:space="preserve"><value>Sin actividad estimada</value></data>
   <data name="MicrophoneReduction" xml:space="preserve"><value>Reducción de ganancia · {0:F1} dB</value></data>
@@ -339,7 +357,7 @@ Estado técnico {7} · 0x{8:X8}</value></data>
   <data name="MicrophoneThreshold" xml:space="preserve"><value>Umbral</value></data>
   <data name="MicrophoneDbfs" xml:space="preserve"><value>{0:F1} dBFS</value></data>
   <data name="MicrophoneDb" xml:space="preserve"><value>{0:+0.0;-0.0;0.0} dB</value></data>
-  <data name="MicrophoneManualGain" xml:space="preserve"><value>Ganancia manual</value></data>
+  <data name="MicrophoneManualGain" xml:space="preserve"><value>Ganancia manual interna</value></data>
   <data name="MicrophoneGain" xml:space="preserve"><value>Ganancia</value></data>
   <data name="MicrophoneAutoGain" xml:space="preserve"><value>Ganancia automática</value></data>
   <data name="MicrophoneTarget" xml:space="preserve"><value>Nivel objetivo</value></data>
@@ -349,7 +367,7 @@ Estado técnico {7} · 0x{8:X8}</value></data>
   <data name="MicrophoneAttack" xml:space="preserve"><value>Ataque</value></data>
   <data name="MicrophoneRelease" xml:space="preserve"><value>Liberación</value></data>
   <data name="MicrophoneMs" xml:space="preserve"><value>{0:F0} ms</value></data>
-  <data name="MicrophoneLimiter" xml:space="preserve"><value>Limitador digital</value></data>
+  <data name="MicrophoneLimiter" xml:space="preserve"><value>Limitador · ajustar techo (protección base −0,1 dBFS)</value></data>
   <data name="MicrophoneCeiling" xml:space="preserve"><value>Techo por muestra</value></data>
   <data name="Profiles" xml:space="preserve"><value>Perfiles</value></data>
   <data name="ProfilesDescription" xml:space="preserve"><value>Guarda y aplica niveles y silencios de tus dispositivos. Puedes incluir los dispositivos predeterminados en las opciones.</value></data>

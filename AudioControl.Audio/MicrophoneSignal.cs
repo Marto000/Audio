@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using AudioControl.Core;
@@ -5,7 +6,7 @@ using AudioControl.Core;
 namespace AudioControl.Audio;
 
 internal readonly record struct MicrophonePacket(int Frames, int Bytes, bool Silent = false,
-    bool Discontinuity = false, int Occupied = 0);
+    bool Discontinuity = false, int Occupied = 0, bool TimestampError = false);
 
 internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity)
 {
@@ -16,6 +17,9 @@ internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity)
     private long samples;
     private int occupied;
     private double processingMilliseconds;
+    private double maxPacketMilliseconds;
+    private long sanitizedSamples;
+    private long timestampErrors;
     private bool activityEvaluated;
     private bool activityDetected;
     private double reductionGain = 1;
@@ -24,6 +28,9 @@ internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity)
     public long Dropped { get; private set; }
     public long Discontinuities { get; private set; }
 
+    public void Clear() => chain.Reset();
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Measure(ReadOnlySpan<byte> buffer, MicrophonePacket packet, MicrophoneProcessingSettings? settings = null)
     {
         if (packet.Frames <= 0)
@@ -32,6 +39,8 @@ internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity)
         settings ??= MicrophoneProcessingSettings.Default;
         var start = Stopwatch.GetTimestamp();
         Received += packet.Frames;
+        if (packet.TimestampError)
+            timestampErrors++;
         if (packet.Discontinuity)
         {
             Discontinuities++;
@@ -64,11 +73,16 @@ internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity)
 
         activityDetected = chain.ActivityDetected;
         samples += (long)packet.Frames * format.Channels;
-        processingMilliseconds += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        var duration = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        processingMilliseconds += duration;
+        maxPacketMilliseconds = Math.Max(maxPacketMilliseconds, duration);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void MeasureProcessed(ReadOnlySpan<byte> buffer, MicrophonePacket packet, bool effectsEnabled)
     {
+        if (packet.Silent)
+            chain.ClearSamples();
         Span<double> frame = stackalloc double[2];
         frame = frame[..format.Channels];
         var stride = format.Bits / 8;
@@ -85,6 +99,17 @@ internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity)
                 input.Add(value, positiveFullScale);
             }
 
+            // Keep malformed finite Float32 peaks out of long-lived filter state.
+            // Retain original metering and stereo balance, even outside nominal full scale.
+            if (effectsEnabled && format.Float)
+            {
+                var magnitude = frame.Length == 1 ? Math.Abs(frame[0]) : Math.Max(Math.Abs(frame[0]), Math.Abs(frame[1]));
+                if (magnitude > 4)
+                {
+                    for (var channel = 0; channel < frame.Length; channel++)
+                        frame[channel] *= 4 / magnitude;
+                }
+            }
             chain.Process(frame);
             reductionGain = Math.Min(reductionGain, chain.ReductionGain);
             foreach (var value in frame)
@@ -104,7 +129,10 @@ internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity)
         if (format.Float)
         {
             var value = BinaryPrimitives.ReadSingleLittleEndian(sample);
-            return float.IsFinite(value) ? value : 0;
+            if (float.IsFinite(value))
+                return value;
+            sanitizedSamples++;
+            return 0;
         }
 
         int valueInContainer = format.Bits switch
@@ -124,11 +152,18 @@ internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity)
             Elapsed = elapsed, Rms = input.Rms(samples), Peak = input.Peak, Clipped = input.Clipped,
             Received = Received, Dropped = Dropped, Discontinuities = Discontinuities,
             Occupied = occupied, Capacity = capacity, ProcessingMilliseconds = processingMilliseconds,
+            WindowAudioMilliseconds = samples * 1000d / (format.Channels * format.SampleRate),
+            MaxPacketMilliseconds = maxPacketMilliseconds, SanitizedSamples = sanitizedSamples,
+            TimestampErrors = timestampErrors,
             Processing = new(output.Rms(samples), output.Peak, output.Clipped, activityEvaluated,
                 activityDetected, reductionGain < 1 ? -20 * Math.Log10(reductionGain) : 0)
+            {
+                AutomaticGainDb = 20 * Math.Log10(chain.AutomaticGain),
+                GateReductionDb = chain.GateGain < 1 ? -20 * Math.Log10(chain.GateGain) : 0
+            }
         };
         input = output = default;
-        processingMilliseconds = 0;
+        maxPacketMilliseconds = processingMilliseconds = 0;
         reductionGain = 1;
         samples = occupied = 0;
         return result;

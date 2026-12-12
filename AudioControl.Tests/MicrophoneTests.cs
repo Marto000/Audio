@@ -393,6 +393,80 @@ public sealed class MicrophoneTests(ITestOutputHelper output)
             $"2.400.000 tramas, pico de ocupación {frames}/{frames}, 0 descartes, máximo por lote de 1.000 paquetes {maxMilliseconds:F3} ms"));
     }
 
+    [Fact]
+    public void CaptureClockDistinguishesRealGapsFromInvalidPositions()
+    {
+        var clock = new MicrophoneContinuity();
+        Assert.False(clock.Observe(2500, 480, false));
+        Assert.False(clock.Observe(2980, 240, false));
+        Assert.True(clock.Observe(3300, 480, false));
+        Assert.True(clock.Observe(0, 480, false));
+        Assert.False(clock.Observe(3570, 480, true));
+        Assert.False(clock.Observe(5000, 480, false));
+        Assert.False(clock.Observe(ulong.MaxValue, 480, false));
+        Assert.False(clock.Observe(500, 480, false));
+    }
+
+    [Theory]
+    [InlineData(AudioDeviceState.Disconnected)]
+    [InlineData(AudioDeviceState.Disabled)]
+    [InlineData(AudioDeviceState.NotPresent)]
+    [InlineData(null)]
+    public Task DeviceLossReleasesAndReconnectionNeverReopens(AudioDeviceState? state) =>
+        AudioEndpointViewModelTests.OnDispatcher(async dispatcher =>
+        {
+            var backend = new Backend();
+            var engine = new MicrophoneEngine(true, backend);
+            var view = new MicrophoneViewModel(engine, key => key, dispatcher);
+            var mic = new AudioDevice("mic", "Input", AudioDirection.Input, AudioDeviceState.Active, 0, null, null);
+            try
+            {
+                view.SetEndpoints(new([mic, mic with { Id = "MIC" }]));
+                view.Selected = Assert.Single(view.Endpoints);
+                Assert.False(view.Start.CanExecute(null));
+                view.SetEndpoints(new([mic]));
+                view.Start.Execute(null);
+                await WaitFor(() => engine.Snapshot.State == MicrophoneState.Capturing);
+                view.SetEndpoints(new([], AudioReadIssues.PartialData));
+                Assert.Equal(MicrophoneState.Capturing, engine.Snapshot.State);
+                view.SetEndpoints(new(state is null ? [] : [mic with { State = state.Value }]));
+                await WaitFor(() => !engine.Snapshot.ResourcesInUse);
+                view.Refresh();
+                Assert.Equal("MicrophoneRecovery", view.Recovery);
+                Assert.Equal(1, backend.Releases);
+                Assert.Equal(1, backend.LeaseReleases);
+                view.SetEndpoints(new([mic]));
+                Assert.Equal(1, backend.Opens);
+                view.Selected = Assert.Single(view.Endpoints);
+                view.Start.Execute(null);
+                await WaitFor(() => engine.Snapshot.State == MicrophoneState.Capturing);
+            }
+            finally { await view.CloseAsync().WaitAsync(Timeout); }
+            Assert.Equal(2, backend.Releases);
+            Assert.Equal(2, backend.LeaseReleases);
+            Assert.False(view.Start.CanExecute(null));
+            Assert.False(view.ShowActivity);
+        });
+
+    [Fact]
+    public async Task RepeatedMalformedPacketsCannotKeepCaptureAliveAndBuffersAreErased()
+    {
+        var backend = new Backend { Malformed = true };
+        var engine = new MicrophoneEngine(true, backend, TimeSpan.FromMilliseconds(250));
+        try
+        {
+            Assert.True(engine.Start("test"));
+            await WaitFor(() => engine.Snapshot.State == MicrophoneState.Error);
+            Assert.Equal(MicrophoneError.TimedOut, engine.Snapshot.Error);
+            Assert.True(engine.Snapshot.Dropped > 0);
+            Assert.Equal(1, backend.LeaseReleases);
+            Assert.Equal(1, backend.Releases);
+            Assert.NotNull(backend.LastBuffer);
+            Assert.All(backend.LastBuffer, value => Assert.Equal(0, value));
+        }
+        finally { await engine.CloseAsync().WaitAsync(Timeout); }
+    }
+
     private static async Task WaitFor(Func<bool> condition)
     {
         var start = Stopwatch.GetTimestamp();
@@ -426,6 +500,8 @@ public sealed class MicrophoneTests(ITestOutputHelper output)
     private sealed class Backend : IMicrophoneBackend
     {
         public int Opens, Starts, Reads, Releases, LeaseReleases;
+        public bool Malformed { get; init; }
+        public byte[]? LastBuffer;
         public bool UseWindowsLease { get; init; }
         public bool FailRead { get; set; }
         public MicrophoneError Failure { get; set; }
@@ -467,7 +543,8 @@ public sealed class MicrophoneTests(ITestOutputHelper output)
                 hasPacket = false;
                 BinaryPrimitives.WriteInt16LittleEndian(buffer, 16384);
                 Interlocked.Increment(ref owner.Reads);
-                return new(1, 2, Occupied: 1);
+                owner.LastBuffer = buffer;
+                return new(1, owner.Malformed ? 1 : 2, Occupied: 1);
             }
             public void Dispose()
             {

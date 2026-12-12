@@ -256,6 +256,178 @@ public sealed class MicrophoneProcessingTests(ITestOutputHelper output)
             $"Residente {resident / 1048576d:F2}->{process.WorkingSet64 / 1048576d:F2} MiB, privada {privateMemory / 1048576d:F2}->{process.PrivateMemorySize64 / 1048576d:F2} MiB"));
     }
 
+    [Theory]
+    [InlineData(8000)]
+    [InlineData(44100)]
+    [InlineData(48000)]
+    [InlineData(192000)]
+    public void HighPassRejectsDcAndRumbleWithoutMixingChannels(int rate)
+    {
+        var chain = new MicrophoneProcessingChain(rate, 2);
+        chain.Configure(new() { HighPassEnabled = true, HighPassHz = 100 });
+        Span<double> frame = stackalloc double[2];
+        double lowPower = 0, highPower = 0;
+        for (var index = 0; index < rate; index++)
+        {
+            frame[0] = 0.1 + 0.25 * Math.Sin(index * 2 * Math.PI * 20 / rate);
+            frame[1] = -0.15 + 0.25 * Math.Sin(index * 2 * Math.PI * 1000 / rate);
+            chain.Process(frame);
+            if (index >= rate / 2)
+            {
+                lowPower += frame[0] * frame[0];
+                highPower += frame[1] * frame[1];
+            }
+        }
+        Assert.InRange(Math.Sqrt(lowPower * 4 / rate) / 0.25, 0.19, 0.20);
+        Assert.InRange(Math.Sqrt(highPower * 4 / rate) / 0.25, 0.99, 1.001);
+        chain.Reset();
+        frame.Clear();
+        chain.Process(frame);
+        Assert.Equal(0d, frame[0]);
+        Assert.Equal(0d, frame[1]);
+    }
+
+    [Fact]
+    public void FilterChangesStayContinuousAndReachExactDrySignal()
+    {
+        var chain = new MicrophoneProcessingChain(48000, 1);
+        var settings = new MicrophoneProcessingSettings { HighPassEnabled = true, ManualGainEnabled = true };
+        chain.Configure(settings);
+        Span<double> frame = stackalloc double[1];
+        var previous = 0.2;
+        for (var index = 0; index < 18000; index++)
+        {
+            if (index == 100)
+                chain.Configure(settings with { HighPassHz = 180 });
+            if (index == 8000)
+                chain.Configure(settings with { HighPassEnabled = false });
+            frame[0] = 0.2;
+            chain.Process(frame);
+            Assert.InRange(Math.Abs(frame[0] - previous), 0, 0.001);
+            previous = frame[0];
+        }
+        Assert.Equal(0.2, previous);
+    }
+
+    [Fact]
+    public void SilentPacketsSuppressFilterTailsAndReportIndependentWindowCounters()
+    {
+        var signal = new MicrophoneSignal(Stereo, Frames);
+        var settings = AllEffects() with { HighPassEnabled = true };
+        var data = Block((index, channel) => index == 0 ? float.NaN : channel == 0 ? float.MaxValue : -1f);
+        signal.Measure(data, new(Frames, data.Length, TimestampError: true), settings);
+        var first = signal.Publish(default, default);
+        Assert.Equal(2, first.SanitizedSamples);
+        Assert.Equal(1, first.TimestampErrors);
+        Assert.True(first.Clipped);
+        Assert.True(double.IsFinite(first.Rms));
+        Assert.False(first.Processing.OutputClipped);
+        Assert.Equal(10, first.WindowAudioMilliseconds);
+        Assert.Equal(first.ProcessingMilliseconds, first.MaxPacketMilliseconds);
+
+        signal.Measure([], new(Frames, 0, Silent: true), settings);
+        var silence = signal.Publish(first, default);
+        Assert.Equal(0, silence.Processing.OutputPeak);
+        Assert.Equal(0, silence.Processing.OutputRms);
+        Assert.Equal(0, silence.Peak);
+        Assert.Equal(1, silence.TimestampErrors);
+        Assert.Equal(0, signal.Publish(silence, default).MaxPacketMilliseconds);
+    }
+
+    [Theory]
+    [InlineData(6, 40)]
+    [InlineData(36, 500)]
+    public void AdjustableGateHoldsThenClosesWithoutAutomaticMakeup(double depth, double hold)
+    {
+        var chain = new MicrophoneProcessingChain(48000, 1);
+        chain.Configure(new()
+        {
+            GateEnabled = true, GateDepthDb = depth, GateHoldMs = hold, ActivityThresholdDb = -20,
+            AutoGainEnabled = true, AutoTargetDb = -12
+        });
+        Span<double> frame = stackalloc double[1];
+        for (var index = 0; index < 48000 * 2; index++)
+        {
+            frame[0] = index < 4800 ? 0.15 : 0.02;
+            chain.Process(frame);
+            if (index == 4800 + (int)(48 * hold))
+                Assert.True(chain.ActivityDetected);
+            if (index == 4800 + (int)(48 * hold) + 4800)
+                Assert.False(chain.ActivityDetected);
+        }
+        Assert.InRange(chain.AutomaticGain, 0.99999, 1.00001);
+        Assert.Equal(Math.Pow(10, -depth / 20) * 0.02, frame[0], 6);
+    }
+
+    [Fact]
+    public void ManualBoostCannotTurnSubthresholdNoiseIntoAgcActivity()
+    {
+        var dynamics = new MicrophoneDynamics(48000);
+        dynamics.Configure(new() { ManualGainEnabled = true, ManualGainDb = 18, AutoGainEnabled = true });
+        Span<double> frame = stackalloc double[2];
+        for (var index = 0; index < 48000; index++)
+        {
+            frame[0] = frame[1] = 0.002;
+            dynamics.Process(frame);
+        }
+        Assert.Equal(1, dynamics.AutomaticGain);
+        frame[0] = 0.95;
+        frame[1] = -0.475;
+        dynamics.Process(frame);
+        Assert.Equal(Math.Pow(10, -0.1 / 20), frame[0], 12);
+        Assert.Equal(-frame[0] / 2, frame[1], 12);
+    }
+
+    [Fact]
+    public void ProfileParametersAreBoundedBeforeReachingTheWorker()
+    {
+        var settings = new MicrophoneProcessingSettings
+        {
+            HighPassHz = double.PositiveInfinity, GateHoldMs = -1, GateDepthDb = 500
+        }.Normalize();
+        Assert.Equal(80, settings.HighPassHz);
+        Assert.Equal(40, settings.GateHoldMs);
+        Assert.Equal(36, settings.GateDepthDb);
+        Assert.False(settings.HasEffects);
+    }
+
+    [Fact]
+    public void SyntheticPacketBudgetAndAllocations()
+    {
+        const int count = 1000;
+        var times = new double[count];
+        var bytes = Block((index, channel) => (float)(0.6 * Math.Sin((index + channel) * Math.PI / 24)));
+        var settings = AllEffects() with { HighPassEnabled = true };
+        var signal = new MicrophoneSignal(Stereo, Frames);
+        var packet = new MicrophonePacket(Frames, bytes.Length, Occupied: Frames);
+        for (var i = 0; i < 200; i++)
+            signal.Measure(bytes, packet, settings);
+        _ = signal.Publish(default, default);
+        using var process = Process.GetCurrentProcess();
+        var cpu = process.TotalProcessorTime;
+        var allocated = GC.GetAllocatedBytesForCurrentThread();
+        var start = Stopwatch.GetTimestamp();
+        for (var i = 0; i < count; i++)
+        {
+            var tick = Stopwatch.GetTimestamp();
+            signal.Measure(bytes, packet, settings);
+            times[i] = Stopwatch.GetElapsedTime(tick).TotalMilliseconds;
+        }
+        var wall = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        var allocation = GC.GetAllocatedBytesForCurrentThread() - allocated;
+        process.Refresh();
+        var cpuMs = (process.TotalProcessorTime - cpu).TotalMilliseconds;
+        Array.Sort(times);
+        var metrics = signal.Publish(default, default);
+        Assert.Equal(0, allocation);
+        Assert.Equal(0, metrics.Dropped);
+        Assert.Equal(10000, metrics.WindowAudioMilliseconds);
+        Assert.InRange(metrics.MaxPacketMilliseconds, 0, times[^1]);
+        Assert.True(double.IsFinite(metrics.Processing.OutputRms));
+        output.WriteLine(FormattableString.Invariant(
+            $"9D stereo 48 kHz, 1000 x 10 ms: wall={wall:F2} ms CPU={cpuMs:F2} ms p50={times[499]:F4} ms p95={times[949]:F4} ms max={times[^1]:F4} ms allocated={allocation} B"));
+    }
+
     private static MicrophoneProcessingSettings AllEffects() => MicrophoneProcessingSettings.Default with
     {
         NoiseReductionEnabled = true, GateEnabled = true, ManualGainEnabled = true, ManualGainDb = 4,

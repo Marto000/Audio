@@ -109,6 +109,53 @@ public sealed class AudioProfileTests
     public void ChecksSupportedShortcutSyntax(string gesture, bool valid) =>
         Assert.Equal(valid, ProfileShortcut.TryParse(gesture, out _));
 
+    [Fact]
+    public Task MicrophoneEffectsAreOptInAndDoNotWriteDevicesOrTriggerCapture() =>
+        AudioEndpointViewModelTests.OnDispatcher(async dispatcher =>
+        {
+            var control = new Control();
+            var service = new AudioProfileService(control, control, (_, _) => { });
+            var profile = new AudioProfile(Guid.NewGuid(), "Speech",
+                [new("present", AudioDirection.Output, 42, null, AudioDeviceRoles.None)]);
+            var processor = new AudioControl.Audio.MicrophoneEngine(true);
+            var mic = new MicrophoneViewModel(processor, key => key, dispatcher);
+            var save = false;
+            var model = new ProfileViewModel([profile], service, _ => save, key => key, mic) { Selected = profile };
+            try
+            {
+                model.SetSnapshot(Snapshot());
+                Assert.False(model.LoadProcessing.CanExecute(null));
+                mic.LoadProcessing(new() { GateEnabled = true, GateDepthDb = 999, HighPassEnabled = true });
+                model.SaveProcessing.Execute(null);
+                Assert.Equal("SaveError", model.Status);
+                Assert.Null(model.Selected!.Microphone);
+                save = true;
+                model.Name = "Unsaved draft";
+                model.SaveProcessing.Execute(null);
+                Assert.Equal("Unsaved draft", model.Name);
+                Assert.Equal(profile.Name, model.Selected!.Name);
+                Assert.Equal(36, model.Selected!.Microphone!.GateDepthDb);
+                mic.ResetEffects.Execute(null);
+                model.Update.Execute(null);
+                Assert.NotNull(model.Selected!.Microphone);
+                model.LoadProcessing.Execute(null);
+                Assert.True(mic.Settings.GateEnabled && mic.Settings.HighPassEnabled);
+                Assert.Empty(control.Writes);
+                mic.ResetEffects.Execute(null);
+                model.StartApply(profile.Id);
+                Assert.False(mic.Settings.HasEffects);
+                Assert.NotEmpty(control.Writes);
+                model.ClearProcessing.Execute(null);
+                Assert.Null(model.Selected!.Microphone);
+                Assert.Equal(MicrophoneState.Idle, processor.Snapshot.State);
+                var normal = new ProfileViewModel([profile], service, _ => true, key => key) { Selected = profile };
+                Assert.False(normal.ShowProcessing);
+                Assert.False(normal.SaveProcessing.CanExecute(null));
+                await normal.CloseAsync();
+            }
+            finally { await Task.WhenAll(model.CloseAsync(), mic.CloseAsync()); }
+        });
+
     private static AudioDeviceSnapshot Snapshot() => new([
         new("present", null, AudioDirection.Output, AudioDeviceState.Active, AudioDeviceRoles.None, 20, false),
         new("failed", null, AudioDirection.Input, AudioDeviceState.Active, AudioDeviceRoles.None, 10, true)

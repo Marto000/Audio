@@ -1,17 +1,19 @@
+using System.Runtime.CompilerServices;
+
 namespace AudioControl.Audio;
 
 // Called on one capture worker with a borrowed interleaved channel frame.
 // An estimator using larger windows owns and bounds its working state.
 internal interface IMicrophoneActivityEstimator
 {
-    void Configure(double thresholdDb);
+    void Configure(double thresholdDb, double holdMs);
     void Reset();
     bool Detect(ReadOnlySpan<double> frame);
 }
 
 internal sealed class MicrophoneActivity
 {
-    private const double ClosedGain = 0.12589254117941673; // -18 dB.
+    private double closedGain;
 
     private readonly IMicrophoneActivityEstimator estimator;
     private readonly double gateAttack;
@@ -19,11 +21,9 @@ internal sealed class MicrophoneActivity
     private bool gateEnabled;
     private double gateGain;
 
-    public MicrophoneActivity(int sampleRate) : this(sampleRate, new MicrophoneEnergyEstimator(sampleRate)) { }
-
-    internal MicrophoneActivity(int sampleRate, IMicrophoneActivityEstimator estimator)
+    internal MicrophoneActivity(int sampleRate, IMicrophoneActivityEstimator? estimator = null)
     {
-        this.estimator = estimator;
+        this.estimator = estimator ?? new MicrophoneEnergyEstimator(sampleRate);
         gateAttack = MicrophoneTime.FollowFactor(sampleRate, 2);
         gateRelease = MicrophoneTime.FollowFactor(sampleRate, 85);
         Reset();
@@ -32,9 +32,12 @@ internal sealed class MicrophoneActivity
     public bool Active { get; private set; }
     public bool GateSettled => gateGain == 1;
 
-    public void Configure(double thresholdDb, bool gateEnabled)
+    public double GateGain => gateGain;
+
+    public void Configure(double thresholdDb, bool gateEnabled, double depthDb = 18, double holdMs = 140)
     {
-        estimator.Configure(thresholdDb);
+        closedGain = Math.Pow(10, -depthDb / 20);
+        estimator.Configure(thresholdDb, holdMs);
         this.gateEnabled = gateEnabled;
     }
 
@@ -48,7 +51,7 @@ internal sealed class MicrophoneActivity
     public void Process(Span<double> frame)
     {
         Active = estimator.Detect(frame);
-        var target = gateEnabled && !Active ? ClosedGain : 1;
+        var target = gateEnabled && !Active ? closedGain : 1;
         gateGain += (target - gateGain) * (target > gateGain ? gateAttack : gateRelease);
         if (Math.Abs(target - gateGain) <= 1e-8)
             gateGain = target;
@@ -76,7 +79,8 @@ internal sealed class MicrophoneEnergyEstimator : IMicrophoneActivityEstimator
     private readonly double stationarityShort;
     private readonly double stationarityLong;
     private readonly int stationaryFramesRequired;
-    private readonly int holdFrames;
+    private readonly int rate;
+    private int holdFrames;
 
     private double threshold = 1e-4;
     private double detectorPower;
@@ -96,11 +100,17 @@ internal sealed class MicrophoneEnergyEstimator : IMicrophoneActivityEstimator
         stationarityShort = MicrophoneTime.FollowFactor(sampleRate, 60);
         stationarityLong = MicrophoneTime.FollowFactor(sampleRate, 250);
         stationaryFramesRequired = sampleRate * 2;
-        holdFrames = sampleRate * 140 / 1000;
+        rate = sampleRate;
+        Configure(-40, 140);
         Reset();
     }
 
-    public void Configure(double thresholdDb) => threshold = Math.Pow(10, thresholdDb / 10);
+    public void Configure(double thresholdDb, double holdMs)
+    {
+        threshold = Math.Pow(10, thresholdDb / 10);
+        holdFrames = (int)Math.Round(rate * holdMs / 1000);
+        remainingHold = Math.Min(remainingHold, holdFrames);
+    }
 
     public void Reset()
     {
@@ -112,15 +122,18 @@ internal sealed class MicrophoneEnergyEstimator : IMicrophoneActivityEstimator
         stationaryFrames = 0;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public bool Detect(ReadOnlySpan<double> frame)
     {
         var power = 0d;
         foreach (var sample in frame)
             power += sample * sample;
-        power /= frame.Length;
+        power = Math.Min(1, power / frame.Length);
 
         detectorPower += (power - detectorPower) *
             (power > detectorPower ? detectorAttack : detectorRelease);
+        if (power == 0 && detectorPower < 1e-16)
+            detectorPower = 0;
         var openingPower = Math.Max(threshold, noisePower * OpeningNoiseRatio);
         var decisionPower = active ? openingPower * ClosingRatio : openingPower;
         if (detectorPower >= decisionPower)
@@ -142,6 +155,8 @@ internal sealed class MicrophoneEnergyEstimator : IMicrophoneActivityEstimator
         // evidence. A sufficiently steady held vowel can still be learned.
         recentPower += (power - recentPower) * stationarityShort;
         priorPower += (recentPower - priorPower) * stationarityLong;
+        if (power == 0 && priorPower < 1e-16 && recentPower < 1e-16)
+            priorPower = recentPower = 0;
         if (recentPower >= priorPower * 0.8 && recentPower <= priorPower * 1.25)
             stationaryFrames = Math.Min(stationaryFrames + 1, stationaryFramesRequired);
         else

@@ -4,6 +4,10 @@ public sealed record MicrophoneProcessingSettings
 {
     public static MicrophoneProcessingSettings Default { get; } = new();
 
+    public bool HighPassEnabled { get; init; }
+    public double HighPassHz { get; init; } = 80;
+    public double GateDepthDb { get; init; } = 18;
+    public double GateHoldMs { get; init; } = 140;
     public bool NoiseReductionEnabled { get; init; }
     public double NoiseIntensity { get; init; } = 0.6;
     public bool ActivityEnabled { get; init; }
@@ -21,12 +25,18 @@ public sealed record MicrophoneProcessingSettings
     public bool LimiterEnabled { get; init; }
     public double LimiterCeilingDb { get; init; } = -1;
 
+    [System.Text.Json.Serialization.JsonIgnore]
     public bool HasActivity => ActivityEnabled || GateEnabled;
+    [System.Text.Json.Serialization.JsonIgnore]
     public bool HasDynamics => ManualGainEnabled || AutoGainEnabled || CompressorEnabled || LimiterEnabled;
-    public bool HasEffects => NoiseReductionEnabled || GateEnabled || HasDynamics;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasEffects => HighPassEnabled || NoiseReductionEnabled || GateEnabled || HasDynamics;
 
     public MicrophoneProcessingSettings Normalize() => this with
     {
+        HighPassHz = Clamp(HighPassHz, 50, 180, Default.HighPassHz),
+        GateDepthDb = Clamp(GateDepthDb, 6, 36, Default.GateDepthDb),
+        GateHoldMs = Clamp(GateHoldMs, 40, 500, Default.GateHoldMs),
         NoiseIntensity = Clamp(NoiseIntensity, 0, 1, Default.NoiseIntensity),
         ActivityThresholdDb = Clamp(ActivityThresholdDb, -65, -20, Default.ActivityThresholdDb),
         ManualGainDb = Clamp(ManualGainDb, -18, 18, Default.ManualGainDb),
@@ -44,7 +54,11 @@ public sealed record MicrophoneProcessingSettings
 
 public readonly record struct MicrophoneProcessingMetrics(
     double OutputRms, double OutputPeak, bool OutputClipped,
-    bool ActivityEvaluated, bool ActivityDetected, double GainReductionDb);
+    bool ActivityEvaluated, bool ActivityDetected, double GainReductionDb)
+{
+    public double GateReductionDb { get; init; }
+    public double AutomaticGainDb { get; init; }
+}
 
 public interface IMicrophoneProcessingControl
 {

@@ -1,17 +1,17 @@
 # Campaña final de AudioControl
 
-rc.1 y rc.2 son referencias anteriores al bloque 8. Para el lanzamiento hace falta una candidata que incorpore 8, 9A, 9B y 9C con el runtime verificado. El ejemplo usa el ZIP local de comprobación de 9C. Para cada nueva candidata, sustituye el nombre en los comandos y genera su propia hoja.
+rc.1 y rc.2 son referencias anteriores al bloque 8. Para el lanzamiento hace falta una candidata que incorpore 8, 9A, 9B, 9C y 9D con el runtime verificado. El ejemplo usa el ZIP local de comprobación de 9D. Para cada nueva candidata, sustituye el nombre en los comandos y genera su propia hoja.
 
 Prepara la hoja una sola vez por candidata. El script comprueba el SHA-256 exterior y todos los archivos del manifiesto sin extraer ni ejecutar el ZIP. Conserva el SHA-256 suministrado por el responsable junto al ZIP. Desde la raíz:
 
 ```powershell
-.\scripts\campana-final.ps1 -Paquete .\artifacts\distribution\AudioControl-1.0.0-9c-win-x64.zip
+.\scripts\campana-final.ps1 -Paquete .\artifacts\distribution\AudioControl-1.0.0-9d-win-x64.zip
 ```
 
-Completa `artifacts/validation/AudioControl-1.0.0-9c-win-x64/resultados.csv` tras ejecutar cada grupo. Usa `aprobado`, `fallido`, `bloqueado` o `pendiente`. En **Evidencia** registra versión de Windows, tipo de dispositivo o conexión, observaciones y restauración según proceda. Usa identificadores locales de caso y métricas agregadas. Excluye credenciales, nombres de usuario, identificadores de dispositivos, capturas de voz y archivos de audio. El resumen devuelve 1 si queda algún caso distinto de `aprobado`.
+Completa `artifacts/validation/AudioControl-1.0.0-9d-win-x64/resultados.csv` tras ejecutar cada grupo. Usa `aprobado`, `fallido`, `bloqueado` o `pendiente`. En **Evidencia** registra versión de Windows, tipo de dispositivo o conexión, observaciones y restauración según proceda. Usa identificadores locales de caso y métricas agregadas. Excluye credenciales, nombres de usuario, identificadores de dispositivos, capturas de voz y archivos de audio. El resumen devuelve 1 si queda algún caso distinto de `aprobado`.
 
 ```powershell
-.\scripts\campana-final.ps1 -Resultados .\artifacts\validation\AudioControl-1.0.0-9c-win-x64\resultados.csv
+.\scripts\campana-final.ps1 -Resultados .\artifacts\validation\AudioControl-1.0.0-9d-win-x64\resultados.csv
 ```
 
 ## Preparación
@@ -25,7 +25,7 @@ Completa `artifacts/validation/AudioControl-1.0.0-9c-win-x64/resultados.csv` tra
 | Caso | Acciones agrupadas | Criterio |
 | --- | --- | --- |
 | C1 | Arrancar el portable en equipo limpio. Instalar y actualizar por usuario con preferencias y un perfil de prueba. Reabrir tras cada paso. | Arranque autónomo y misma ruta instalada tras actualizar. Preferencias y perfil conservados. Avisos e integridad coincidentes. |
-| C2 | Recorrer Inicio, Mezclador, Perfiles y Preferencias por teclado y Narrador. Comprobar foco, escalado, temas y ambos idiomas. Repetir el arranque pasando los tres argumentos de validación. | Controles alcanzables y comprensibles. Micrófono y duplicación experimentales ausentes. Enrutamiento experimental no disponible. El auxiliar no se distribuye. |
+| C2 | Recorrer Inicio, Mezclador, Perfiles y Preferencias por teclado y Narrador. Comprobar foco, escalado, temas y ambos idiomas. Repetir el arranque pasando los tres argumentos de validación. | Controles alcanzables y comprensibles. Micrófono, opciones de efectos en perfiles y duplicación experimentales ausentes. Enrutamiento experimental no disponible. El auxiliar no se distribuye. |
 | C3 | Con una reproducción local, observar una conexión y desconexión y cambios externos de rol, volumen y silencio. Cambiar nivel de una sesión y un dispositivo, aplicar un perfil con un dispositivo ausente, probar un atajo ocupado y probar bandeja e inicio de sesión. Restaurar los ajustes anotados. | Inventario y notificaciones coherentes. Ausencias y conflictos informados. Inicio de sesión opcional y bandeja funcional. Los ajustes y roles de prueba se restauran. |
 
 ## Ensayos experimentales en desarrollo
@@ -37,7 +37,7 @@ Completa `artifacts/validation/AudioControl-1.0.0-9c-win-x64/resultados.csv` tra
 | D3 | J. Si se autoriza expresamente la intervención, interrumpir y restaurar el servicio de audio con ambos modos de captura. Verificar parada, liberación, ausencia de recuperación automática y reinicio manual. |
 | D4 | M. Repetir M5 con aplicación y cuatro destinos durante N4. Registrar CPU, ocupación, faltas, descartes, RAM, hilos, manejadores y tiempos físicos de inicio y parada. |
 | D5 | N. Hacer cuatro montajes de 30 minutos con los mismos equipos: dispositivo con un destino (N1), dispositivo con cuatro (N2), aplicación con uno (N3) y aplicación con cuatro (N4). Anotar cada cinco minutos interrupciones, ocupación, faltas, descartes, deriva y recursos nativos. Aprovechar el final de cada montaje para ciclos de parada, recuperación y reinicio. |
-| D6 | 4A–4D. Usar los mismos montajes y ejecutar el protocolo conjunto de captura, efectos, reconexión, suspensión, exclusión y coexistencia. Registrar formatos, tiempos, niveles y discontinuidades agregados. [Protocolo de micrófono](MICROPHONE_CAPTURE.md#validación-física-conjunta-4a4d) |
+| D6 | 9D y regresión 4A–4D. Reutilizar los montajes para probar captura manual, efectos, perfiles, cambio de formato, reconexión, suspensión, parada en Ultracompacto, exclusión y coexistencia. Registrar formatos, tiempos, niveles y discontinuidades agregados. [Protocolo de micrófono](MICROPHONE_CAPTURE.md#validación-física-conjunta-4a4d) |
 
 Durante cada montaje N, identificar el PID de la instancia de desarrollo en el Administrador de tareas y lanzar el muestreo en otra consola. El script guarda CPU acumulada, memoria residente y privada, hilos y manejadores cada cinco minutos. Cambiar **N1** por el escenario correspondiente y sustituir el PID de ejemplo:
 

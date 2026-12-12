@@ -82,7 +82,11 @@
                 </DockPanel>
                 <TextBlock Text="{Binding AudioDevices.Featured.Error, TargetNullValue='', FallbackValue=''}" Style="{StaticResource OptionalText}" />
                 <TextBlock Text="{Binding AudioDevices.Defaults.Result}" Style="{StaticResource OptionalText}" />
-                <TextBlock Text="{Binding Microphone.Status}" Visibility="{Binding Microphone.ShowActivity, Converter={StaticResource BooleanVisibility}}" />
+                <WrapPanel Visibility="{Binding Microphone.ShowActivity, Converter={StaticResource BooleanVisibility}}">
+                    <TextBlock Text="{Binding Microphone.Status}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <Button x:Name="UltraMicrophoneStop" Content="{Binding Microphone.StopLabel}" Command="{Binding Microphone.Stop}"
+                            FocusVisualStyle="{DynamicResource KeyboardFocus}" />
+                </WrapPanel>
             </StackPanel>
             </ScrollViewer>
         </DockPanel>
@@ -204,6 +208,14 @@
                                             <Button Content="{Binding UpdateLabel}" Command="{Binding Update}" />
                                             <Button Content="{Binding RemoveLabel}" Command="{Binding Remove}" />
                                         </WrapPanel>
+                                        <StackPanel Margin="0,10,0,0" Visibility="{Binding ShowProcessing, Converter={StaticResource BooleanVisibility}}">
+                                            <TextBlock Text="{Binding ProcessingHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
+                                            <WrapPanel Margin="0,6,0,0">
+                                                <Button Content="{Binding SaveProcessingLabel}" Command="{Binding SaveProcessing}" />
+                                                <Button Content="{Binding LoadProcessingLabel}" Command="{Binding LoadProcessing}" />
+                                                <Button Content="{Binding ClearProcessingLabel}" Command="{Binding ClearProcessing}" />
+                                            </WrapPanel>
+                                        </StackPanel>
                                         <Expander Header="{Binding OptionsLabel}" Foreground="{DynamicResource TextBrush}" Margin="0,8,0,8">
                                             <StackPanel Margin="16,8,0,0">
                                                 <CheckBox Content="{Binding RolesLabel}" IsChecked="{Binding IncludeRoles}" Margin="0,0,0,12" />

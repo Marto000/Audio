@@ -67,6 +67,25 @@ public sealed class PreferencesTests : IDisposable
     }
 
     [Fact]
+    public void MicrophonePresetRoundTripsWithoutRuntimeOrCaptureState()
+    {
+        var settings = new MicrophoneProcessingSettings
+        {
+            ManualGainEnabled = true, ManualGainDb = -4, HighPassEnabled = true, HighPassHz = 110,
+            GateDepthDb = 24, GateHoldMs = 180, LimiterEnabled = true
+        };
+        var profile = new AudioProfile(Guid.NewGuid(), "Desk",
+            [new("device", AudioDirection.Output, 33, true, AudioDeviceRoles.None)]) { Microphone = settings };
+        Store.Save(new(Profiles: [profile]));
+        var json = File.ReadAllText(Path.Combine(directory, "preferences.json"));
+        Assert.DoesNotContain("HasEffects", json);
+        Assert.DoesNotContain("Start", json);
+        Assert.DoesNotContain("Samples", json);
+        Assert.DoesNotContain("Peak", json);
+        Assert.Equal(settings, Assert.Single(Store.Load().ResetAppearance().Profiles!).Microphone);
+    }
+
+    [Fact]
     public void LegacyPreferencesMigrateLocallyAndAppearanceResetPreservesAudio()
     {
         Directory.CreateDirectory(directory);

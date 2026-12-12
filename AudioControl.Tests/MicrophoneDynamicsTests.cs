@@ -113,6 +113,32 @@ public sealed class MicrophoneDynamicsTests
         Assert.Equal(0d, dynamics.ReductionDb);
     }
 
+    [Fact]
+    public void CompressionKneeIsMonotonicAndJoinsTheConfiguredRatio()
+    {
+        var settings = new MicrophoneProcessingSettings
+        {
+            CompressorEnabled = true, CompressorThresholdDb = -20, CompressorRatio = 4, AttackMs = 2
+        };
+        var processor = new MicrophoneDynamics(Rate);
+        processor.Configure(settings);
+        var previous = 0d;
+        for (var index = 75; index <= 125; index++)
+        {
+            var input = index / 1000d;
+            processor.Reset();
+            var value = Feed(processor, input, 100);
+            Assert.InRange(value, previous, input);
+            if (index <= 80)
+                Assert.Equal(input, value, 10);
+            if (index == 100)
+                Assert.InRange(value, 0.095, 0.099);
+            if (index >= 120)
+                Assert.Equal(0.1 * Math.Pow(input / 0.1, 0.25), value, 8);
+            previous = value;
+        }
+    }
+
     private static double Feed(MicrophoneDynamics dynamics, double sample, int milliseconds)
     {
         Span<double> frame = stackalloc double[1];

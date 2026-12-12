@@ -8,6 +8,24 @@ using static AudioControl.Audio.WindowsDuplicationBackend;
 
 namespace AudioControl.Audio;
 
+// Device positions are frame counters for this stream only. Never extrapolate across an invalid timestamp.
+internal struct MicrophoneContinuity
+{
+    private ulong? next;
+
+    public bool Observe(ulong position, uint frames, bool timestampError)
+    {
+        if (timestampError || position > ulong.MaxValue - frames)
+        {
+            next = null;
+            return false;
+        }
+        var gap = next.HasValue && position != next.Value;
+        next = position + frames;
+        return gap;
+    }
+}
+
 internal sealed class WindowsMicrophoneBackend : IMicrophoneBackend
 {
     internal const string LeaseName = @"Local\AudioControl.Microphone.4A";
@@ -69,6 +87,7 @@ internal sealed class WindowsMicrophoneBackend : IMicrophoneBackend
         private IAudioClient Client => (IAudioClient)activated!;
         private IAudioCaptureClient Capture => (IAudioCaptureClient)service!;
         private long lastCheck;
+        private MicrophoneContinuity continuity;
 
         public Stream(CancellationToken cancellation)
         {
@@ -135,21 +154,22 @@ internal sealed class WindowsMicrophoneBackend : IMicrophoneBackend
         {
             _ = WaitHandle.WaitAny(handles, 250);
             cancellation.ThrowIfCancellationRequested();
+        }
+
+        public MicrophonePacket Read(byte[] buffer)
+        {
+            // Validate even while draining a continuous sequence of packets without returning to Wait.
             if (Stopwatch.GetElapsedTime(lastCheck) >= TimeSpan.FromSeconds(1))
             {
                 CheckDevice();
                 CheckFormat();
                 lastCheck = Stopwatch.GetTimestamp();
             }
-        }
-
-        public MicrophonePacket Read(byte[] buffer)
-        {
             Check(Capture.GetNextPacketSize(out var available), MicrophoneError.CaptureFailed);
             if (available == 0)
                 return default;
 
-            Check(Capture.GetBuffer(out var data, out var frames, out var flags, out _, out _),
+            Check(Capture.GetBuffer(out var data, out var frames, out var flags, out var position, out _),
                 MicrophoneError.CaptureFailed);
             if (frames == 0)
                 return default;
@@ -158,7 +178,9 @@ internal sealed class WindowsMicrophoneBackend : IMicrophoneBackend
             {
                 var count = (int)Math.Min(frames, int.MaxValue);
                 var silent = (flags & AudioClientBufferFlags.Silent) != 0;
-                var discontinuity = (flags & AudioClientBufferFlags.DataDiscontinuity) != 0;
+                var timestampError = (flags & AudioClientBufferFlags.TimestampError) != 0;
+                var discontinuity = continuity.Observe(position, frames, timestampError) ||
+                    (flags & AudioClientBufferFlags.DataDiscontinuity) != 0;
                 if (frames > Capacity || (!silent && data == 0))
                     return new(count, 0, Discontinuity: discontinuity, Occupied: Capacity);
 
@@ -167,7 +189,7 @@ internal sealed class WindowsMicrophoneBackend : IMicrophoneBackend
                     return new(count, 0, Discontinuity: discontinuity, Occupied: Capacity);
                 if (bytes != 0)
                     Marshal.Copy(data, buffer, 0, bytes);
-                return new(count, bytes, silent, discontinuity, (int)Math.Min(available, (uint)Capacity));
+                return new(count, bytes, silent, discontinuity, (int)Math.Min(available, (uint)Capacity), timestampError);
             }
             finally { Check(Capture.ReleaseBuffer(frames), MicrophoneError.CaptureFailed); }
         }

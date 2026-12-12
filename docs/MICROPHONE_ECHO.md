@@ -10,6 +10,10 @@ El prototipo `MicrophoneEchoReference` recibe captura y referencia sintéticas e
 - **Límites.** De 8 a 48 kHz, paquetes de hasta 1.024 tramas y hasta medio segundo de referencia. Los tres arreglos del prototipo suman como máximo 100.104 bytes, excluyendo cabeceras, estado fijo y búferes del llamador. El coste por trama adaptada crece linealmente con el número de coeficientes. A 48 kHz, 256 coeficientes cubrirían unos 5,33 ms de respuesta residual, además del retardo compensado.
 - **Privacidad.** La referencia se mantiene en un anillo de capacidad fija, sin archivos, PCM persistente, servicios externos ni diagnóstico de señal. El filtro expone contadores de tramas procesadas, en paso directo y con conversación simultánea estimada.
 
+## Revisión de 9D
+
+Se conserva la referencia de 4E en simulación. La posición de captura usada para detectar saltos en 9D no proporciona el flujo de reproducción ni su relación temporal con la entrada. La referencia sintética sigue dependiendo del retardo aportado y puede empeorar el residuo si está mal alineada. Se mantienen los ensayos de desalineación, doble voz y reinicio. No se conecta la salida del procesador a altavoces ni se incorpora escucha, captura de referencia real o cancelación en vivo.
+
 ## Decisión de integración
 
 Para una futura referencia autorizada, observar las posiciones de ambos flujos respecto a QPC, extrapolarlas a una época común, medir el retardo efectivo y ajustar la razón lentamente. La referencia debe representar la señal que llega a cada salida, incluidos ganancia, buffers y retardo. Las fuentes múltiples con relojes y colas independientes requieren una respuesta y una referencia por camino o una combinación calibrada. Los ensayos de 4E cubren un camino lineal y un dispositivo simulado. Falta instrumentar la estimación de relojes y el retardo real y comprobar eco reverberante, saturación, doble voz difícil, referencia imprecisa y varias salidas.

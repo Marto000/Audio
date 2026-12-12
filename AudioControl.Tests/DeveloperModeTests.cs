@@ -8,6 +8,49 @@ namespace AudioControl.Tests;
 public sealed partial class AudioEndpointViewModelTests
 {
     [Fact]
+    public Task MicrophoneModesAndProfileCommandsFollowValidationAndRemainPassive() => OnDispatcher(async dispatcher =>
+    {
+        var engine = new MicrophoneEngine(true);
+        var shell = new ShellViewModel(new FakePreferences(), _ => { }, new FakeMonitor(), new FakeControl(),
+            new FakeDefaults(), new FakeSessionMonitor(), Rethrow, dispatcher, microphone: engine);
+        var view = new MicrophoneView { DataContext = shell.Microphone };
+        var host = new System.Windows.Window { Content = view, DataContext = shell };
+        try
+        {
+            await dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            var effects = Assert.IsType<System.Windows.Controls.Expander>(view.FindName("AdvancedEffects"));
+            var details = Assert.IsType<System.Windows.Controls.Expander>(view.FindName("TechnicalDetails"));
+            Assert.True(shell.Basic && shell.ShowAdvancedTools);
+            Assert.True(shell.Profiles.ShowProcessing);
+            Assert.Equal(System.Windows.Visibility.Collapsed, effects.Visibility);
+            shell.UseProfessional.Execute(null);
+            Assert.Equal(System.Windows.Visibility.Visible, effects.Visibility);
+            Assert.Equal(System.Windows.Visibility.Collapsed, details.Visibility);
+            shell.Microphone.Effects[0].Enabled = true;
+            shell.Microphone.Effects[0].Parameters[0].Value = 120;
+            Assert.Equal(120, engine.ProcessingSettings.HighPassHz);
+            shell.CompactMode.Execute(null);
+            shell.UseDeveloper.Execute(null);
+            Assert.Equal(System.Windows.Visibility.Visible, details.Visibility);
+            Assert.Contains("Ventana de audio", shell.Microphone.Details);
+            shell.UseEnglish.Execute(null);
+            Assert.Contains("Audio window", shell.Microphone.Details);
+            Assert.Equal("High-pass filter", shell.Microphone.Effects[0].Label);
+            shell.UltraMode.Execute(null);
+            shell.UseBasic.Execute(null);
+            shell.Microphone.ResetEffects.Execute(null);
+            Assert.False(engine.ProcessingSettings.HasEffects);
+            Assert.Equal(MicrophoneState.Idle, engine.Snapshot.State);
+        }
+        finally
+        {
+            host.Close();
+            await Task.WhenAll(shell.Microphone.CloseAsync(), shell.Mixer.StopAsync(),
+                shell.AudioDevices.StopAsync(), shell.Profiles.CloseAsync());
+        }
+    });
+
+    [Fact]
     public Task DeveloperDiagnosticsAreExplicitReadOnlyAndClearedOnExit() => OnDispatcher(async dispatcher =>
     {
         var devices = new FakeMonitor();

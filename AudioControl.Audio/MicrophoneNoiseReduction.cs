@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace AudioControl.Audio;
 
 // Complementary first-order bands with a slowly adapting, linked noise estimate.
@@ -15,6 +17,7 @@ internal sealed class MicrophoneNoiseReduction
     private readonly double attenuationWeight;
     private readonly double recoveryWeight;
     private readonly double intensityWeight;
+    private readonly double onsetWeight;
     private Channel first;
     private Channel second;
     private Band low;
@@ -33,15 +36,18 @@ internal sealed class MicrophoneNoiseReduction
         powerWeight = Weight(sampleRate, 0.018);
         attenuationWeight = Weight(sampleRate, 0.050);
         recoveryWeight = Weight(sampleRate, 0.008);
+        onsetWeight = Weight(sampleRate, 0.002);
         intensityWeight = Weight(sampleRate, 0.020);
         Reset();
     }
 
     private static double Weight(int sampleRate, double seconds) => 1 - Math.Exp(-1 / (sampleRate * seconds));
 
+    public void ClearSamples() => first = second = default;
+
     public void Reset()
     {
-        first = second = default;
+        ClearSamples();
         low = middle = high = new Band();
         framesUntilUpdate = updateFrames;
         minimumUpdates = 0;
@@ -50,6 +56,7 @@ internal sealed class MicrophoneNoiseReduction
 
     public bool IsBypassed => appliedIntensity == 0;
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Process(Span<double> frame, double intensity, bool smoothBypass = false)
     {
         if (intensity == 0 && IsBypassed)
@@ -79,9 +86,9 @@ internal sealed class MicrophoneNoiseReduction
                 minimumUpdates = 0;
         }
 
-        var lowAmount = low.Advance(attenuationWeight, recoveryWeight) * appliedIntensity;
-        var middleAmount = middle.Advance(attenuationWeight, recoveryWeight) * appliedIntensity;
-        var highAmount = high.Advance(attenuationWeight, recoveryWeight) * appliedIntensity;
+        var lowAmount = low.Advance(attenuationWeight, recoveryWeight, onsetWeight) * appliedIntensity;
+        var middleAmount = middle.Advance(attenuationWeight, recoveryWeight, onsetWeight) * appliedIntensity;
+        var highAmount = high.Advance(attenuationWeight, recoveryWeight, onsetWeight) * appliedIntensity;
         frame[0] -= left.Low * lowAmount + left.Middle * middleAmount + left.High * highAmount;
         if (channels == 2)
             frame[1] -= right.Low * lowAmount + right.Middle * middleAmount + right.High * highAmount;
@@ -149,9 +156,13 @@ internal sealed class MicrophoneNoiseReduction
                 amount = 0;
         }
 
-        public double Advance(double attenuationWeight, double recoveryWeight)
+        public double Advance(double attenuationWeight, double recoveryWeight, double onsetWeight)
         {
-            amount += (target - amount) * (target > amount ? attenuationWeight : recoveryWeight);
+            // Recover quickly on a clear foreground onset, even between 10 ms floor updates.
+            if (power > 8 * Math.Max(noise, PowerEpsilon))
+                amount -= amount * onsetWeight;
+            else
+                amount += (target - amount) * (target > amount ? attenuationWeight : recoveryWeight);
             return amount;
         }
     }

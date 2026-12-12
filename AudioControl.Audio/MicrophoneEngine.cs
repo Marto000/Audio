@@ -200,14 +200,22 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
                 {
                     cancellation.ThrowIfCancellationRequested();
                     packet = stream.Read(buffer);
-                    try { signal.Measure(buffer, packet, ProcessingSettings); }
+                    var previousDropped = signal.Dropped;
+                    try
+                    {
+                        cancellation.ThrowIfCancellationRequested();
+                        signal.Measure(buffer, packet, ProcessingSettings);
+                    }
                     finally
                     {
-                        if (packet.Bytes > 0)
+                        if (signal.Dropped != previousDropped)
+                            Array.Clear(buffer);
+                        else if (packet.Bytes > 0)
                             Array.Clear(buffer, 0, Math.Min(packet.Bytes, buffer.Length));
                     }
                     var now = Stopwatch.GetTimestamp();
-                    if (packet.Frames > 0)
+                    // Malformed packets are not progress. The watchdog also covers a stalled driver.
+                    if (packet.Frames > 0 && signal.Dropped == previousDropped)
                         Volatile.Write(ref operation.Progress, now);
                     if (Stopwatch.GetElapsedTime(published, now) >= PublishInterval)
                     {
@@ -232,6 +240,7 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
                 if (snapshot.State != MicrophoneState.ReleasePending)
                     snapshot = snapshot with { State = MicrophoneState.Stopping };
             }
+            signal?.Clear();
             if (buffer is not null)
                 Array.Clear(buffer);
 

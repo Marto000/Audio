@@ -1,6 +1,6 @@
-# Procesamiento experimental de micrófono · 4B–4D
+# Procesamiento experimental de micrófono · 9D
 
-La entrega agrupa la captura de 4A con DSP administrado y controles experimentales. El propietario aplazó las pruebas físicas de las cuatro fases hasta la campaña final. [Captura y protocolo conjunto](MICROPHONE_CAPTURE.md#validación-física-conjunta-4a4d)
+9D consolida la captura de 4A y la cadena administrada de 4B–4D. Las pruebas físicas siguen reservadas a la campaña final. [Captura y protocolo conjunto](MICROPHONE_CAPTURE.md#validación-física-conjunta-4a4d)
 
 ## Flujo y valores
 
@@ -8,18 +8,19 @@ El trabajador conserva el formato y los canales del endpoint hasta decodificar c
 
 | Orden | Parámetro inicial al activar | Comportamiento |
 | --- | --- | --- |
-| 1. Reducción de ruido | Intensidad 60 %, entre 0 y 100 % | Tres bandas complementarias de primer orden, mínimos de energía en ventanas sucesivas de unos 80 ms, estimación de ruido acotada y reducción progresiva por banda. La atenuación por banda se limita a unos 14 dB a máxima intensidad. La separación por bandas atenúa ventiladores y ruido estacionario cuando su energía se concentra fuera de la señal útil. |
-| 2. Actividad y puerta | Umbral −44 dBFS, entre −65 y −20 dBFS | Estima actividad por energía. El mayor de umbral manual y ruido aprendido más 10 dB abre la puerta. Histéresis 4 dB, ataque de ganancia 2 ms, mantenimiento 140 ms, liberación 85 ms y atenuación máxima 18 dB. El estimador puede activarse por separado. La puerta lo utiliza siempre que está activa. |
+| 0. Paso alto opcional | 80 Hz, entre 50 y 180 Hz | Filtro de primer orden por canal para componente continua y graves. Transición de mezcla y frecuencia con constante de 8 ms. Es la única ecualización añadida. No hay evidencia acústica para fijar otras bandas. |
+| 1. Reducción de ruido | Intensidad 60 %, entre 0 y 100 % | Tres bandas complementarias de primer orden, mínimos de energía en ventanas sucesivas de unos 80 ms, estimación de ruido acotada y reducción progresiva por banda. La atenuación por banda se limita a unos 14 dB a máxima intensidad. Ante una potencia de banda superior a ocho veces el fondo, la atenuación retrocede con constante de 2 ms para preservar ataques. Es reducción convencional de ruido estacionario. |
+| 2. Actividad y puerta | Umbral −44 dBFS, entre −65 y −20 dBFS | Estima actividad por energía. El mayor de umbral manual y ruido aprendido más 10 dB abre la puerta. Histéresis 4 dB, ataque de ganancia 2 ms, mantenimiento 140 ms (40–500 ms), liberación 85 ms y atenuación al cerrar de 18 dB (6–36 dB). El estimador puede activarse por separado. La puerta lo utiliza siempre que está activa. |
 | 3. Ganancia manual | 0 dB, entre −18 y +18 dB | Ajuste precompresor con rampa de 10 ms. |
-| 4. Ganancia automática | Objetivo −24 dBFS, entre −36 y −12 dBFS | Seguidor de energía de 40 ms, ajuste de 100/350 ms y multiplicador acotado a −12/+9 dB. El nivel estimado por debajo de −48 dBFS deja de solicitar amplificación. |
-| 5. Compresión | Umbral −18 dBFS, ratio 3:1, ataque 10 ms y liberación 150 ms | Compresor de pico con rodilla definida por el umbral. Ajustes de −48 a −6 dBFS, 1:1 a 10:1, ataque 2–100 ms y liberación 40–1.000 ms. |
-| 6. Limitador | Techo −1 dBFS, entre −12 y −0,1 dBFS | Ataque inmediato y recuperación con el ajuste de liberación del compresor. Límite por muestra digital, sin anticipación ni estimación true peak. |
+| 4. Ganancia automática | Objetivo −24 dBFS, entre −36 y −12 dBFS | Seguidor de energía de 40 ms, ajuste de 100/350 ms y multiplicador acotado a −12/+9 dB. El nivel se compara con −48 dBFS antes de la ganancia manual. Por debajo de ese umbral o con la puerta cerrada no se pide refuerzo. El refuerzo residual decae al cerrar con constante de 20 ms. |
+| 5. Compresión | Umbral −18 dBFS, ratio 3:1, ataque 10 ms y liberación 150 ms | Compresor de pico con transición cuadrática entre 0,8 y 1,2 veces la amplitud del umbral. Fuera de la transición conserva la relación elegida. Ajustes de −48 a −6 dBFS, 1:1 a 10:1, ataque 2–100 ms y liberación 40–1.000 ms. |
+| 6. Limitador | Techo −1 dBFS, entre −12 y −0,1 dBFS | Ataque inmediato y recuperación con el ajuste de liberación del compresor. Con cualquier efecto activo hay un techo base de −0,1 dBFS, ajustable al activar el limitador. Se limita la muestra digital sin anticipación ni estimación true peak. No recupera una entrada ya saturada. |
 
 La puerta consume el contrato interno de estimación de actividad. Un futuro detector neuronal podrá sustituir al estimador de energía y deberá acotar su propio estado y declarar el retardo de sus ventanas.
 
-La reducción de ruido precede a la puerta para que el detector reciba menos ruido estacionario. La puerta se coloca antes de la ganancia automática para reducir el efecto del ruido de fondo sobre su estimación. La compresión controla los picos después de las ganancias y el limitador se aplica al final. Las opciones se leen como una instantánea validada por paquete, sin bloqueo del hilo de procesamiento. Las discontinuidades y los descartes reinician los estados de filtro. Los cambios de parámetros e inhabilitación individual usan rampas cuando hay otros efectos procesando. Al desactivar todos los efectos o restablecer, el paso vuelve a ser transparente inmediatamente. Los ajustes se conservan solo durante la ejecución de la aplicación y comienzan todos desactivados en un nuevo arranque.
+La reducción de ruido precede a la puerta para que el detector reciba menos ruido estacionario. La puerta se coloca antes de la ganancia automática para reducir el efecto del ruido de fondo sobre su estimación. La compresión controla los picos después de las ganancias y el limitador se aplica al final. Las opciones se leen como una instantánea validada por paquete, sin bloqueo del hilo de procesamiento. Las discontinuidades y los descartes reinician los estados de filtro. Los cambios de parámetros e inhabilitación individual usan rampas cuando hay otros efectos procesando. Al desactivar todos los efectos o restablecer, el paso vuelve a ser transparente inmediatamente. Los ajustes empiezan desactivados en cada arranque. Solo una orden expresa guarda una copia de los parámetros y conmutadores en un perfil local. Cargar esa copia normaliza los valores y actualiza la cadena sin abrir flujos ni aplicar ajustes de Windows. La selección de entrada, el audio y las medidas quedan fuera de esa copia.
 
-La interfaz muestra niveles agregados de entrada y salida, saturación a escala digital, estado de actividad estimada y atenuación máxima de compresor y limitador durante la última ventana. Los niveles de salida provienen de muestras float normalizadas sin cuantizar a PCM de salida. Todos los resultados son volátiles. No hay destino de reproducción o captura para terceros.
+La interfaz muestra niveles agregados de entrada y salida, saturación a escala digital, estado de actividad estimada y atenuación máxima de compresor y limitador durante la última ventana. Los niveles de salida provienen de muestras float normalizadas sin cuantizar a PCM de salida. Los picos Float32 finitos de magnitud superior a 4 se reducen proporcionalmente en ambos canales antes del DSP. La medición original se conserva. Los valores no finitos se cuentan y se sustituyen por cero. El silencio declarado vacía las memorias de muestras y permite avanzar a las envolventes. Todos los resultados son volátiles. No hay destino de reproducción o captura para terceros.
 
 ## Alcance de las simulaciones
 
@@ -27,7 +28,25 @@ Se probaron ráfagas moduladas, silencio, cambios de parámetros concurrentes, a
 
 Las mediciones de entrada/salida describen amplitud digital. La reducción estimada, el tiempo de cálculo y el límite por muestra carecen de equivalencia directa con presión sonora, eficacia perceptiva o latencia acústica. El paso transparente evita aplicar DSP, incluso si se mantiene activada solo la estimación de actividad.
 
-## Verificación sintética
+## Medición sintética de 9D
+
+El cierre de 9D pasó 510 pruebas (488 anteriores y 22 nuevas) sin fallos ni omisiones. Restauración bloqueada y Release con cero errores y advertencias. El conjunto terminó en 49,5 s. [Cobertura de la auditoría NuGet](DEPENDENCIES.md#auditoría-de-9d--12-de-diciembre-de-2026)
+
+Se reutilizó el ensayo por etapas de 4B–4D antes y después del cambio en Release, con señal determinista estéreo a 48 kHz. El camino crítico solicita optimización directa al JIT y evita recalcular ganancias ya estabilizadas. Los tiempos dependen del calentamiento, la planificación y el equipo. Son muestras puntuales, sin garantía de rendimiento sostenido.
+
+| Trabajo sintético | Base 38d8786 | 9D |
+| --- | ---: | ---: |
+| 5 s en paso directo, tiempo de pared | 20,03 ms | 6,20 ms |
+| 5 s con la cadena de 4B–4D, tiempo de pared | 98,19 ms | 33,22 ms |
+| Asignaciones en el hilo durante ambos lotes | 0 B | 0 B |
+| Ruido estacionario de prueba a 48 kHz, intensidad del 80 % | −8,87 dB | −8,87 dB |
+| Amplitud conservada del tono útil a 48 kHz | 96,53 % | 97,43 % |
+
+En una ejecución aislada con el paso alto y todos los efectos, tras 200 paquetes de calentamiento, 1.000 paquetes de 10 ms ocuparon 99,44 ms de pared y 93,75 ms de CPU del proceso de pruebas. Tiempo por paquete de 0,0977 ms de mediana, 0,1105 ms en el percentil 95 y 0,3085 ms máximo. Cero asignaciones en el hilo y cero descartes. Reproducible con `SyntheticPacketBudgetAndAllocations`, `SyntheticPerStageCost` y `StationaryFanLikeNoiseIsReducedWithoutDiscardingTheUsefulTone` y el registro de consola detallado de dotnet test.
+
+Estos tiempos cubren decodificación, procesamiento y medición en memoria. Excluyen el dispositivo, la espera de WASAPI, reproducción y transporte. Se mantiene un solo búfer administrado de captura de hasta 256 KiB y ninguna cola adicional de audio. Los filtros tienen respuesta temporal y de fase. La latencia acústica y la calidad perceptiva siguen pendientes.
+
+## Verificación sintética histórica de 4B–4D
 
 Resultados medidos en el proceso de pruebas, con audio sintético y sin hardware de captura. Las cifras de CPU del proceso tienen resolución de muestreo limitada y pueden incluir actividad de ejecución de pruebas. Los parámetros no se persisten y las mediciones de esta fase no sustituyen los resultados físicos de 4A.
 

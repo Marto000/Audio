@@ -31,3 +31,7 @@ Las pruebas usan directorios temporales con nombres únicos. Antes de distribuir
 ## Micrófono en 4A
 
 La captura exige el argumento experimental, una selección y una acción manual. El indicador se mantiene durante la captura y la liberación. La suspensión y el cierre solicitan parada. El PCM ocupa un solo búfer transitorio acotado y se limpia sin grabarse ni reproducirse. Los agregados y códigos de captura son volátiles. La sección carece de acceso a red, control de sonido del sistema y biometría. [Estados y privacidad](MICROPHONE_CAPTURE.md#estados-recuperación-y-privacidad)
+
+## Micrófono 9D
+
+La orden de guardar efectos conserva solo parámetros en el perfil local, sin muestras, contadores ni identificador de captura adicional. El procesamiento se carga por separado y nunca desde un atajo. El paquete público no permite activar la captura ni gestionar los efectos. [Límites y liberación](MICROPHONE_CAPTURE.md)

@@ -33,6 +33,7 @@
 | 9A | Duplicación experimental consolidada para dispositivo o aplicación y hasta cuatro destinos. Captura por eventos, comprobación de rutas, cancelación y recuperación manual. [Motor](AUDIO_DUPLICATION_ENGINE.md) |
 | 9B | Sincronización por destino, continuidad al perder el reloj, transiciones de ganancia y diagnóstico de faltas tras el prellenado. Calibración acústica y aceptación física pendientes. [Sincronización](AUDIO_SYNCHRONIZATION.md) · [Campaña final](RELEASE_VALIDATION.md) |
 | 9C | Enrutamiento por aplicación consolidado. Identidad, control de cambios externos, restauración por rol y convivencia con perfiles y duplicación. Escritura experimental limitada a Chrome Win32 en 26300.10248 x64. [Matriz](AUDIO_ROUTING_RESEARCH.md#consolidación-9c) · [Aceptación física pendiente en D1](RELEASE_VALIDATION.md) |
+| 9D | Captura WASAPI y procesamiento interno consolidados. Filtro paso alto, puerta, dinámica, diagnóstico y parámetros opcionales en perfiles. Sin salida virtual, IA ni eco en vivo. [Resultados sintéticos](MICROPHONE_PROCESSING.md) · [Aceptación física pendiente en D6](RELEASE_VALIDATION.md) |
 
 El bloque 4 queda cerrado provisionalmente con procesamiento de micrófono experimental y validación física aplazada. El bloque 5 es independiente de 4F y 4G.
 

@@ -1,7 +1,11 @@
 namespace AudioControl.Core;
 
 public sealed record AudioProfile(Guid Id, string Name, ProfileEndpoint[] Endpoints, string? Shortcut = null,
-    int Version = 1);
+    int Version = 1)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public MicrophoneProcessingSettings? Microphone { get; init; }
+}
 
 public sealed record ProfileEndpoint(string Id, AudioDirection Direction, int? VolumePercent, bool? IsMuted,
     AudioDeviceRoles Roles);

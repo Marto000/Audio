@@ -263,15 +263,21 @@ La edición empaquetada deshabilita la duplicación, el micrófono experimental 
 
 ## Perfiles y escritorio
 
-En **Perfiles**, guarda los niveles y silencios de los dispositivos activos, o actualiza un perfil con el estado actual. **Opciones avanzadas** permite incluir los roles predeterminados y asignar un atajo global, como `Ctrl+Alt+1`. Usa un campo de atajo vacío para quitarlo. Al aplicar un perfil se resumen los dispositivos completados, ausentes y con errores. Los perfiles se guardan en las preferencias locales y se aplican solo mediante una acción explícita. Los perfiles excluyen las funciones de captura, duplicación y demás funciones experimentales.
+En **Perfiles**, guarda los niveles y silencios de los dispositivos activos, o actualiza un perfil con el estado actual. **Opciones avanzadas** permite incluir los roles predeterminados y asignar un atajo global, como `Ctrl+Alt+1`. Usa un campo de atajo vacío para quitarlo. Al aplicar un perfil se resumen los dispositivos completados, ausentes y con errores. Los perfiles se guardan en las preferencias locales y se aplican solo mediante una acción explícita. Los perfiles y atajos nunca inician capturas ni duplicación. Los ajustes opcionales de micrófono se cargan por separado.
 
 **Ocultar en bandeja** mantiene disponibles los atajos. El menú de bandeja permite mostrar la ventana, aplicar un perfil o salir. **Preferencias** permite activar el inicio por usuario de Windows, desactivado por defecto. La activación registra el ejecutable sin argumentos en la clave Run del usuario. [Bandeja de Windows](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shell_notifyiconw) · [Atajos globales](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey) · [Inicio por usuario](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys)
 
-## Micrófono experimental
+## Micrófono experimental · 9D
 
-El bloque 4 tiene cierre provisional. El procesamiento se aplica experimentalmente al audio de captura en memoria para medir la señal procesada. La cancelación de eco queda en simulación. La salida virtual y el aislamiento de voz objetivo quedan aplazados hasta una revisión estratégica. La validación física queda para la campaña final.
+En desarrollo, el argumento `--validate-microphone` permite iniciar la captura manual. Selecciona una entrada y pulsa **Iniciar captura**. El arranque, la reconexión y los perfiles nunca abren el micrófono. La distribución pública mantiene la función deshabilitada.
 
-La sección **Micrófono** presenta el inventario en el arranque normal. Para la validación del propietario, inicia AudioControl con `--validate-microphone`, selecciona una entrada y pulsa **Iniciar captura**. La aplicación mide entrada y salida, saturación y actividad estimada. Los efectos de ruido, puerta y dinámica parten desactivados y operan solo en memoria. [Procesamiento](docs/MICROPHONE_PROCESSING.md) La activación es independiente de `--validate-duplication` y de `--disable-routing`. [Activación y protocolo físico](docs/MICROPHONE_CAPTURE.md)
+- **Básico** permite iniciar, detener y restablecer efectos durante la validación. Compara los medidores **Entrada original** y **Salida procesada interna**. En Ultracompacto también puedes detener la captura.
+- **Profesional** añade el filtro paso alto, la reducción de ruido estacionario, la detección de actividad, la puerta, las ganancias, el compresor y el limitador. Todos empiezan desactivados. Con efectos hay un techo base por muestra de −0,1 dBFS. **Restablecer efectos** recupera el paso directo.
+- **Desarrollador** muestra formato, niveles digitales, tiempos de cálculo, contadores y ganancias. La capacidad del búfer y el coste de procesamiento no miden latencia acústica.
+
+Durante la validación, en **Perfiles** selecciona un perfil existente y usa **Guardar efectos en el perfil**, **Cargar efectos** o **Quitar efectos del perfil**. Estas acciones solo gestionan parámetros locales. Aplicar los dispositivos de un perfil, incluso por atajo, deja intacta la cadena de procesamiento. Si pierdes la entrada o cambia el formato, espera a que se liberen los recursos y reinicia manualmente.
+
+La monitorización es visual, sin escucha, grabación, transmisión ni salida virtual para otras aplicaciones. La reducción de ruido usa DSP convencional. La cancelación de eco sigue en simulación. [Procesamiento y resultados](docs/MICROPHONE_PROCESSING.md) · [Protocolo físico pendiente](docs/MICROPHONE_CAPTURE.md#validación-física-conjunta-4a4d)
 
 ## Documentación
 
