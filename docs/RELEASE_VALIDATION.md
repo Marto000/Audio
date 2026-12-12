@@ -1,15 +1,17 @@
 # Campaña final de AudioControl
 
+La candidata rc.1 se conserva como referencia histórica con runtime 10.0.13. La campaña de lanzamiento requiere rc.2 con runtime 10.0.16 verificado.
+
 Prepara la hoja una sola vez por candidata. El script comprueba el SHA-256 exterior y todos los archivos del manifiesto sin extraer ni ejecutar el ZIP. Conserva el SHA-256 suministrado por el responsable junto al ZIP. Desde la raíz:
 
 ```powershell
-.\scripts\campana-final.ps1 -Paquete .\artifacts\distribution\AudioControl-1.0.0-rc.1-win-x64.zip
+.\scripts\campana-final.ps1 -Paquete .\artifacts\distribution\AudioControl-1.0.0-rc.2-win-x64.zip
 ```
 
-Completa `artifacts/validation/AudioControl-1.0.0-rc.1-win-x64/resultados.csv` tras ejecutar cada grupo. Usa `aprobado`, `fallido`, `bloqueado` o `pendiente`. En **Evidencia** registra versión de Windows, tipo de dispositivo o conexión, observaciones y restauración según proceda. Usa identificadores locales de caso y métricas agregadas. Excluye credenciales, nombres de usuario, identificadores de dispositivos, capturas de voz y archivos de audio. El resumen devuelve 1 si queda algún caso distinto de `aprobado`.
+Completa `artifacts/validation/AudioControl-1.0.0-rc.2-win-x64/resultados.csv` tras ejecutar cada grupo. Usa `aprobado`, `fallido`, `bloqueado` o `pendiente`. En **Evidencia** registra versión de Windows, tipo de dispositivo o conexión, observaciones y restauración según proceda. Usa identificadores locales de caso y métricas agregadas. Excluye credenciales, nombres de usuario, identificadores de dispositivos, capturas de voz y archivos de audio. El resumen devuelve 1 si queda algún caso distinto de `aprobado`.
 
 ```powershell
-.\scripts\campana-final.ps1 -Resultados .\artifacts\validation\AudioControl-1.0.0-rc.1-win-x64\resultados.csv
+.\scripts\campana-final.ps1 -Resultados .\artifacts\validation\AudioControl-1.0.0-rc.2-win-x64\resultados.csv
 ```
 
 ## Preparación
@@ -40,7 +42,7 @@ Completa `artifacts/validation/AudioControl-1.0.0-rc.1-win-x64/resultados.csv` t
 Durante cada montaje N, identificar el PID de la instancia de desarrollo en el Administrador de tareas y lanzar el muestreo en otra consola. El script guarda CPU acumulada, memoria residente y privada, hilos y manejadores cada cinco minutos. Cambiar **N1** por el escenario correspondiente y sustituir el PID de ejemplo:
 
 ```powershell
-.\scripts\campana-final.ps1 -Resultados .\artifacts\validation\AudioControl-1.0.0-rc.1-win-x64\resultados.csv -Escenario N1 -Proceso 1234
+.\scripts\campana-final.ps1 -Resultados .\artifacts\validation\AudioControl-1.0.0-rc.2-win-x64\resultados.csv -Escenario N1 -Proceso 1234
 ```
 
 Al terminar, confirmar la restauración de niveles, roles, perfiles, atajos y estado de inicio de sesión. Registrar los casos bloqueados y la evidencia que falta. 4E conserva la referencia en simulación. 4F y 4G siguen aplazadas a revisión estratégica. La firma de distribución y la publicación comercial requieren decisiones posteriores.

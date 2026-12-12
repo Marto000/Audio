@@ -28,7 +28,7 @@
 | 4H | Campaña de validación física. Aplazada hasta la fase final |
 | 5 | Perfiles locales, atajos configurables, bandeja e inicio automático opcional implementados. Validación física aplazada |
 | 6 | Preparación comercial local. Paquete autónomo y portable Windows 11 x64, instalación local por usuario, verificación y avisos. Distribución comercial y validación física pendientes |
-| 7 | Preparación técnica del lanzamiento. Candidato local y campaña final unificada. Pendientes la campaña física, la auditoría concluyente y la decisión de publicación. [Campaña final](RELEASE_VALIDATION.md) |
+| 7 | Preparación técnica del lanzamiento. Campaña final unificada. rc.1 queda como referencia histórica no apta para lanzamiento. rc.2 generada con runtime 10.0.16 verificado y auditoría NuGet favorable. Pendientes la campaña física y la decisión de publicación. [Campaña final](RELEASE_VALIDATION.md) |
 
 El bloque 4 queda cerrado provisionalmente con procesamiento de micrófono experimental y validación física aplazada. El bloque 5 es independiente de 4F y 4G.
 

@@ -51,7 +51,10 @@ try {
     $assets = Get-Content -LiteralPath 'AudioControl.App/obj/public/project.assets.json' -Raw | ConvertFrom-Json
     $hashes = Get-Content -LiteralPath 'packaging/runtime-hashes.json' -Raw | ConvertFrom-Json
     $packs = @{}
-    foreach ($package in $hashes.PSObject.Properties) {
+    if ($hashes.runtimeVersion -ne $runtime) {
+        throw "Faltan los SHA-256 verificados de los paquetes de runtime $runtime."
+    }
+    foreach ($package in $hashes.PSObject.Properties | Where-Object Name -ne runtimeVersion) {
         $id = $package.Name
         $candidate = $assets.packageFolders.PSObject.Properties.Name | ForEach-Object {
             Join-Path $_ "$id/$runtime"
@@ -93,6 +96,28 @@ try {
             throw "Archivo excluido en el paquete: $($file.Name)"
         }
     }
+    Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem
+    $runtimeEntries = @{
+        'microsoft.netcore.app.runtime.win-x64' = @('native/coreclr.dll','native/hostfxr.dll','native/hostpolicy.dll')
+        'microsoft.windowsdesktop.app.runtime.win-x64' = @('lib/net10.0/PresentationFramework.dll')
+    }
+    foreach ($id in $runtimeEntries.Keys) {
+        $runtimeArchive = [IO.Compression.ZipFile]::OpenRead((Join-Path $packs[$id] "$id.$runtime.nupkg"))
+        try {
+            foreach ($path in $runtimeEntries[$id]) {
+                $entry = $runtimeArchive.GetEntry("runtimes/win-x64/$path")
+                if (!$entry) { throw "Falta $path en el paquete oficial $id." }
+                $stream = $entry.Open()
+                try { $expected = (Get-FileHash -InputStream $stream).Hash }
+                finally { $stream.Dispose() }
+                if ((Get-FileHash -LiteralPath (Join-Path $app $entry.Name)).Hash -ne $expected) {
+                    throw "El binario publicado no coincide con el runtime verificado: $($entry.Name)."
+                }
+            }
+        }
+        finally { $runtimeArchive.Dispose() }
+    }
+
     $runtimeConfig = Get-Content -LiteralPath (Join-Path $app 'AudioControl.App.runtimeconfig.json') -Raw | ConvertFrom-Json
     $frameworks = $runtimeConfig.runtimeOptions.includedFrameworks
     foreach ($framework in @('Microsoft.NETCore.App','Microsoft.WindowsDesktop.App')) {
@@ -113,7 +138,6 @@ try {
     $label = if ($Candidata) { "$version-$Candidata" } else { $version }
     $zipName = "AudioControl-$label-win-x64.zip"
     $temporaryZip = Join-Path $work $zipName
-    Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem
     $archive = [IO.Compression.ZipFile]::Open($temporaryZip, [IO.Compression.ZipArchiveMode]::Create)
     try {
         foreach ($name in @('MANIFEST.sha256') + $paths) {
