@@ -19,6 +19,7 @@ internal sealed class DuplicationDriftController(DuplicationLatencySettings sett
     public const double LimitPpm = 1250;
     private const double SlewPpmPerSecond = 200;
     private double integral;
+    private double? previousDrift;
     private double filteredOccupancy = settings.TargetMs;
 
     public double CorrectionPpm { get; private set; }
@@ -34,6 +35,14 @@ internal sealed class DuplicationDriftController(DuplicationLatencySettings sett
         filteredOccupancy += Math.Min(dt / 1.5, 1) * (occupancyWithoutDelayMs - filteredOccupancy);
         var error = settings.TargetMs - filteredOccupancy;
         var bias = relativeDriftPpm ?? 0;
+        // Transfer the learned rate between clock feed-forward and buffer feedback.
+        // A clock dropout must not discard the rate, or count it twice on reacquisition.
+        if (previousDrift is double lost && !relativeDriftPpm.HasValue)
+            integral = Math.Clamp(integral + lost, -LimitPpm, LimitPpm);
+        else if (!previousDrift.HasValue && relativeDriftPpm.HasValue)
+            integral -= Math.Clamp(integral, Math.Min(0, bias), Math.Max(0, bias));
+        previousDrift = relativeDriftPpm;
+
         var proposedIntegral = Math.Clamp(integral + error * settings.Integral * dt, -LimitPpm, LimitPpm);
         var proportional = settings.Proportional * error;
         var proposed = bias + proportional + proposedIntegral;
@@ -51,6 +60,7 @@ internal sealed class DuplicationDriftController(DuplicationLatencySettings sett
     public void Reset()
     {
         integral = 0;
+        previousDrift = null;
         CorrectionPpm = 0;
         filteredOccupancy = settings.TargetMs;
         State = enabled ? DuplicationCompensationState.BufferOnly : DuplicationCompensationState.Disabled;

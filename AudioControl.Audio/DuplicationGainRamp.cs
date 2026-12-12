@@ -26,6 +26,12 @@ internal struct DuplicationGainRamp
         remaining = current == target ? 0 : rampFrames;
     }
 
+    public void FadeIn()
+    {
+        start = current = 0;
+        remaining = target == 0 ? 0 : rampFrames;
+    }
+
     public float Next()
     {
         if (remaining > 0)

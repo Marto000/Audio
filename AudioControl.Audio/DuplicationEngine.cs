@@ -22,6 +22,8 @@ internal interface IDuplicationStream : IDisposable
 internal interface IDuplicationCapture : IDuplicationStream, IDuplicationDeviceClock
 {
     int Capture(byte[] buffer, out bool silent, out bool discontinuity);
+    // Called after draining all available packets. Event-driven streams may wake earlier.
+    void WaitForPacket(CancellationToken token) => token.WaitHandle.WaitOne(5);
 }
 
 internal interface IDuplicationRender : IDuplicationStream, IDuplicationDeviceClock
@@ -85,7 +87,7 @@ public sealed class DuplicationEngine : IAudioDuplication
 
     public bool IsEnabled => backend is not null;
     public int MaxDestinations { get; }
-    public bool SupportsApplicationCapture => processSource?.IsSupported == true;
+    public bool SupportsApplicationCapture => IsEnabled && processSource?.IsSupported == true;
     public DuplicationSnapshot Snapshot => Volatile.Read(ref snapshot);
 
     public Task<DuplicationResult> StartAsync(DuplicationRequest request, CancellationToken token = default)
@@ -100,8 +102,8 @@ public sealed class DuplicationEngine : IAudioDuplication
                 return Rejected(DuplicationError.SystemSuspended);
             if (!IsEnabled)
                 return Rejected(DuplicationError.Disabled);
-            if (request.Destinations is null || request.GeneralVolume is null ||
-                (request.Application is null ? string.IsNullOrWhiteSpace(request.SourceId) : !string.IsNullOrEmpty(request.SourceId)))
+            if (request?.Destinations is null || request.GeneralVolume is null || !Enum.IsDefined(request.LatencyProfile) ||
+                (request.Application is null ? InvalidEndpointId(request.SourceId) : !string.IsNullOrEmpty(request.SourceId)))
                 return Rejected(DuplicationError.InvalidEndpoints);
             if (request.Application is not null && !SupportsApplicationCapture)
                 return Rejected(DuplicationError.ProcessUnsupported);
@@ -109,7 +111,7 @@ public sealed class DuplicationEngine : IAudioDuplication
             if (destinations.Length > MaxDestinations)
                 return Rejected(DuplicationError.TooManyDestinations);
             if (destinations.Length == 0 || destinations.Any(item => item is null ||
-                    string.IsNullOrWhiteSpace(item.EndpointId) || item.Volume is null ||
+                    InvalidEndpointId(item.EndpointId) || item.Volume is null ||
                     item.DelayMs is < 0 or > DuplicationSynchronizationLimits.MaximumDelayMs) ||
                 destinations.Any(item => ReferenceEquals(item.Volume, request.GeneralVolume)) ||
                 destinations.DistinctBy(item => item.Volume).Count() != destinations.Length)
@@ -143,6 +145,9 @@ public sealed class DuplicationEngine : IAudioDuplication
             return session.Ready.Task;
         }
     }
+
+    // Prevent ID aliases caused by truncation in native string parameters.
+    private static bool InvalidEndpointId(string id) => string.IsNullOrWhiteSpace(id) || id.Contains('\0');
 
     public Task StopAsync() => RequestStop(DuplicationStopReason.Requested);
 
@@ -183,12 +188,16 @@ public sealed class DuplicationEngine : IAudioDuplication
     {
         lock (gate)
         {
-            var session = active;
-            var lane = session?.Lanes.FirstOrDefault(lane => EndpointComparer.Equals(lane.View.EndpointId, endpointId));
+            if (active is not { } session)
+                return Task.CompletedTask;
+            var lane = session.Lanes.FirstOrDefault(lane => EndpointComparer.Equals(lane.View.EndpointId, endpointId));
             if (lane is null)
                 return Task.CompletedTask;
             lane.RequestStop();
-            UpdateDestinationState(session!);
+            // No render worker owns this lane until the source is ready.
+            if (session.SourceFormat is null)
+                lane.CompleteIfUnopened();
+            UpdateDestinationState(session);
             return lane.Completed.Task;
         }
     }
@@ -216,6 +225,7 @@ public sealed class DuplicationEngine : IAudioDuplication
             using var lease = backend!.AcquireSession();
             try
             {
+                session.Token.ThrowIfCancellationRequested();
                 Capture(session);
             }
             catch (Exception failure)
@@ -282,6 +292,7 @@ public sealed class DuplicationEngine : IAudioDuplication
             session.SourceProgress.Mark(DuplicationOperation.Start);
             capture.Start();
             session.Token.ThrowIfCancellationRequested();
+            session.SourceProgress.Mark(DuplicationOperation.Validate);
             capture.CheckEndpoint();
             lock (gate)
             {
@@ -290,6 +301,8 @@ public sealed class DuplicationEngine : IAudioDuplication
                 session.Clock.Start();
                 foreach (var lane in session.Lanes)
                 {
+                    if (lane.IsTerminal)
+                        continue;
                     lane.BeginOpen();
                     session.RenderWorkers.Add(StartWorker(() =>
                         lane.Run(backend!, format, () => session.SourceClock, () => OnDestinationChanged(session, lane))));
@@ -305,7 +318,7 @@ public sealed class DuplicationEngine : IAudioDuplication
         finally
         {
             lock (gate)
-                BeginStopping(session, DuplicationStopReason.NoDestinations);
+                BeginStopping(session, DuplicationStopReason.Cancelled);
             session.SourceProgress.Mark(DuplicationOperation.Release);
         }
     }
@@ -336,7 +349,8 @@ public sealed class DuplicationEngine : IAudioDuplication
 
     private void Distribute(Session session, IDuplicationCapture capture, byte[] buffer)
     {
-        long nextCheck = 0;
+        // The source was validated just before starting the render workers.
+        long nextCheck = 250;
         var sourceClock = new DuplicationClockEstimator(capture.Format.SampleRate);
         while (!session.Token.IsCancellationRequested)
         {
@@ -357,17 +371,20 @@ public sealed class DuplicationEngine : IAudioDuplication
                 session.SourceProgress.Mark(DuplicationOperation.Read);
                 var (frames, silent, discontinuity) = Read(capture, buffer);
                 if (frames == 0)
+                {
+                    if (!session.Token.IsCancellationRequested)
+                        capture.WaitForPacket(session.Token);
                     break;
+                }
                 if (discontinuity)
                 {
                     sourceClock.Reset();
                     session.SourceClock = sourceClock.Read(DuplicationTime.Now);
                 }
                 foreach (var lane in session.Lanes)
-                    lane.Feed(buffer, frames, silent, discontinuity);
+                    if (!lane.IsTerminal)
+                        lane.Feed(buffer, frames, silent, discontinuity);
             }
-
-            session.Token.WaitHandle.WaitOne(5);
         }
     }
 

@@ -2,11 +2,66 @@ using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using AudioControl.Audio;
 using AudioControl.Core;
+using NAudio.CoreAudioApi;
 
 namespace AudioControl.Tests;
 
 public sealed class DuplicationPcmTests
 {
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 1)]
+    [InlineData(true, 2)]
+    public void CaptureReleasesSilentOrInvalidPacketsWithoutReadingANullPointer(bool silent, int frames)
+    {
+        var client = new NullPacket(silent, (uint)frames);
+        DuplicationClockSample? clock = new(1, 48000, 2);
+        var buffer = new byte[MonoFloat.FrameBytes];
+        if (silent && frames == 1)
+        {
+            Assert.Equal(1, WindowsDuplicationBackend.ReadPacket(client, MonoFloat, buffer, ref clock,
+                out var wasSilent, out var discontinuity));
+            Assert.True(wasSilent && discontinuity);
+            Assert.Null(clock);
+        }
+        else
+        {
+            var failure = Assert.Throws<DuplicationFailure>(() =>
+                WindowsDuplicationBackend.ReadPacket(client, MonoFloat, buffer, ref clock, out _, out _));
+            Assert.Equal(DuplicationError.CaptureFailed, failure.Error);
+        }
+        Assert.Equal((uint)frames, client.Released);
+    }
+
+    private sealed class NullPacket(bool silent, uint size) : WindowsDuplicationBackend.IAudioCaptureClient
+    {
+        public uint Released { get; private set; }
+
+        public int GetNextPacketSize(out uint frames)
+        {
+            frames = size;
+            return 0;
+        }
+
+        public int GetBuffer(out nint data, out uint frames, out AudioClientBufferFlags flags,
+            out ulong devicePosition, out ulong counterPosition)
+        {
+            data = 0;
+            frames = size;
+            flags = AudioClientBufferFlags.TimestampError | AudioClientBufferFlags.DataDiscontinuity;
+            if (silent)
+                flags |= AudioClientBufferFlags.Silent;
+            devicePosition = counterPosition = 1;
+            return 0;
+        }
+
+        public int ReleaseBuffer(uint frames)
+        {
+            Released += frames;
+            return 0;
+        }
+    }
+
     private static readonly DuplicationFormat MonoFloat = new(48000, 1, 32, 32, PcmEncoding.Float);
     private static readonly DuplicationFormat StereoFloat = MonoFloat with { Channels = 2 };
 
@@ -131,6 +186,65 @@ public sealed class DuplicationPcmTests
         Assert.Equal(1, pipe.Count);
         pipe.Take(output, ref gain);
         Assert.Equal(0.1f, ReadFloats(output)[0], 6);
+    }
+
+    [Theory]
+    [InlineData(44100)]
+    [InlineData(48000)]
+    public void PrefillIsIntentionalAndStarvationFadesOutAndBackInOnce(int rate)
+    {
+        var format = StereoFloat with { SampleRate = rate };
+        var block = rate / 100;
+        var pipe = new DuplicationPcmBuffer(format, format, block * 3);
+        var input = FloatBytes(Enumerable.Repeat(1f, 4 * block).ToArray());
+        var output = new byte[block * format.FrameBytes];
+        var gain = new DuplicationGainRamp(rate, 0.5f);
+
+        pipe.Add(input, block / 2, false, false);
+        Assert.False(pipe.RenderBlock(output, ref gain, block, false));
+        Assert.Equal(0, pipe.Missing);
+        Assert.Equal(0, pipe.Underflows);
+        pipe.Add(input, block, false, false);
+        Assert.True(pipe.RenderBlock(output, ref gain, block, false));
+        Assert.False(pipe.RenderBlock(output, ref gain, block, true));
+        var samples = ReadFloats(output);
+        Assert.Equal(0.5f, samples[0]);
+        Assert.InRange(samples[(block / 2 - 2) * 2], 0.001f, 0.01f);
+        Assert.All(samples[((block / 2 - 1) * 2)..], sample => Assert.Equal(0, sample));
+        Assert.False(pipe.RenderBlock(output, ref gain, block, false));
+        Assert.Equal(1, pipe.Underflows);
+        Assert.Equal(2 * block - block / 2, pipe.Missing);
+
+        pipe.Add(input, block, false, false);
+        Assert.True(pipe.RenderBlock(output, ref gain, block, false));
+        var recovered = ReadFloats(output);
+        for (var i = 0; i < block; i++)
+        {
+            Assert.Equal(0.5f * (i + 1) / block, recovered[i * 2], 6);
+            Assert.Equal(recovered[i * 2], recovered[i * 2 + 1]);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DiscardingAudioRestartsTheRampWithoutBypassingMute(bool discontinuity)
+    {
+        var pipe = new DuplicationPcmBuffer(MonoFloat, MonoFloat, 480);
+        var input = FloatBytes(Enumerable.Repeat(1f, 480).ToArray());
+        var output = new byte[input.Length];
+        var gain = new DuplicationGainRamp(48000, 0.8f);
+        foreach (var target in new[] { 0.8f, 0f })
+        {
+            gain.Retarget(target);
+            pipe.Add(input, 480, false, false);
+            pipe.Add(input, 480, false, discontinuity);
+            Assert.True(pipe.RenderBlock(output, ref gain, 480, false));
+            var rendered = ReadFloats(output);
+            Assert.Equal(target / 480, rendered[0], 6);
+            Assert.Equal(target, rendered[^1]);
+            Assert.All(rendered, sample => Assert.InRange(sample, 0f, target));
+        }
     }
 
     [Fact]

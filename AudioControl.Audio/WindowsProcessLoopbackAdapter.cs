@@ -39,7 +39,7 @@ internal sealed class WindowsProcessLoopbackAdapter : IProcessLoopbackAdapter
     private sealed class ProcessStream(IAudioClient client) : IDuplicationCapture
     {
         private IAudioCaptureClient? capture;
-        private AutoResetEvent? ready;
+        private CaptureSignal? signal;
         private DuplicationClockSample? packetClock;
         private bool started;
 
@@ -70,8 +70,8 @@ internal sealed class WindowsProcessLoopbackAdapter : IProcessLoopbackAdapter
             WindowsDuplicationBackend.CheckEndpoint(client.GetBufferSize(out var frames), DuplicationError.SourceDisconnected);
             Capacity = checked((int)frames);
             capture = GetService<IAudioCaptureClient>(client, DuplicationError.SourceDisconnected);
-            ready = new(false);
-            WindowsDuplicationBackend.CheckEndpoint(client.SetEventHandle(ready.SafeWaitHandle.DangerousGetHandle()), DuplicationError.SourceDisconnected);
+            signal = new();
+            signal.Register(client);
         }
 
         public void Start()
@@ -83,6 +83,8 @@ internal sealed class WindowsProcessLoopbackAdapter : IProcessLoopbackAdapter
         public void CheckEndpoint() { /* The process lease checks the origin independently of MMDevice. */ }
 
         public DuplicationClockSample? ReadClock() => packetClock;
+
+        public void WaitForPacket(CancellationToken token) => signal!.Wait(token);
 
         public int Capture(byte[] buffer, out bool silent, out bool discontinuity) =>
             ReadPacket(capture!, Format, buffer, ref packetClock, out silent, out discontinuity);
@@ -108,7 +110,7 @@ internal sealed class WindowsProcessLoopbackAdapter : IProcessLoopbackAdapter
             }
             finally
             {
-                ready?.Dispose();
+                signal?.Dispose();
                 CoUninitialize();
             }
         }

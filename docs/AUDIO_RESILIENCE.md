@@ -16,7 +16,9 @@ El motor experimental exige `--validate-duplication` y una orden manual tanto pa
 
 El origen y el mutex pertenecen a un trabajador. Cada render pertenece a otro trabajador. Las llamadas COM, incluidas las liberaciones, quedan en sus hilos de trabajo o en el MTA de activación. La parada general cancela los tokens y devuelve la misma tarea de desmontaje a todos sus solicitantes. Se libera el mutex después de cerrar la captura y unir los trabajadores de render. El cierre de AudioControl bloquea nuevas solicitudes, deja al Dispatcher actualizar el estado y espera el desmontaje antes de cerrar la ventana. Si Windows termina la sesión, la aplicación señala la cancelación y el sistema decide el tiempo de cierre.
 
-El monitor de progreso despierta cada **250 ms**. Da al origen hasta **8 s** para adquirir el mutex y abrir e iniciar la captura, y hasta **8 s** a cada destino desde que se le asigna su trabajador. Ese plazo abarca la espera nativa de activación por proceso de **5 s** y deja margen a la creación de hilos, la consulta del formato y la apertura en compartido. Tras el inicio, **3 s** sin progreso en un trabajador indican un bloqueo frente a los sondeos habituales de 5 ms y las comprobaciones periódicas de 250 ms. La parada general también se escala tras **3 s**. Son umbrales de diagnóstico, con la resolución adicional del monitor y del planificador, y no límites del tiempo que puede tardar un controlador en devolver el control.
+En 9A la cancelación durante la adquisición de la exclusión se comprueba de nuevo antes de abrir el origen. Detener un destino aún sin trabajador impide su apertura aunque la activación del origen termine después. Se rechazan identificadores con caracteres nulos para evitar truncarlos en la frontera nativa. El reinicio sigue siendo manual.
+
+El monitor de progreso despierta cada **250 ms**. Da al origen hasta **8 s** para adquirir el mutex y abrir e iniciar la captura, y hasta **8 s** a cada destino desde que se le asigna su trabajador. Ese plazo abarca la espera nativa de activación por proceso de **5 s** y deja margen a la creación de hilos, la consulta del formato y la apertura en compartido. Tras el inicio, **3 s** sin progreso en un trabajador indican un bloqueo frente al render cada 5 ms, la captura por evento con respaldo a los 10 ms y las comprobaciones periódicas de 250 ms. La parada general también se escala tras **3 s**. Son umbrales de diagnóstico, con la resolución adicional del monitor y del planificador, y no límites del tiempo que puede tardar un controlador en devolver el control.
 
 Si un destino supera el plazo, se cancela sólo ese trabajador. Si el origen falla o el último destino deja de ser viable, se cancelan todas las copias. Un bloqueo conserva el seguimiento y la exclusión hasta que el trabajador vuelva. Cuando concluye la limpieza, el estado permite reconsiderar un inicio manual. Un fallo de activación por proceso que deja pendiente un callback mantiene el mutex hasta descartar el cliente tardío y liberar la operación. El API público carece de cancelación nativa. [Activación asíncrona de Core Audio](https://learn.microsoft.com/windows/win32/api/mmdeviceapi/nf-mmdeviceapi-activateaudiointerfaceasync)
 
@@ -29,13 +31,26 @@ Si un destino supera el plazo, se cancela sólo ese trabajador. Si el origen fal
 
 ## Diagnóstico local
 
-El estado general y las filas muestran el fallo y qué copias continúan. La vista básica ofrece una acción de recuperación y los detalles profesionales incluyen componente, operación, tipo y, si está disponible, HRESULT. Se registran transiciones, errores de selección, plazos y resultados de intentos de recuperación. El consumidor de archivo recibe hasta 32 eventos pendientes y descarta los más antiguos si se satura. Cada archivo rota a 256 KiB y se guarda una generación anterior. Los eventos contienen categorías y códigos. Se excluyen muestras PCM, rutas, identificadores de endpoints, PID y datos de sesión.
+El estado general y las filas muestran el fallo y qué copias continúan. La vista básica ofrece una acción de recuperación y los detalles de Desarrollador incluyen componente, operación, tipo y, si está disponible, HRESULT. Se registran transiciones, errores de selección, plazos y resultados de intentos de recuperación. El consumidor de archivo recibe hasta 32 eventos pendientes y descarta los más antiguos si se satura. Cada archivo rota a 256 KiB y se guarda una generación anterior. Los eventos contienen categorías y códigos. Se excluyen muestras PCM, rutas, identificadores de endpoints, PID y datos de sesión.
 
 ## Evidencia y límites
 
 Las verificaciones de 3F usan PCM sintético, reloj de supervisión manual y adaptadores con fallos inyectables. El ensayo de sincronización existente incluye escenarios de hasta ocho horas virtuales por caso. Se conservan las pruebas de formatos, inicialización parcial, relojes inválidos, cambios rápidos de ganancia, discontinuidades y desbordamiento. Las pruebas nuevas comprueban la exclusión durante un atasco, la activación tardía y la cancelación, la recuperación manual, la pérdida simultánea de salidas, el servicio de audio, el formato, la suspensión y el cierre. Los ensayos de resistencia recorren 100 ciclos por combinación de origen y número de destinos usando la semilla `0x3F`.
 
 La supervisión observa el progreso de trabajadores, no el sonido audible. El controlador puede tardar indefinidamente en devolver una llamada. La verificación del árbol y de las rutas depende de la información disponible de Windows, y los relojes, las rutas externas y los perfiles físicos pueden tener otros comportamientos. El procedimiento de 3G incluye aislamiento entre aplicaciones, eventos reales de Windows, latencia acústica y pruebas prolongadas de COM. [Batería física de 3G](BLOCK_3_VALIDATION.md#batería-integral-de-3g)
+
+## Verificación conjunta 9A y 9B
+
+Sobre la base `a1c1e44`, la referencia pasó 446 pruebas. El cierre pasó 467 sin omisiones, incluidos 400 ciclos de recuperación con semilla fija y las simulaciones de deriva de hasta ocho horas virtuales. La prueba de cuatro destinos compensados (−1.000, −100, +250 y +1.000 ppm) registró cero descartes y cero cuadros ausentes en el modelo de ocho horas.
+
+Muestra con cuatro destinos por origen y procesos de prueba separados, 20 ciclos, 12 s de estabilización y 10 s de observación, siguiendo los comandos de rendimiento de 3F.
+
+| Origen simulado | CPU del proceso en 10 s | Residente / privada (MiB) | Cuadros en cola agregados mín. / media / máx. | Descartes / cuadros faltantes | Inicio / parada media (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Dispositivo | 62,50 ms | 103,43 / 57,58 | 8.489 / 8.801 / 9.261 | 0 / 0 | 1,38 / 0,12 |
+| Aplicación | 125,00 ms | 104,99 / 58,76 | 9.104 / 9.515 / 10.148 | 0 / 0 | 16,69 / 0,16 |
+
+El inicio termina al estar lista la primera copia. La aplicación incluye un retraso artificial nominal de 12 ms. Los manejadores del proceso tras recolección pasaron de 376 a 390 y de 377 a 388, respectivamente. Las muestras incluyen el host y los adaptadores simulados. Falta medir el consumo de los eventos WASAPI, la liberación nativa sostenida y el resultado acústico en la [campaña final](RELEASE_VALIDATION.md).
 
 ## Resultados de resistencia
 

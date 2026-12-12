@@ -14,6 +14,8 @@ internal sealed class DuplicationPcmBuffer
     private readonly double inverseDestinationPhase;
     private long step;
     private int head;
+    private bool resumeAfterGap;
+    private bool fadeAfterDiscard;
     private long phase;
     private bool previous;
     private float left;
@@ -57,6 +59,7 @@ internal sealed class DuplicationPcmBuffer
         if (discontinuity)
         {
             previous = false;
+            fadeAfterDiscard = true;
             Dropped += Count;
             Count = 0;
             head = 0;
@@ -70,7 +73,7 @@ internal sealed class DuplicationPcmBuffer
             var nextLeft = silent ? 0 : Decode(pcm.Slice(offset, width), source);
             var nextRight = silent || source.Channels == 1 ? nextLeft : Decode(pcm.Slice(offset + width, width), source);
 
-            if (!previous)
+            if (!previous || (step == destinationPhase && phase == destinationPhase))
             {
                 Append(nextLeft, nextRight);
                 phase = step;
@@ -92,10 +95,36 @@ internal sealed class DuplicationPcmBuffer
             right = nextRight;
         }
         if (Dropped > droppedBefore)
+        {
             Overflows++;
+            fadeAfterDiscard = true;
+        }
     }
 
-    public bool Take(Span<byte> pcm, ref DuplicationGainRamp gain)
+    public bool RenderBlock(Span<byte> pcm, ref DuplicationGainRamp gain, int prefillFrames, bool primed)
+    {
+        var frames = pcm.Length / destination.FrameBytes;
+        if (!primed && Count < Math.Max(prefillFrames, frames))
+        {
+            // Expected prefill is not a buffer underrun. Count only outstanding dropout silence.
+            pcm.Clear();
+            if (resumeAfterGap)
+                Missing += frames;
+            gain.Advance(frames);
+            return false;
+        }
+
+        if (resumeAfterGap || fadeAfterDiscard)
+            gain.FadeIn();
+        fadeAfterDiscard = false;
+        var fadeOut = Count < frames ? Math.Min(Count, destination.SampleRate / 500) : 0;
+        resumeAfterGap = !Take(pcm, ref gain, fadeOut);
+        return !resumeAfterGap;
+    }
+
+    public bool Take(Span<byte> pcm, ref DuplicationGainRamp gain) => Take(pcm, ref gain, 0);
+
+    private bool Take(Span<byte> pcm, ref DuplicationGainRamp gain, int fadeOut)
     {
         if (pcm.Length % destination.FrameBytes != 0)
             throw new ArgumentException("Incomplete render frame.", nameof(pcm));
@@ -108,39 +137,41 @@ internal sealed class DuplicationPcmBuffer
             var offset = index * destination.FrameBytes;
             var sample = head * destination.Channels;
             var multiplier = gain.Next();
+            if (index >= copied - fadeOut)
+                multiplier *= (copied - index - 1) / (float)fadeOut;
             Encode(pcm.Slice(offset, width), samples[sample] * multiplier, destination);
             if (destination.Channels == 2)
                 Encode(pcm.Slice(offset + width, width), samples[sample + 1] * multiplier, destination);
-            head = (head + 1) % Capacity;
+            if (++head == Capacity)
+                head = 0;
         }
 
         Count -= copied;
         if (copied == frames)
             return true;
 
-        WriteSilence(pcm[(copied * destination.FrameBytes)..]);
+        pcm[(copied * destination.FrameBytes)..].Clear();
+        Missing += frames - copied;
+        Underflows++;
         gain.Advance(frames - copied);
         previous = false;
         return false;
-    }
-
-    public void WriteSilence(Span<byte> pcm)
-    {
-        pcm.Clear();
-        Missing += pcm.Length / destination.FrameBytes;
-        Underflows++;
     }
 
     private void Append(float newLeft, float newRight)
     {
         if (Count == Capacity)
         {
-            head = (head + 1) % Capacity;
+            if (++head == Capacity)
+                head = 0;
             Count--;
             Dropped++;
         }
 
-        var index = ((head + Count) % Capacity) * destination.Channels;
+        var tail = head + Count;
+        if (tail >= Capacity)
+            tail -= Capacity;
+        var index = tail * destination.Channels;
         if (destination.Channels == 1)
             samples[index] = (newLeft + newRight) * 0.5f;
         else

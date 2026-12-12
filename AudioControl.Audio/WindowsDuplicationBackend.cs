@@ -16,7 +16,8 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
     private const long BufferDuration = 400_000; // 40 ms requested. WASAPI decides the actual capacity.
 
     public IDisposable AcquireSession() => new SessionLease();
-    public IDuplicationCapture OpenCapture(string endpointId) => Open(new CaptureStream(), endpointId, AudioClientStreamFlags.Loopback);
+    public IDuplicationCapture OpenCapture(string endpointId) => Open(new CaptureStream(), endpointId,
+        AudioClientStreamFlags.Loopback | AudioClientStreamFlags.EventCallback);
     public IDuplicationRender OpenRender(string endpointId) => Open(new RenderStream(), endpointId, AudioClientStreamFlags.NoPersist);
 
     private static T Open<T>(T stream, string endpointId, AudioClientStreamFlags flags) where T : Stream
@@ -70,6 +71,7 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
         public DuplicationFormat Format { get; private set; }
         public int Capacity { get; private set; }
         protected IAudioClient Client => client!;
+        protected CaptureSignal? Signal { get; private set; }
         protected abstract object OpenService();
 
         public void Initialize(string endpointId, AudioClientStreamFlags flags)
@@ -92,7 +94,14 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
             {
                 CheckStream(formatResult);
                 Format = ReadFormat(nativeFormat);
-                CheckStream(client.Initialize(AudioClientShareMode.Shared, flags, BufferDuration, 0, nativeFormat, 0));
+                var eventDriven = (flags & AudioClientStreamFlags.EventCallback) != 0;
+                // WASAPI chooses the shared event-driven capture period and capacity.
+                CheckStream(client.Initialize(AudioClientShareMode.Shared, flags, eventDriven ? 0 : BufferDuration, 0, nativeFormat, 0));
+                if (eventDriven)
+                {
+                    Signal = new();
+                    Signal.Register(client);
+                }
             }
             finally { Marshal.FreeCoTaskMem(nativeFormat); }
 
@@ -179,10 +188,25 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
             }
             finally
             {
+                Signal?.Dispose();
                 if (comInitialized)
                     CoUninitialize();
             }
         }
+    }
+
+    // Each signal belongs to a single capture worker and outlives its audio client.
+    internal sealed class CaptureSignal : IDisposable
+    {
+        private readonly AutoResetEvent ready = new(false);
+        private WaitHandle[]? handles;
+
+        public void Register(IAudioClient client) =>
+            CheckEndpoint(client.SetEventHandle(ready.SafeWaitHandle.DangerousGetHandle()), DuplicationError.SourceDisconnected);
+
+        // A missed notification must not stall validation, clock sampling or shutdown.
+        public void Wait(CancellationToken token) => WaitHandle.WaitAny(handles ??= [token.WaitHandle, ready], 10);
+        public void Dispose() => ready.Dispose();
     }
 
     private sealed class CaptureStream() : Stream(DuplicationError.SourceDisconnected, DuplicationError.CaptureFailed), IDuplicationCapture
@@ -191,6 +215,7 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
         private DuplicationClockSample? packetClock;
         public DuplicationClockSample? ReadClock() => packetClock;
         protected override object OpenService() => capture = GetStreamService<IAudioCaptureClient>();
+        public void WaitForPacket(CancellationToken token) => Signal!.Wait(token);
 
         public int Capture(byte[] buffer, out bool silent, out bool discontinuity) =>
             ReadPacket(capture!, Format, buffer, ref packetClock, out silent, out discontinuity);
@@ -208,10 +233,10 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
             DuplicationError.SourceDisconnected, DuplicationError.CaptureFailed);
         try
         {
-            if (frames > (uint)(buffer.Length / format.FrameBytes))
+            silent = (flags & AudioClientBufferFlags.Silent) != 0;
+            if (frames > (uint)(buffer.Length / format.FrameBytes) || (frames != 0 && !silent && data == 0))
                 throw new DuplicationFailure(DuplicationError.CaptureFailed);
 
-            silent = (flags & AudioClientBufferFlags.Silent) != 0;
             discontinuity = (flags & AudioClientBufferFlags.DataDiscontinuity) != 0;
             packetClock = frames > 0 && (flags & AudioClientBufferFlags.TimestampError) == 0
                 ? new(position, (ulong)format.SampleRate, timestamp) : null;
@@ -246,10 +271,16 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
                 StreamMaximumMs = latency / 10_000d;
             var iid = typeof(IAudioClock).GUID;
             var result = Client.GetService(in iid, out var service);
-            if (result == 0 && service is IAudioClock acquired && acquired.GetFrequency(out frequency) == 0 && frequency > 0)
-                clock = acquired;
-            else if (service is not null)
-                Release(service);
+            try
+            {
+                if (result == 0 && service is IAudioClock acquired && acquired.GetFrequency(out frequency) == 0 && frequency > 0)
+                    clock = acquired;
+            }
+            finally
+            {
+                if (clock is null && service is not null)
+                    Release(service);
+            }
         }
 
         public DuplicationClockSample? ReadClock() =>

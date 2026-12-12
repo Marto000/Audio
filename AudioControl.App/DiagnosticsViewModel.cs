@@ -171,6 +171,7 @@ internal sealed class DiagnosticsViewModel : INotifyPropertyChanged
         var source = duplication;
         if (!experimental())
             return translate("DiagnosticsBuffer") + " · " + Missing + Environment.NewLine + translate("DiagnosticsEstimate") + " · " + Missing;
+        source.Refresh();
         var result = new StringBuilder();
         void Line(params string?[] lines)
         {
@@ -180,10 +181,10 @@ internal sealed class DiagnosticsViewModel : INotifyPropertyChanged
         }
         Line(translate("Duplication"), source.Status, source.Error, source.DiagnosticText, source.ActiveApplication,
             source.EndpointMode ? source.SourceId : null, source.SourceFormat,
-            source.SourceClockText, source.Runtime, source.StopReason);
+            source.SourceClockText, source.Runtime, source.StopReason, source.RecoveryAction, source.SynchronizationSummary);
         foreach (var item in source.Destinations)
             Line(item.Name + " · " + item.Id, item.Status, item.Error, item.DiagnosticText, item.Format,
-                item.Metrics, item.SynchronizationText);
+                item.DelaySummary, item.Metrics, item.SynchronizationStatus, item.SynchronizationText);
         if (!source.Destinations.Any(item => item.Metrics.Length > 0))
             Line(translate("DiagnosticsBuffer") + " · " + Missing);
         if (!source.Destinations.Any(item => item.SynchronizationText.Length > 0))

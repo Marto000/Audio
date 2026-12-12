@@ -1,4 +1,4 @@
-# Sincronización experimental de Duplicación (3D)
+# Sincronización experimental de Duplicación (3D y 9B)
 
 Una captura loopback alimenta hasta cuatro trabajadores de reproducción. Cada destino conserva su mezcla PCM, ganancia, reloj de salida y cola. **Equilibrado**, compensación activada y 0 ms de retardo adicional son los ajustes iniciales. El motor fija la configuración al iniciar. Se puede modificar o restablecer con el motor detenido. El original sigue su propia ruta.
 
@@ -26,9 +26,17 @@ El ABI se contrastó con `Audioclient.h` del SDK público. Se reutilizan las int
 
 El estimador por dispositivo conserva posición, frecuencia, QPC, frecuencia efectiva y confianza. En intervalos de al menos 4 s estima `r = (Δposición/f_nominal) / Δt_QPC`. La frecuencia efectiva es `f_PCM × r` y la deriva es `(r−1) × 10⁶` ppm. La actualización de la deriva aplica un peso de 0,25 a la medición nueva. Una regresión de posición o QPC, cambio de frecuencia nominal, salto residual de más de 50 ms o jitter suavizado de más de 12 ms invalida el ancla. Se exige progreso reciente en 1,25 s. Se descartan marcas que disten más de 3 s de la observación local. Tras una anomalía se adquieren nuevas referencias. La falta de un par fiable activa el control por ocupación.
 
+## Viabilidad de calibración automática en 9B
+
+Con los relojes de flujo y el contador común se puede estimar la diferencia de ritmo sin añadir hardware. El controlador corrige esa deriva. Las lecturas de padding permiten seguir la cola digital. El máximo de flujo permanece fijo durante la sesión. El [loopback de WASAPI](https://learn.microsoft.com/windows/win32/coreaudio/loopback-recording) puede proceder del motor de audio o de un punto de captura del hardware. Ninguna de esas referencias permite observar de forma general la llegada del sonido al oyente tras el transporte, el DSP y la propagación.
+
+Un micrófono integrado podría servir como referencia común para comparar pulsos separados de varios altavoces mediante correlación en una posición fija. Requeriría captura autorizada, señal distinguible y ensayos repetibles de ruido, ecos, procesamiento del micrófono y geometría. No cubre auriculares aislados ni permite deducir la latencia absoluta sin conocer el recorrido de entrada. Se mantiene la compensación de ritmo y el ajuste manual. No se emiten tonos ni se activa el micrófono para calibrar.
+
 ## Controlador y remuestreo
 
 El error es `objetivo_del_perfil − (cola_ms − retardo_manual_ms)`. Un filtro de primer orden con escala temporal de 1,5 s reduce la influencia de paquetes e hilos. Cada 250 ms, el PI combina `Kp × error` y la integral acotada. Si los dos relojes son fiables, añade `((r_destino / r_origen) − 1) × 10⁶` ppm. Un valor positivo produce más cuadros por paquete. La integral sólo avanza dentro del margen o en sentido de salida de la saturación.
+
+Desde 9B, al perder el reloj se transfiere su última aportación a la integral acotada. Al recuperarlo se descuenta la parte ya aprendida en el mismo sentido. El exceso de jitter invalida la lectura en la propia actualización, sin esperar al cierre de la ventana de cuatro segundos.
 
 La corrección se limita a **±1.250 ppm** y su cambio a **200 ppm/s**. El ensayo inicial de ±1.000 ppm podía igualar un desfase de velocidad de 1.000 ppm sin margen para corregir el error acumulado al arrancar. Se añadieron 250 ppm de margen y se verificó la convergencia hasta ±1.000 ppm. Los casos de ±1.750 ppm saturan y pueden necesitar las protecciones de emergencia. La interfaz muestra el estado al límite. Durante el prellenado se suspende la integración y una discontinuidad de captura vacía la cola afectada y reinicia fase, controlador y referencias.
 
@@ -46,7 +54,13 @@ La interpolación lineal mantiene continuidad de fase y amplitud, y su respuesta
 
 El modo bajo acumula menos antes de reproducir y corrige con más decisión. Estable deja más margen frente a faltas y ajusta más lentamente. En un ensayo PCM con la cola inicialmente en su objetivo, una interrupción de captura de 35 ms generó 10 ms de silencio en Baja latencia y cero en los otros perfiles. Con 55 ms, los tres resultados fueron 30, 10 y 0 ms de silencio. El retardo manual de **0–150 ms** extiende en la misma cantidad tanto el prellenado como la capacidad de esa cola. En el cálculo del PI se resta esa aportación manual para conservar el objetivo propio del perfil. El objetivo combinado máximo es 215 ms y la capacidad máxima es 350 ms por destino. Todos los retardos son añadidos.
 
-Con cuatro destinos estéreo a 48 kHz y retardo máximo se reservan hasta **4 × 16.800 cuadros × 8 bytes = 537.600 bytes** de colas. Los bloques temporales conservan el máximo anterior de **1.920.000 bytes**. El techo PCM administrado total es **2.457.600 bytes, 2,34 MiB**, frente a **2.227.200 bytes** con los retardos por defecto. Los búferes nativos de Windows, las pilas y las estructuras de control se contabilizan aparte.
+Con cuatro destinos estéreo a 48 kHz y retardo máximo se reservan hasta **4 × 16.800 cuadros × 8 bytes = 537.600 bytes** de colas. Desde 9A los bloques de render suman como máximo otros 537.600 bytes. Con hasta 384.000 bytes para la captura, el techo del PCM administrado pasa de **2.457.600 a 1.459.200 bytes** con retardo máximo y de **2.227.200 a 998.400 bytes** con retardo cero. Son límites calculados para los formatos admitidos. Los búferes nativos de Windows, las pilas y las estructuras de control se contabilizan aparte.
+
+### Faltas y recuperación en 9B
+
+El prellenado espera al menos el objetivo redondeado hacia arriba y un bloque completo de salida. Los paquetes marcados como silenciosos contienen cuadros válidos. El silencio inicial no incrementa faltas ni cuadros ausentes. Si una copia ya iniciada agota su cola, se cuenta una falta y los cuadros que se completan con silencio hasta recuperar el prellenado. Una discontinuidad de captura se registra por separado y descarta los cuadros pendientes. Las cifras antiguas de silencio de 3D a 3F incluían el prellenado.
+
+Si un bloque queda incompleto, se atenúan hasta 2 ms de las últimas muestras disponibles. Si ya no quedan muestras, no se puede suavizar la salida anterior. Al volver tras falta, discontinuidad o desbordamiento se aplica una entrada de 10 ms hasta el objetivo vigente, respetando el silencio. La corrección de deriva conserva la fase de remuestreo entre paquetes.
 
 ## Simulaciones y criterios de aceptación
 

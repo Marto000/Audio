@@ -91,6 +91,45 @@ public sealed class DuplicationSynchronizationTests(ITestOutputHelper output)
         Assert.Equal(0, result.Dropped + result.Silence);
     }
 
+    [Theory]
+    [InlineData(-1000)]
+    [InlineData(1000)]
+    public void StableBufferKeepsItsRateThroughRepeatedClockLossAndRecovery(int ppm)
+    {
+        var settings = DuplicationLatencySettings.For(DuplicationLatencyProfile.Balanced);
+        var controller = new DuplicationDriftController(settings, true);
+        for (var i = 0; i < 32; ++i)
+            controller.Update(settings.TargetMs, Interval, ppm, true);
+
+        for (var i = 0; i < 240; ++i)
+        {
+            var reliable = i % 40 >= 20;
+            controller.Update(settings.TargetMs, Interval, reliable ? ppm : null, true);
+            Assert.Equal(reliable ? DuplicationCompensationState.ClockAndBuffer : DuplicationCompensationState.BufferOnly,
+                controller.State);
+            Assert.Equal(ppm, controller.CorrectionPpm);
+        }
+        controller.Reset();
+        controller.Update(settings.TargetMs, Interval, null, true);
+        Assert.Equal(0, controller.CorrectionPpm);
+    }
+
+    [Fact]
+    public void ExcessiveJitterInvalidatesTheClockBeforeAnotherFourSecondWindow()
+    {
+        var estimator = new DuplicationClockEstimator(48000);
+        for (var i = 0; i <= 16; ++i)
+            estimator.Observe(Clock(i, 0, 0), Time(i));
+        Assert.Equal(DuplicationClockState.Reliable, estimator.Read(Time(16)).State);
+        for (var i = 17; i <= 20; ++i)
+        {
+            var noise = i % 2 == 0 ? 240_000 : -240_000;
+            estimator.Observe(Clock(i, 0, 0) with { Timestamp100ns = (ulong)((long)Time(i) + noise) }, Time(i));
+        }
+        Assert.Equal(DuplicationClockState.Invalid, estimator.Read(Time(20)).State);
+        Assert.Null(estimator.Read(Time(20)).DriftPpm);
+    }
+
     [Fact]
     public void ClockRejectsFrozenPositionsRegressionsAndIncompatibleFrequencyUntilItReacquires()
     {

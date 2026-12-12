@@ -63,6 +63,11 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
     public ICommand ToggleGeneralMute { get; }
     public UiCommand ResetLevels { get; }
     public UiCommand ResetSynchronization { get; }
+    public bool ValidationEnabled => engine?.IsEnabled == true;
+    public string ActivityText => $"{translate("Duplication")} · {Status}";
+    public string SynchronizationSummary => string.Format(translate("DuplicationSettingsSummary"),
+        translate($"DuplicationProfile{LatencyProfile}"), translate(AutomaticCompensation ? "DuplicationAutomaticCompensation" : "DuplicationCompensationOff"));
+    public string DelayHint => translate("DuplicationDelayHint");
     public string SynchronizationLabel => translate("DuplicationSynchronization");
     public string ProfilesLabel => translate("DuplicationLatencyProfile");
     public string CompensationLabel => translate("DuplicationAutomaticCompensation");
@@ -80,6 +85,7 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
                 return;
             latencyProfile = value;
             Changed(nameof(LatencyProfile));
+            Changed(nameof(SynchronizationSummary));
         }
     }
 
@@ -92,6 +98,7 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
                 return;
             automaticCompensation = value;
             Changed(nameof(AutomaticCompensation));
+            Changed(nameof(SynchronizationSummary));
         }
     }
     public IReadOnlyList<EndpointOption> Endpoints { get; private set; } = [];
@@ -162,7 +169,7 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
     public string StartLabel => translate(snapshot.State == DuplicationState.Error ? "DuplicationRestart" : "DuplicationStart");
     public string StopLabel => translate("DuplicationStop");
     public string Guidance => engine?.IsEnabled == true
-        ? string.Format(translate("DuplicationGuidance"), engine.MaxDestinations)
+        ? string.Format(translate("DuplicationGuidance"), engine.MaxDestinations, volumePolicy().Limit(DuplicationVolume.SafeDestinationPercent))
         : translate("DuplicationDisabled");
 
     public string SelectionHint
@@ -412,12 +419,20 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
             if (stateChanged)
             {
                 Changed(nameof(Status));
+                Changed(nameof(ActivityText));
                 Changed(nameof(StartLabel));
                 Changed(nameof(CanSelect));
                 Changed(nameof(IsActive));
                 Changed(nameof(ActiveApplication));
                 if (!IsActive && ApplicationMode)
+                {
+                    if (next.Error == DuplicationError.ProcessIdentityChanged)
+                    {
+                        applicationKey = null;
+                        Changed(nameof(ApplicationKey));
+                    }
                     UpdateApplications();
+                }
                 UpdateCommands();
                 foreach (var row in destinations)
                     row.UpdateCommands();
@@ -475,6 +490,7 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         // Only local copy gains are adjusted. No writes to Windows.
         SetLevel(generalVolume, generalVolume.Level.Percent);
         Changed(nameof(CanVolume));
+        Changed(nameof(Guidance));
         ResetLevels.UpdateAvailability();
         foreach (var row in destinations)
         {
@@ -560,6 +576,8 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         public string VolumeLabel => owner.translate("DuplicationIndividualVolume");
         public string SynchronizationLabel => owner.SynchronizationLabel;
         public string DelayLabel => owner.translate("DuplicationManualDelay");
+        public string AccessibleDelay => $"{DelayLabel} · {Name}";
+        public string DelaySummary => $"{DelayLabel} · {DelayText}";
         public int MaximumDelayMs => DuplicationSynchronizationLimits.MaximumDelayMs;
         public string DelayText => string.Format(owner.translate("DuplicationMilliseconds"), delayMs);
         public bool CanEditDelay => owner.CanSelect;
@@ -577,21 +595,30 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
                 delayMs = next;
                 Changed(nameof(DelayMs));
                 Changed(nameof(DelayText));
+                Changed(nameof(DelaySummary));
             }
         }
+
+        private bool HasSynchronization => current is { Synchronization.TargetBufferMs: > 0,
+            State: DuplicationState.Running or DuplicationState.Stopping };
+        public string SynchronizationStatus => !HasSynchronization ? "" :
+            !current!.Synchronization.Primed ? owner.translate("DuplicationFilling") :
+            owner.translate($"DuplicationCompensation{current.Synchronization.State}");
 
         public string SynchronizationText
         {
             get
             {
-                if (current is not { Synchronization: var sync, State: DuplicationState.Running or DuplicationState.Stopping })
+                if (!HasSynchronization)
                     return "";
+                var sync = current!.Synchronization;
                 var unavailable = owner.translate("DuplicationClockUnavailable");
+                string FormatReading(double? value, string unit) => value.HasValue ? $"{value:F1} {unit}" : unavailable;
                 return string.Format(owner.translate("DuplicationSyncDetails"), owner.FormatClock(sync.Clock),
-                    owner.translate($"DuplicationCompensation{sync.State}"), sync.RelativeDriftPpm?.ToString("F1") ?? unavailable,
+                    owner.translate($"DuplicationCompensation{sync.State}"), FormatReading(sync.RelativeDriftPpm, "ppm"),
                     sync.CorrectionPpm, sync.Discontinuities, sync.BufferMs, sync.TargetBufferMs,
-                    sync.NativePaddingMs?.ToString("F1") ?? unavailable, sync.EstimatedQueuedPlaybackMs?.ToString("F1") ?? unavailable,
-                    sync.StreamMaximumMs?.ToString("F1") ?? unavailable, sync.ProcessingMs);
+                    FormatReading(sync.NativePaddingMs, "ms"), FormatReading(sync.EstimatedQueuedPlaybackMs, "ms"),
+                    FormatReading(sync.StreamMaximumMs, "ms"), sync.ProcessingMs);
             }
         }
         public string VolumeText => owner.FormatPercent(Volume.Level.Percent);
@@ -641,9 +668,28 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         {
             if (current == next)
                 return;
+            var previous = current;
             current = next;
-            RefreshText();
-            UpdateCommands();
+            if (previous?.State != next?.State || previous?.Error != next?.Error || previous?.Fault != next?.Fault)
+            {
+                RefreshText();
+                UpdateCommands();
+                return;
+            }
+
+            // Meter updates must not rebind the volume sliders or requery every command.
+            if (previous?.Format != next?.Format)
+                Changed(nameof(Format));
+            if (previous?.Metrics != next?.Metrics)
+                Changed(nameof(Metrics));
+            if (previous?.Synchronization != next?.Synchronization)
+            {
+                Changed(nameof(SynchronizationText));
+                if (previous?.Synchronization.Primed != next?.Synchronization.Primed ||
+                    previous?.Synchronization.State != next?.Synchronization.State ||
+                    previous?.Synchronization.TargetBufferMs != next?.Synchronization.TargetBufferMs)
+                    Changed(nameof(SynchronizationStatus));
+            }
         }
 
         internal void SetEndpoint(EndpointOption? option)

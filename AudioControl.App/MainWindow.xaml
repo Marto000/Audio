@@ -12,6 +12,13 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Themes/Controls.xaml" />
             </ResourceDictionary.MergedDictionaries>
+            <DataTemplate x:Key="DuplicationActivity">
+                <DockPanel Margin="0,6,0,0">
+                    <Button DockPanel.Dock="Right" Content="{Binding StopLabel}" Command="{Binding Stop}" Margin="6,0,0,0" />
+                    <TextBlock Text="{Binding ActivityText}" Foreground="{DynamicResource AccentBrush}"
+                               VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                </DockPanel>
+            </DataTemplate>
             <Style x:Key="Navigation" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                 <Setter Property="Padding" Value="12,11" />
                 <Setter Property="Margin" Value="2,0,10,10" />
@@ -43,7 +50,11 @@
         <KeyBinding Key="Escape" Command="{Binding ClearSearch}" />
     </Window.InputBindings>
     <Grid>
-        <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding Ultra, Converter={StaticResource BooleanVisibility}}">
+        <DockPanel Visibility="{Binding Ultra, Converter={StaticResource BooleanVisibility}}">
+            <ContentControl x:Name="UltraDuplicationActivity" DockPanel.Dock="Top" Margin="12,0,12,0"
+                            Content="{Binding Duplication}" ContentTemplate="{StaticResource DuplicationActivity}"
+                            Visibility="{Binding ShowDuplicationActivity, Converter={StaticResource BooleanVisibility}}" />
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="12,8">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Content="{Binding FullLabel}" Command="{Binding FullMode}" />
@@ -73,7 +84,8 @@
                 <TextBlock Text="{Binding AudioDevices.Defaults.Result}" Style="{StaticResource OptionalText}" />
                 <TextBlock Text="{Binding Microphone.Status}" Visibility="{Binding Microphone.ShowActivity, Converter={StaticResource BooleanVisibility}}" />
             </StackPanel>
-        </ScrollViewer>
+            </ScrollViewer>
+        </DockPanel>
         <DockPanel Visibility="{Binding NormalContent, Converter={StaticResource BooleanVisibility}}">
             <Border DockPanel.Dock="Left" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
                     BorderThickness="0,0,1,0">
@@ -83,7 +95,7 @@
                         <Button Style="{StaticResource Navigation}" Tag="&#xE80F;" Content="{Binding Home}" Command="{Binding OpenHome}" CommandParameter="{Binding HomeSelected}" />
                         <Button Style="{StaticResource Navigation}" Tag="&#xE9D9;" Content="{Binding MixerLabel}" Command="{Binding OpenMixer}" CommandParameter="{Binding MixerSelected}" />
                         <Button Style="{StaticResource Navigation}" Tag="&#xE8C8;" Content="{Binding DuplicationLabel}" Command="{Binding OpenDuplication}" CommandParameter="{Binding ShowDuplication}"
-                                Visibility="{Binding ShowAdvancedTools, Converter={StaticResource BooleanVisibility}}" />
+                                Visibility="{Binding ShowDuplicationTool, Converter={StaticResource BooleanVisibility}}" />
                         <Button Style="{StaticResource Navigation}" Tag="&#xE720;" Content="{Binding MicrophoneLabel}" Command="{Binding OpenMicrophone}" CommandParameter="{Binding ShowMicrophone}"
                                 Visibility="{Binding ShowAdvancedTools, Converter={StaticResource BooleanVisibility}}" />
                         <Button Style="{StaticResource Navigation}" Tag="&#xE8B7;" Content="{Binding ProfilesLabel}" Command="{Binding OpenProfiles}" CommandParameter="{Binding ShowProfiles}" />
@@ -121,6 +133,8 @@
                                        Visibility="{Binding Personalization.Browsing, Converter={StaticResource BooleanVisibility}}" />
                         </Grid>
                     </DockPanel>
+                    <ContentControl Content="{Binding Duplication}" ContentTemplate="{StaticResource DuplicationActivity}"
+                                    Visibility="{Binding ShowDuplicationActivity, Converter={StaticResource BooleanVisibility}}" />
                     <TextBlock Text="{Binding Microphone.Status}" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"
                                AutomationProperties.LiveSetting="Polite" Visibility="{Binding Microphone.ShowActivity, Converter={StaticResource BooleanVisibility}}" />
                     <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}" AutomationProperties.LiveSetting="Polite" />

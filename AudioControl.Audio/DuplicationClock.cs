@@ -75,13 +75,13 @@ internal sealed class DuplicationClockEstimator(int sampleRate)
         var elapsed = (sample.Timestamp100ns - last.Timestamp100ns) / (double)DuplicationTime.UnitsPerSecond;
         var deviceElapsed = (sample.Position - last.Position) / (double)sample.Frequency;
         var residual = Math.Abs(deviceElapsed - elapsed * (1 + (drift ?? 0) * 1e-6)) * 1000;
-        if (residual > 50)
+        jitter = 0.9 * jitter + 0.1 * residual;
+        if (residual > 50 || jitter > 12)
         {
             Reset(DuplicationClockState.Invalid);
             return;
         }
 
-        jitter = 0.9 * jitter + 0.1 * residual;
         last = sample;
         lastProgress = now;
         var span = sample.Timestamp100ns - anchor.Timestamp100ns;
@@ -92,7 +92,7 @@ internal sealed class DuplicationClockEstimator(int sampleRate)
             (DuplicationTime.UnitsPerSecond / (double)span);
         var estimate = (ratio - 1) * 1e6;
         anchor = sample;
-        if (Math.Abs(estimate) > 10_000 || jitter > 12)
+        if (Math.Abs(estimate) > 10_000)
         {
             Reset(DuplicationClockState.Invalid);
             return;

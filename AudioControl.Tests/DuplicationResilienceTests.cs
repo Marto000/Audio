@@ -9,6 +9,111 @@ namespace AudioControl.Tests;
 public sealed partial class DuplicationEngineTests
 {
     [Fact]
+    public async Task DisabledEngineDoesNotAdvertiseAvailableProcessCapture()
+    {
+        var fixture = new ProcessFixture(4);
+        var engine = new DuplicationEngine(backend: null, processSource: new(fixture.Catalog, fixture.Guard, fixture.Adapter));
+        Assert.False(engine.SupportsApplicationCapture);
+        Assert.Equal(DuplicationError.Disabled, (await engine.StartAsync(fixture.Request)).Error);
+        Assert.Equal(0, fixture.Guard.Opens);
+        Assert.Equal(0, fixture.Adapter.Opens);
+    }
+
+    [Fact]
+    public async Task CancellationWhileAcquiringLeaseDoesNotOpenAnyEndpoint()
+    {
+        using var cancel = new CancellationTokenSource();
+        var backend = new FakeBackend { SessionAcquired = cancel.Cancel };
+        var engine = new DuplicationEngine(backend);
+        var result = await engine.StartAsync(Request(4), cancel.Token).WaitAsync(Timeout);
+        Assert.Equal(DuplicationError.Cancelled, result.Error);
+        Assert.Equal(DuplicationStopReason.Cancelled, engine.Snapshot.StopReason);
+        Assert.Equal(0, backend.Captures);
+        Assert.Equal(0, backend.ActiveLeases);
+        Assert.Empty(backend.Renders);
+        try { await StartAll(engine, 4); }
+        finally { await engine.StopAsync().WaitAsync(Timeout); }
+        AssertReleased(backend, 4);
+    }
+
+    [Fact]
+    public async Task StoppingUnopenedOutputDoesNotWaitForSourceActivationOrStartItsWorker()
+    {
+        using var resume = new ManualResetEventSlim();
+        var fixture = new ProcessFixture(4, new TestProcessAdapter { ActivationGate = resume });
+        var engine = fixture.Engine;
+        var start = engine.StartAsync(fixture.Request);
+        try
+        {
+            await fixture.Adapter.Entered.Task.WaitAsync(Timeout);
+            var stop = engine.StopDestinationAsync("output-2");
+            Assert.True(stop.IsCompletedSuccessfully);
+            Assert.Equal(DuplicationState.Stopped, Destination(engine, 2).State);
+            Assert.False(start.IsCompleted);
+            resume.Set();
+            Assert.True((await start.WaitAsync(Timeout)).Started);
+            await Eventually(() => engine.Snapshot.Destinations.Count(row => row.State == DuplicationState.Running) == 3);
+            Assert.Equal(DuplicationState.Partial, engine.Snapshot.State);
+            Assert.False(fixture.Backend.Renders.ContainsKey("output-2"));
+        }
+        finally
+        {
+            resume.Set();
+            await engine.StopAsync().WaitAsync(Timeout);
+        }
+        fixture.AssertReleased(3);
+    }
+
+    [Fact]
+    public async Task PacketBurstIsDrainedBeforeWaitingAndExternalCancellationUnblocksCapture()
+    {
+        using var cancellation = new CancellationTokenSource();
+        BurstCapture? stream = null;
+        var backend = new FakeBackend { CaptureFactory = () => stream = new BurstCapture() };
+        var engine = new DuplicationEngine(backend, time: new WatchdogTime());
+        try
+        {
+            Assert.True((await engine.StartAsync(Request(4), cancellation.Token).WaitAsync(Timeout)).Started);
+            await Eventually(() => engine.Snapshot.Destinations.All(row => row.State == DuplicationState.Running));
+            Assert.Equal(33, await stream!.FirstWait.Task.WaitAsync(Timeout));
+            cancellation.Cancel();
+            await Eventually(() => !engine.Snapshot.ResourcesInUse);
+            Assert.Equal(DuplicationStopReason.Cancelled, engine.Snapshot.StopReason);
+            Assert.Equal(DuplicationState.Stopped, engine.Snapshot.State);
+            Assert.Equal(1, stream.Disposed);
+            Assert.Equal(0, stream.ThreadViolations);
+            Assert.Equal(0, backend.ActiveLeases);
+            Assert.All(backend.Renders.Values, render => Assert.Equal(1, render.Disposed));
+        }
+        finally { await engine.StopAsync().WaitAsync(Timeout); }
+    }
+
+    private sealed class BurstCapture() : FakeStream(MonoFloat), IDuplicationCapture
+    {
+        private int packets;
+        public TaskCompletionSource<int> FirstWait { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public int Capture(byte[] buffer, out bool silent, out bool discontinuity)
+        {
+            CheckThread();
+            silent = true;
+            discontinuity = false;
+            if (packets == 33)
+                return 0;
+            packets++;
+            return Capacity;
+        }
+
+        public void WaitForPacket(CancellationToken token)
+        {
+            CheckThread();
+            FirstWait.TrySetResult(packets);
+            if (!token.WaitHandle.WaitOne(Timeout))
+                throw new TimeoutException();
+        }
+    }
+
+    [Fact]
     public async Task WatchdogKeepsTheLeaseAcrossAnUnresponsiveInitialization()
     {
         using var release = new ManualResetEventSlim();

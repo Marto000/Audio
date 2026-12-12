@@ -1,17 +1,17 @@
 # Campaña final de AudioControl
 
-La candidata rc.1 se conserva como referencia histórica con runtime 10.0.13. La campaña de lanzamiento requiere rc.2 con runtime 10.0.16 verificado.
+rc.1 y rc.2 son referencias anteriores al bloque 8. Para el lanzamiento hace falta una candidata que incorpore 8, 9A y 9B con el runtime verificado. El ejemplo usa el ZIP local de comprobación de 9AB. Para cada nueva candidata, sustituye el nombre en los comandos y genera su propia hoja.
 
 Prepara la hoja una sola vez por candidata. El script comprueba el SHA-256 exterior y todos los archivos del manifiesto sin extraer ni ejecutar el ZIP. Conserva el SHA-256 suministrado por el responsable junto al ZIP. Desde la raíz:
 
 ```powershell
-.\scripts\campana-final.ps1 -Paquete .\artifacts\distribution\AudioControl-1.0.0-rc.2-win-x64.zip
+.\scripts\campana-final.ps1 -Paquete .\artifacts\distribution\AudioControl-1.0.0-9ab-win-x64.zip
 ```
 
-Completa `artifacts/validation/AudioControl-1.0.0-rc.2-win-x64/resultados.csv` tras ejecutar cada grupo. Usa `aprobado`, `fallido`, `bloqueado` o `pendiente`. En **Evidencia** registra versión de Windows, tipo de dispositivo o conexión, observaciones y restauración según proceda. Usa identificadores locales de caso y métricas agregadas. Excluye credenciales, nombres de usuario, identificadores de dispositivos, capturas de voz y archivos de audio. El resumen devuelve 1 si queda algún caso distinto de `aprobado`.
+Completa `artifacts/validation/AudioControl-1.0.0-9ab-win-x64/resultados.csv` tras ejecutar cada grupo. Usa `aprobado`, `fallido`, `bloqueado` o `pendiente`. En **Evidencia** registra versión de Windows, tipo de dispositivo o conexión, observaciones y restauración según proceda. Usa identificadores locales de caso y métricas agregadas. Excluye credenciales, nombres de usuario, identificadores de dispositivos, capturas de voz y archivos de audio. El resumen devuelve 1 si queda algún caso distinto de `aprobado`.
 
 ```powershell
-.\scripts\campana-final.ps1 -Resultados .\artifacts\validation\AudioControl-1.0.0-rc.2-win-x64\resultados.csv
+.\scripts\campana-final.ps1 -Resultados .\artifacts\validation\AudioControl-1.0.0-9ab-win-x64\resultados.csv
 ```
 
 ## Preparación
@@ -42,10 +42,24 @@ Completa `artifacts/validation/AudioControl-1.0.0-rc.2-win-x64/resultados.csv` t
 Durante cada montaje N, identificar el PID de la instancia de desarrollo en el Administrador de tareas y lanzar el muestreo en otra consola. El script guarda CPU acumulada, memoria residente y privada, hilos y manejadores cada cinco minutos. Cambiar **N1** por el escenario correspondiente y sustituir el PID de ejemplo:
 
 ```powershell
-.\scripts\campana-final.ps1 -Resultados .\artifacts\validation\AudioControl-1.0.0-rc.2-win-x64\resultados.csv -Escenario N1 -Proceso 1234
+.\scripts\campana-final.ps1 -Resultados .\artifacts\validation\AudioControl-1.0.0-9ab-win-x64\resultados.csv -Escenario N1 -Proceso 1234
 ```
 
 Al terminar, confirmar la restauración de niveles, roles, perfiles, atajos y estado de inicio de sesión. Registrar los casos bloqueados y la evidencia que falta. 4E conserva la referencia en simulación. 4F y 4G siguen aplazadas a revisión estratégica. La firma de distribución y la publicación comercial requieren decisiones posteriores.
+
+## Bloques 9A y 9B · comprobaciones agrupadas pendientes
+
+Reutilizar C2 y D2–D5 sin duplicar los cuatro montajes N. En desarrollo usar `--validate-duplication` y empezar manualmente a nivel bajo. Mantener el tramo estable de 30 minutos separado de las interrupciones deliberadas.
+
+| Grupo | Procedimiento y criterio |
+| --- | --- |
+| C2 y preparación de N1 | Verificar el bloqueo público en los tres modos. En desarrollo, entrar desde Básico, pasar a Profesional y Desarrollador y revisar ES/EN, formatos completo y compacto y parada en Ultracompacto. Comprobar límite y bloqueo de volumen, silencio individual y general y parada sin tocar la mezcla de origen. |
+| D2 · N1 y N2 | Comparar compensación desactivada y activada con señal local y referencia común. Probar perfiles y retardos de 0, 50 y 150 ms en la salida adelantada, deteniendo antes de cambiar. Registrar dispersión y desfase medido por separado de cola, padding, ppm y percepción. Si falta referencia, dejar G pendiente. |
+| D4 y D5 · N1–N4 | Incluir 44,1 y 48 kHz y salidas de distinto transporte cuando estén disponibles. Comprobar inicio sin falsas faltas, reproducción tras pausa, deriva, discontinuidades, cuadros ausentes y descartados por destino. Anotar chasquidos y hora del evento. Comparar recursos y cierre tras varios reinicios. Investigar cualquier crecimiento sostenido, pérdida o saturación. |
+| D5 · N3 y N4 | Usar dos aplicaciones distinguibles. Verificar aislamiento del árbol, rechazo de ruta original coincidente y parada ante un conflicto sobrevenido o pérdida de identidad. Comprobar que el reinicio del proceso requiere volver a seleccionarlo. Detener al primer indicio de realimentación. |
+| D3 y final de N2 y N4 | Desconectar un destino, reconectarlo y probar cambios de formato autorizados. Las demás copias deben continuar. Perder el origen o suspender debe detener el conjunto. Comprobar liberación, selección por identidad y reinicio manual tras recuperación. Reservar la intervención sobre el servicio para J con autorización expresa. |
+
+Registrar en la hoja los casos no ejecutados y restaurar la configuración inicial. Las verificaciones automatizadas y el ZIP de comprobación no cierran los casos físicos.
 
 ## Bloque 8 · comprobaciones físicas pendientes
 

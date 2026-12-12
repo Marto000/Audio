@@ -154,12 +154,12 @@
   <data name="RoutingEndpointNotFound" xml:space="preserve"><value>device not found</value></data>
   <data name="RoutingEndpointUnknown" xml:space="preserve"><value>availability unknown</value></data>
   <data name="Duplication" xml:space="preserve"><value>Duplication</value></data>
-  <data name="DuplicationDescription" xml:space="preserve"><value>Experimental copy from one playback output to another.</value></data>
+  <data name="DuplicationDescription" xml:space="preserve"><value>Experimental audio copies from a device or an application.</value></data>
   <data name="DuplicationSource" xml:space="preserve"><value>Source output</value></data>
   <data name="DuplicationDestination" xml:space="preserve"><value>Secondary output to add</value></data>
   <data name="DuplicationStart" xml:space="preserve"><value>Start duplication</value></data>
   <data name="DuplicationStop" xml:space="preserve"><value>Stop duplication</value></data>
-  <data name="DuplicationGuidance" xml:space="preserve"><value>Choose a source and up to {0} secondary outputs. The original mix keeps playing and each new copy starts at 10%.</value></data>
+  <data name="DuplicationGuidance" xml:space="preserve"><value>Choose a source and up to {0} secondary outputs. The original mix keeps playing and each new copy starts at {1}%.</value></data>
   <data name="DuplicationDisabled" xml:space="preserve"><value>Capture is disabled. Open experimental mode with --validate-duplication.</value></data>
   <data name="DuplicationStopped" xml:space="preserve"><value>Stopped</value></data>
   <data name="DuplicationPreparing" xml:space="preserve"><value>Preparing</value></data>
@@ -193,7 +193,7 @@
   <data name="DuplicationDestinationUnavailable" xml:space="preserve"><value>This output is currently unavailable.</value></data>
   <data name="DuplicationSourceFormat" xml:space="preserve"><value>Source · {0}</value></data>
   <data name="DuplicationRuntime" xml:space="preserve"><value>Time {0:hh\:mm\:ss} · Capture errors {1}</value></data>
-  <data name="DuplicationDestinationMetrics" xml:space="preserve"><value>Buffer {0} / {1} frames · Overflows {2} · Underruns {3} · Dropped {4} · Silence added {5} · Errors {6}</value></data>
+  <data name="DuplicationDestinationMetrics" xml:space="preserve"><value>Buffer {0} / {1} frames · Overflows {2} · Underruns {3} · Dropped {4} · Missing frames after prefill {5} · Errors {6}</value></data>
   <data name="DuplicationGeneralVolume" xml:space="preserve"><value>Volume of all copies</value></data>
   <data name="DuplicationIndividualVolume" xml:space="preserve"><value>Copy volume</value></data>
   <data name="DuplicationMuteGeneral" xml:space="preserve"><value>Mute all copies</value></data>
@@ -210,7 +210,11 @@
   <data name="DuplicationProfileStable" xml:space="preserve"><value>Stable</value></data>
   <data name="DuplicationAutomaticCompensation" xml:space="preserve"><value>Compensate clock drift automatically</value></data>
   <data name="DuplicationResetSynchronization" xml:space="preserve"><value>Reset synchronization</value></data>
-  <data name="DuplicationManualDelay" xml:space="preserve"><value>Additional delay (ms)</value></data>
+  <data name="DuplicationSettingsSummary" xml:space="preserve"><value>Profile · {0} · {1}</value></data>
+  <data name="DuplicationCompensationOff" xml:space="preserve"><value>Drift compensation off</value></data>
+  <data name="DuplicationDelayHint" xml:space="preserve"><value>Stop duplication before changing synchronization. Add delay to the output you hear first. The queue is a digital estimate and excludes acoustic delay.</value></data>
+  <data name="DuplicationFilling" xml:space="preserve"><value>Filling playback buffer</value></data>
+  <data name="DuplicationManualDelay" xml:space="preserve"><value>Additional delay</value></data>
   <data name="DuplicationMilliseconds" xml:space="preserve"><value>{0:0} ms</value></data>
   <data name="DuplicationSourceClock" xml:space="preserve"><value>Source clock · {0}</value></data>
   <data name="DuplicationClockUnavailable" xml:space="preserve"><value>Unavailable</value></data>
@@ -221,9 +225,9 @@
   <data name="DuplicationCompensationBufferOnly" xml:space="preserve"><value>Buffer-based</value></data>
   <data name="DuplicationCompensationClockAndBuffer" xml:space="preserve"><value>Clock and buffer</value></data>
   <data name="DuplicationCompensationLimited" xml:space="preserve"><value>At correction limit</value></data>
-  <data name="DuplicationSyncDetails" xml:space="preserve"><value>Clock {0} · Compensation {1} · Relative drift {2} ppm · Correction {3:F1} ppm · Discontinuities {4}
-Buffer {5:F1} / {6:F1} ms · WASAPI queue {7} ms · Estimated queued playback {8} ms
-WASAPI reported maximum {9} ms · PCM processing, latest blocks {10:F3} ms</value></data>
+  <data name="DuplicationSyncDetails" xml:space="preserve"><value>Clock {0} · Compensation {1} · Relative drift {2} · Correction {3:F1} ppm · Discontinuities {4}
+Buffer {5:F1} / {6:F1} ms · WASAPI queue {7} · Estimated digital queue {8}
+WASAPI reported maximum {9} · PCM processing, latest blocks {10:F3} ms</value></data>
   <data name="DuplicationClockDetails" xml:space="preserve"><value>{0}, {1:F2} Hz effective and {2:F2} ms timing variation</value></data>
   <data name="DuplicationSourceMode" xml:space="preserve"><value>Source type</value></data>
   <data name="DuplicationEndpointMode" xml:space="preserve"><value>Entire device</value></data>

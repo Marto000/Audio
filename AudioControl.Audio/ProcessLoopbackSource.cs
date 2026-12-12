@@ -27,12 +27,12 @@ internal sealed class ProcessLoopbackSource(ProcessLoopbackCatalog catalog, IPro
         IDuplicationCapture? stream = null;
         try
         {
-            Validate(lease, catalog, destinations, selected.ProcessId);
+            Validate(lease, catalog, destinations, selected);
             stream = adapter.Open(selected.ProcessId, token);
             token.ThrowIfCancellationRequested();
             if (!catalog.Matches(selected))
                 throw new DuplicationFailure(DuplicationError.ProcessIdentityChanged);
-            Validate(lease, catalog, destinations, selected.ProcessId);
+            Validate(lease, catalog, destinations, selected);
             return new ProcessCapture(stream, lease, catalog, destinations, selected);
         }
         catch
@@ -43,13 +43,16 @@ internal sealed class ProcessLoopbackSource(ProcessLoopbackCatalog catalog, IPro
         }
     }
 
-    private static void Validate(IProcessLoopbackLease lease, ProcessLoopbackCatalog catalog, Func<IReadOnlySet<string>> destinations,
-        uint processId)
+    private static IReadOnlySet<uint> Validate(IProcessLoopbackLease lease, ProcessLoopbackCatalog catalog,
+        Func<IReadOnlySet<string>> destinations, ProcessLoopbackIdentity selected, IReadOnlySet<uint>? knownTree = null)
     {
-        if (catalog.HasAmbiguity(processId) || !lease.IsCurrent || lease.ReadTree() is not { } tree || !lease.IsCurrent)
+        if (!lease.IsCurrent || (knownTree ?? lease.ReadTree()) is not { } tree ||
+            (knownTree is null && !lease.IsCurrent) || catalog.HasAmbiguity(selected.ProcessId) ||
+            catalog.HasIdentityConflict(selected))
             throw new DuplicationFailure(DuplicationError.ProcessIdentityChanged);
         if (catalog.HasKnownRoute(tree, destinations()))
             throw new DuplicationFailure(DuplicationError.ProcessRouteConflict);
+        return tree;
     }
 
     private sealed class ProcessCapture(IDuplicationCapture stream, IProcessLoopbackLease lease,
@@ -58,29 +61,29 @@ internal sealed class ProcessLoopbackSource(ProcessLoopbackCatalog catalog, IPro
         public DuplicationFormat Format => stream.Format;
         public int Capacity => stream.Capacity;
         private long nextTreeCheck;
+        private IReadOnlySet<uint>? knownTree;
 
         public void Start()
         {
             if (!catalog.Matches(selected))
                 throw new DuplicationFailure(DuplicationError.ProcessIdentityChanged);
-            Validate(lease, catalog, destinations, selected.ProcessId);
+            knownTree = Validate(lease, catalog, destinations, selected);
             stream.Start();
             nextTreeCheck = Environment.TickCount64 + 1000;
         }
 
         public void CheckEndpoint()
         {
-            if (!lease.IsCurrent || catalog.HasIdentityConflict(selected))
-                throw new DuplicationFailure(DuplicationError.ProcessIdentityChanged);
-            if (Environment.TickCount64 >= nextTreeCheck)
-            {
-                Validate(lease, catalog, destinations, selected.ProcessId);
+            // Recheck mixer routes every pass, without enumerating all processes four times a second.
+            var refresh = Environment.TickCount64 >= nextTreeCheck;
+            knownTree = Validate(lease, catalog, destinations, selected, refresh ? null : knownTree);
+            if (refresh)
                 nextTreeCheck = Environment.TickCount64 + 1000;
-            }
             stream.CheckEndpoint();
         }
 
         public DuplicationClockSample? ReadClock() => stream.ReadClock();
+        public void WaitForPacket(CancellationToken token) => stream.WaitForPacket(token);
         public int Capture(byte[] buffer, out bool silent, out bool discontinuity) =>
             stream.Capture(buffer, out silent, out discontinuity);
 

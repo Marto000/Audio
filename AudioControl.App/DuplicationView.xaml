@@ -84,18 +84,22 @@
                             <Button Content="{Binding ResetLevelsLabel}" Command="{Binding ResetLevels}" />
                         </WrapPanel>
                     </StackPanel>
-                <Expander Header="{Binding SynchronizationLabel}" Margin="0,6,0,6" Foreground="{DynamicResource TextBrush}">
+                <TextBlock Text="{Binding SynchronizationSummary}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+                <Expander x:Name="SynchronizationOptions" Header="{Binding SynchronizationLabel}" Margin="0,6,0,6" Foreground="{DynamicResource TextBrush}"
+                          Visibility="{Binding DataContext.Professional, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource SourceModeVisibility}, FallbackValue=Collapsed}">
                     <StackPanel Margin="10,4">
                         <Label Content="{Binding ProfilesLabel}" Target="{Binding ElementName=LatencyProfile}"
                                Foreground="{DynamicResource TextBrush}" Padding="0,0,0,4" />
                         <ComboBox x:Name="LatencyProfile" ItemsSource="{Binding LatencyProfiles}" DisplayMemberPath="Name" SelectedValuePath="Mode"
                                   SelectedValue="{Binding LatencyProfile, Mode=TwoWay}" IsEnabled="{Binding CanSelect}"
                                   AutomationProperties.Name="{Binding ProfilesLabel}" />
-                        <CheckBox Content="{Binding CompensationLabel}" IsChecked="{Binding AutomaticCompensation}"
-                                  IsEnabled="{Binding CanSelect}" Foreground="{DynamicResource TextBrush}" Margin="0,7,0,0" />
+                        <CheckBox IsChecked="{Binding AutomaticCompensation}" IsEnabled="{Binding CanSelect}"
+                                  AutomationProperties.Name="{Binding CompensationLabel}" Margin="0,7,0,8">
+                            <TextBlock Text="{Binding CompensationLabel}" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <TextBlock Text="{Binding DelayHint}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,8" />
                         <Button Content="{Binding ResetSynchronizationLabel}" Command="{Binding ResetSynchronization}"
                                 HorizontalAlignment="Left" />
-                        <TextBlock Visibility="{Binding DataContext.Developer, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource SourceModeVisibility}}" Text="{Binding SourceClockText}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
                     </StackPanel>
                 </Expander>
             </StackPanel>
@@ -112,8 +116,9 @@
                             <Expander Visibility="{Binding DataContext.Developer, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource SourceModeVisibility}}" Header="{Binding DiagnosticLabel}" Foreground="{DynamicResource TextBrush}">
                                 <StackPanel>
                                     <TextBlock Text="{Binding DiagnosticText}" TextWrapping="Wrap" />
-                                    <TextBlock Visibility="{Binding DataContext.Developer, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource SourceModeVisibility}}" Text="{Binding Format}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+                                    <TextBlock Text="{Binding Format}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
                                     <TextBlock Text="{Binding Metrics}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+                                    <TextBlock Text="{Binding SynchronizationText}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
                                 </StackPanel>
                             </Expander>
                             <Label Content="{Binding VolumeLabel}" Target="{Binding ElementName=CopyVolume}"
@@ -127,8 +132,12 @@
                                         AutomationProperties.Name="{Binding AccessibleVolume}"
                                         Foreground="{DynamicResource AccentBrush}" />
                             </DockPanel>
-                            <TextBlock Text="{Binding EffectiveVolumeText}" Foreground="{DynamicResource MutedBrush}" />
-                            <Expander Header="{Binding SynchronizationLabel}" Margin="0,4,0,0" Foreground="{DynamicResource TextBrush}">
+                            <TextBlock Text="{Binding EffectiveVolumeText}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+                            <TextBlock Text="{Binding DelaySummary}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+                            <TextBlock Text="{Binding SynchronizationStatus}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}"
+                                       Visibility="{Binding DataContext.Professional, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource SourceModeVisibility}, FallbackValue=Collapsed}" />
+                            <Expander Header="{Binding SynchronizationLabel}" Margin="0,4,0,0" Foreground="{DynamicResource TextBrush}"
+                                      Visibility="{Binding DataContext.Professional, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource SourceModeVisibility}, FallbackValue=Collapsed}">
                                 <StackPanel Margin="10,4">
                                     <Label Content="{Binding DelayLabel}" Target="{Binding ElementName=ManualDelay}"
                                            Foreground="{DynamicResource TextBrush}" Padding="0,0,0,4" />
@@ -137,10 +146,8 @@
                                         <Slider x:Name="ManualDelay" Minimum="0" Maximum="{Binding MaximumDelayMs}" TickFrequency="1"
                                                 IsSnapToTickEnabled="True" SmallChange="1" LargeChange="10"
                                                 Value="{Binding DelayMs, Mode=TwoWay}" IsEnabled="{Binding CanEditDelay}"
-                                                AutomationProperties.Name="{Binding DelayLabel}" />
+                                                AutomationProperties.Name="{Binding AccessibleDelay}" />
                                     </DockPanel>
-                                    <TextBlock Visibility="{Binding DataContext.Developer, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource SourceModeVisibility}}" Text="{Binding SynchronizationText}" TextWrapping="Wrap"
-                                               Foreground="{DynamicResource MutedBrush}" />
                                 </StackPanel>
                             </Expander>
                             <WrapPanel>
@@ -159,7 +166,7 @@
         <Border Style="{DynamicResource CardStyle}">
             <StackPanel>
                 <WrapPanel Margin="0,16,0,0">
-                    <Button Content="{Binding StartLabel}" Command="{Binding Start}" />
+                    <Button Content="{Binding StartLabel}" Command="{Binding Start}" Style="{DynamicResource PrimaryButtonStyle}" />
                     <Button Content="{Binding StopLabel}" Command="{Binding Stop}" />
                 </WrapPanel>
                 <TextBlock Text="{Binding ActiveApplication}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
@@ -173,6 +180,7 @@
                     <StackPanel>
                         <TextBlock Text="{Binding DiagnosticText}" TextWrapping="Wrap" />
                         <TextBlock Text="{Binding SourceFormat}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+                        <TextBlock Text="{Binding SourceClockText}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
                         <TextBlock Text="{Binding Runtime}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
                     </StackPanel>
                 </Expander>

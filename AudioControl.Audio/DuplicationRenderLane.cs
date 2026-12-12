@@ -113,7 +113,8 @@ internal sealed class DuplicationRenderLane
             render = backend.OpenRender(View.EndpointId);
             DuplicationEngine.ValidateStream(render);
             var format = render.Format;
-            var bytes = new byte[render.Capacity * format.FrameBytes];
+            var capacity = format.SampleRate * (DuplicationLatencySettings.BufferMs + delayMs) / 1000;
+            var bytes = new byte[Math.Min(render.Capacity, capacity) * format.FrameBytes];
             Token.ThrowIfCancellationRequested();
             Progress.Mark(DuplicationOperation.Start);
             render.Start();
@@ -121,35 +122,41 @@ internal sealed class DuplicationRenderLane
             render.CheckEndpoint();
             Token.ThrowIfCancellationRequested();
             lock (bufferGate)
-                pipe = new(sourceFormat, format,
-                    format.SampleRate * (DuplicationLatencySettings.BufferMs + delayMs) / 1000, delayMs);
+                pipe = new(sourceFormat, format, capacity, delayMs);
             Volatile.Write(ref view, View with { State = DuplicationState.Running, Format = format, Metrics = ReadMetrics() });
             changed();
 
             var gain = new DuplicationGainRamp(format.SampleRate, ReadGain());
             var primed = false;
-            var prefillFrames = format.SampleRate * (settings.TargetMs + delayMs) / 1000;
+            var prefillFrames = (int)Math.Ceiling(format.SampleRate * (settings.TargetMs + delayMs) / 1000d);
             var renderClock = new DuplicationClockEstimator(format.SampleRate);
             var clock = Stopwatch.StartNew();
             long nextCheck = 0;
             while (!Token.IsCancellationRequested)
             {
-                if (clock.ElapsedMilliseconds >= nextCheck && !Token.IsCancellationRequested)
+                var check = clock.ElapsedMilliseconds >= nextCheck;
+                if (check)
                 {
                     Progress.Mark(DuplicationOperation.Validate);
                     render.CheckEndpoint();
-                    var now = DuplicationTime.Now;
-                    renderClock.Observe(render.ReadClock(), now);
-                    var clockMetrics = renderClock.Read(now);
-                    var source = readSourceClock();
-                    var relativeDrift = RelativeDrift(source, clockMetrics, now);
-                    UpdateSynchronization(render, clockMetrics, relativeDrift, primed);
+                    renderClock.Observe(render.ReadClock(), DuplicationTime.Now);
                     nextCheck = clock.ElapsedMilliseconds + 250;
                 }
                 if (!Token.IsCancellationRequested)
                 {
                     Progress.Mark(DuplicationOperation.Write);
-                    primed = Render(render, bytes, primed, prefillFrames, ref gain, renderClock);
+                    var available = render.WritableFrames;
+                    if (available < 0 || available > render.Capacity)
+                        throw new DuplicationFailure(DuplicationError.PlaybackFailed);
+                    if (check)
+                    {
+                        var now = DuplicationTime.Now;
+                        var clockMetrics = renderClock.Read(now);
+                        var drift = RelativeDrift(readSourceClock(), clockMetrics, now);
+                        UpdateSynchronization(render, available, clockMetrics, drift, primed);
+                    }
+                    if (available > 0 && !Token.IsCancellationRequested)
+                        primed = Render(render, bytes, available, primed, prefillFrames, ref gain, renderClock);
                 }
                 Token.WaitHandle.WaitOne(5);
             }
@@ -179,7 +186,10 @@ internal sealed class DuplicationRenderLane
                 Error = error,
                 Fault = fault,
                 Metrics = metrics with { BufferedFrames = 0, PlaybackErrors = error == DuplicationError.PlaybackFailed ? 1 : 0 },
-                Synchronization = View.Synchronization with { Primed = false }
+                Synchronization = View.Synchronization with
+                {
+                    Primed = false, BufferMs = 0, NativePaddingMs = null, Discontinuities = discontinuities
+                }
             });
             try { changed(); }
             finally { Completed.TrySetResult(); }
@@ -198,15 +208,10 @@ internal sealed class DuplicationRenderLane
 
     private float ReadGain() => generalVolume.Level.Gain * volume.Level.Gain;
 
-    private bool Render(IDuplicationRender render, byte[] buffer, bool primed, int prefillFrames, ref DuplicationGainRamp gain,
+    private bool Render(IDuplicationRender render, byte[] buffer, int frames, bool primed, int prefillFrames, ref DuplicationGainRamp gain,
         DuplicationClockEstimator renderClock)
     {
-        var frames = render.WritableFrames;
-        if (frames < 0 || frames > render.Capacity)
-            throw new DuplicationFailure(DuplicationError.PlaybackFailed);
-        if (frames == 0 || Token.IsCancellationRequested)
-            return primed;
-
+        frames = Math.Min(frames, pipe!.Capacity);
         gain.Retarget(ReadGain());
         var bytes = buffer.AsSpan(0, frames * render.Format.FrameBytes);
         // Keep native calls outside the buffer lock, including the render call below.
@@ -220,13 +225,7 @@ internal sealed class DuplicationRenderLane
                 renderClock.Reset();
                 primed = false;
             }
-            if (primed || pipe!.Count >= prefillFrames)
-                primed = pipe!.Take(bytes, ref gain);
-            else
-            {
-                pipe.WriteSilence(bytes);
-                gain.Advance(frames);
-            }
+            primed = pipe.RenderBlock(bytes, ref gain, prefillFrames, primed);
             renderProcessingMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         }
         if (!Token.IsCancellationRequested)
@@ -234,14 +233,13 @@ internal sealed class DuplicationRenderLane
         return primed;
     }
 
-    private void UpdateSynchronization(IDuplicationRender render, DuplicationClockMetrics clock, double? drift, bool primed)
+    private void UpdateSynchronization(IDuplicationRender render, int available, DuplicationClockMetrics clock, double? drift, bool primed)
     {
         var now = DuplicationTime.Now;
         var elapsed = lastControlTime == 0 ? 0 : (now - lastControlTime) / (double)DuplicationTime.UnitsPerSecond;
         lastControlTime = now;
-        var available = render.WritableFrames;
-        double? paddingMs = available >= 0 && available <= render.Capacity
-            ? (render.Capacity - available) * 1000d / render.Format.SampleRate : null;
+        var paddingMs = (render.Capacity - available) * 1000d / render.Format.SampleRate;
+        var streamMaximumMs = render.StreamMaximumMs;
         lock (bufferGate)
         {
             var metrics = ReadBufferMetrics();
@@ -254,7 +252,7 @@ internal sealed class DuplicationRenderLane
             {
                 Metrics = metrics,
                 Synchronization = new(clock, controller.State, controller.CorrectionPpm, drift, discontinuities,
-                    bufferedMs, paddingMs, render.StreamMaximumMs, captureProcessingMs + renderProcessingMs,
+                    bufferedMs, paddingMs, streamMaximumMs, captureProcessingMs + renderProcessingMs,
                     primed, settings.TargetMs + delayMs)
             });
         }

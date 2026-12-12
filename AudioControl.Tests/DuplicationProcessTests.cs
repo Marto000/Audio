@@ -95,8 +95,42 @@ public sealed partial class DuplicationEngineTests
         Assert.Equal(0, fixture.Backend.Captures);
 
         var disabled = new DuplicationEngine(false, fixture.Catalog, fixture.Guard);
+        Assert.False(disabled.SupportsApplicationCapture);
         Assert.Equal(DuplicationError.Disabled, (await disabled.StartAsync(fixture.Request)).Error);
         Assert.Equal(0, fixture.Guard.Opens);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void NextValidationDetectsNewAmbiguityOrKnownChildRouteEvenBeforeTheNextTreeScan(bool ambiguous)
+    {
+        var fixture = new ProcessFixture(4);
+        var source = new ProcessLoopbackSource(fixture.Catalog, fixture.Guard, fixture.Adapter);
+        var ids = fixture.Request.Destinations.Select(d => d.EndpointId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        using var stream = source.Open(fixture.Identity, () => ids, CancellationToken.None);
+        stream.Start();
+        fixture.Catalog.Publish(new([fixture.Observed, ambiguous
+            ? fixture.Observed with { IsMultiProcess = true }
+            : ProcessLoopbackContractTests.Session(77, endpoint: "OUTPUT-4")]));
+
+        var failure = Assert.Throws<DuplicationFailure>(stream.CheckEndpoint);
+        Assert.Equal(ambiguous ? DuplicationError.ProcessIdentityChanged : DuplicationError.ProcessRouteConflict, failure.Error);
+        Assert.Equal(0, fixture.Backend.Captures);
+    }
+
+    [Fact]
+    public async Task CancellingIdleProcessCaptureReleasesThePacketWaitAndAllFourRenders()
+    {
+        var fixture = new ProcessFixture(4, new TestProcessAdapter { WaitUntilCancelled = true });
+        try
+        {
+            await StartAll(fixture.Engine, fixture.Request);
+            await fixture.Adapter.Stream!.Waiting.Task.WaitAsync(Timeout);
+        }
+        finally { await fixture.Engine.StopAsync().WaitAsync(Timeout); }
+        fixture.AssertReleased(4);
+        Assert.Equal(DuplicationStopReason.Requested, fixture.Engine.Snapshot.StopReason);
     }
 
     [Fact]
@@ -316,6 +350,7 @@ public sealed partial class DuplicationEngineTests
     {
         public bool IsSupported { get; init; } = true;
         public bool ArtificialDelay { get; init; }
+        public bool WaitUntilCancelled { get; init; }
         public bool ProvideClock { get; init; }
         public ManualResetEventSlim? ActivationGate { get; init; }
         public DuplicationError? Failure { get; init; }
@@ -341,11 +376,11 @@ public sealed partial class DuplicationEngineTests
             if (ArtificialDelay)
                 ProcessActivationWait.Take(Task.Delay(12).ContinueWith(_ => true, TaskScheduler.Default),
                     Timeout, token, _ => { });
-            return Stream = new(ProvideClock);
+            return Stream = new(ProvideClock, WaitUntilCancelled);
         }
     }
 
-    private sealed class TestProcessStream(bool clock) : IDuplicationCapture
+    private sealed class TestProcessStream(bool clock, bool waitUntilCancelled) : IDuplicationCapture
     {
         private readonly int thread = Environment.CurrentManagedThreadId;
         private readonly ulong epoch = DuplicationTime.Now;
@@ -357,6 +392,20 @@ public sealed partial class DuplicationEngineTests
         public int Mode;
         public int Discontinue;
         public int EmptyPackets;
+        public TaskCompletionSource Waiting { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void WaitForPacket(CancellationToken token)
+        {
+            CheckEndpoint();
+            if (waitUntilCancelled)
+            {
+                Waiting.TrySetResult();
+                if (!token.WaitHandle.WaitOne(Timeout))
+                    throw new TimeoutException();
+            }
+            else
+                token.WaitHandle.WaitOne(5);
+        }
 
         public DuplicationFormat Format { get; } = new(44100, 2, 16, 16, PcmEncoding.Integer);
         public int Capacity => 221;

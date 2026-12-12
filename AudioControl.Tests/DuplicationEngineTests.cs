@@ -59,6 +59,7 @@ public sealed partial class DuplicationEngineTests(ITestOutputHelper output)
     [InlineData(DuplicationError.SameEndpoint, "SOURCE", "target")]
     [InlineData(DuplicationError.DuplicateDestination, "target", "TARGET")]
     [InlineData(DuplicationError.InvalidEndpoints, "target", " ")]
+    [InlineData(DuplicationError.InvalidEndpoints, "target", "source\0alias")]
     public async Task RejectsInvalidCombinationsBeforeOpeningAnyDevices(DuplicationError error, string first, string second)
     {
         var backend = new FakeBackend();
@@ -74,6 +75,9 @@ public sealed partial class DuplicationEngineTests(ITestOutputHelper output)
         var backend = new FakeBackend();
         var engine = new DuplicationEngine(backend);
         Assert.Equal(4, engine.MaxDestinations);
+        Assert.Equal(DuplicationError.InvalidEndpoints, (await engine.StartAsync(Request("source\0alias", "target"))).Error);
+        var invalidProfile = Request(1) with { LatencyProfile = (DuplicationLatencyProfile)99 };
+        Assert.Equal(DuplicationError.InvalidEndpoints, (await engine.StartAsync(invalidProfile)).Error);
         Assert.Equal(DuplicationError.InvalidEndpoints, (await engine.StartAsync(Request(0))).Error);
         Assert.Equal(DuplicationError.TooManyDestinations, (await engine.StartAsync(Request(5))).Error);
         var restricted = new DuplicationEngine(backend, 2);
@@ -888,6 +892,8 @@ public sealed partial class DuplicationEngineTests(ITestOutputHelper output)
         public FakeCapture Capture { get; private set; } = null!;
         public ConcurrentDictionary<string, FakeRender> Renders { get; } = new();
         public Func<string, FakeRender> RenderFactory { get; init; } = _ => new(MonoFloat);
+        public Action? SessionAcquired { get; init; }
+        public Func<IDuplicationCapture>? CaptureFactory { get; init; }
         public DuplicationError CaptureOpenError { get; set; }
         public ManualResetEventSlim? CaptureStartGate { get; init; }
         public bool InitialSignal { get; init; } = true;
@@ -899,6 +905,7 @@ public sealed partial class DuplicationEngineTests(ITestOutputHelper output)
             if (Interlocked.Increment(ref activeLeases) != 1)
                 throw new InvalidOperationException("Unexpected simultaneous capture.");
             Leases++;
+            SessionAcquired?.Invoke();
             Renders.Clear();
             return new Lease(this);
         }
@@ -908,6 +915,8 @@ public sealed partial class DuplicationEngineTests(ITestOutputHelper output)
             Captures++;
             if (CaptureOpenError != DuplicationError.None)
                 throw new DuplicationFailure(CaptureOpenError);
+            if (CaptureFactory is not null)
+                return CaptureFactory();
             Capture = new FakeCapture(CaptureEntered, CaptureStartGate) { SupplySignal = InitialSignal, SimulatedClockPpm = CaptureClockPpm };
             return Capture;
         }

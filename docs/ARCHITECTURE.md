@@ -104,6 +104,10 @@ Duplicación elige entre el adaptador MMDevice y el adaptador público Process L
 
 El almacén escribe un temporal en el mismo directorio, vacía el flujo y reemplaza el JSON. Las instancias concurrentes guardan instantáneas completas y prevalece la última escritura que tenga éxito. Un fallo de guardado deja la selección anterior activa y muestra un mensaje. Un fallo de lectura usa valores por defecto y conserva el archivo para diagnóstico.
 
+## Duplicación y sincronización en 9A y 9B
+
+Los dos orígenes comparten el lector de paquetes, la espera por evento de WASAPI y el reparto acotado a cuatro trabajadores. Cada render conserva su cola y corrección de ritmo. Core mantiene los contratos previos. La presentación consulta instantáneas y separa ajustes profesionales de diagnóstico técnico. La distribución pública sigue bloqueando la activación antes de componer los servicios. [Motor](AUDIO_DUPLICATION_ENGINE.md) · [Sincronización](AUDIO_SYNCHRONIZATION.md) · [Evidencia de 9AB](AUDIO_RESILIENCE.md#verificación-conjunta-9a-y-9b)
+
 ## Supervisión de duplicación en 3F
 
 Core expone instantáneas de estado, motivo, fallo y disponibilidad de inicio. Audio serializa el ciclo de vida, aísla los trabajadores de render y conserva el mutex mientras haya trabajo nativo pendiente. App recibe las notificaciones de energía y usa MVVM para mostrar la recuperación. Infrastructure rota los diagnósticos técnicos que recibe a través de una cola acotada. [Arquitectura de recuperación](AUDIO_RESILIENCE.md)
