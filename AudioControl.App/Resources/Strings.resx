@@ -349,6 +349,10 @@ Estado técnico {7} · 0x{8:X8}</value></data>
   <data name="MicrophoneActivityQuiet" xml:space="preserve"><value>Sin actividad estimada</value></data>
   <data name="MicrophoneReduction" xml:space="preserve"><value>Reducción de ganancia · {0:F1} dB</value></data>
   <data name="MicrophoneOutputClipped" xml:space="preserve"><value>Saturación digital en la salida</value></data>
+  <data name="MicrophoneIsolation" xml:space="preserve"><value>Aislamiento de voz experimental</value></data>
+  <data name="MicrophoneIsolationHint" xml:space="preserve"><value>Reduce el ruido de fondo y sustituye la reducción estacionaria. No separa voces.</value></data>
+  <data name="MicrophoneIsolationLevel" xml:space="preserve"><value>Intensidad del aislamiento · {0:F0} %</value></data>
+  <data name="MicrophoneIsolationMetrics" xml:space="preserve"><value>Periodicidad {0:F0} % · atenuación de la banda media {1:F1} dB</value></data>
   <data name="MicrophoneNoise" xml:space="preserve"><value>Reducción de ruido estacionario</value></data>
   <data name="MicrophoneIntensity" xml:space="preserve"><value>Intensidad</value></data>
   <data name="MicrophonePercent" xml:space="preserve"><value>{0:F0} %</value></data>

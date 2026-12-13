@@ -2,6 +2,8 @@
 
 9D consolida la captura de 4A y la cadena administrada de 4B–4D. Las pruebas físicas siguen reservadas a la campaña final. [Captura y protocolo conjunto](MICROPHONE_CAPTURE.md#validación-física-conjunta-4a4d)
 
+La descripción siguiente corresponde a 9D. [9F](VOICE_ISOLATION_RESEARCH.md) añade al paso 1 una opción excluyente con historial de análisis acotado, protección de armónicos y salida gradual al desactivarla. La reducción convencional conserva su comportamiento.
+
 ## Flujo y valores
 
 El trabajador conserva el formato y los canales del endpoint hasta decodificar cada trama. Convierte a valores normalizados de doble precisión en un espacio de dos muestras de pila y mantiene el camino transparente para medición si los filtros están desactivados. Así se preservan PCM32 y Float32 sin recodificar, mezclar a mono o remuestrear. El PCM ocupa como máximo los 256 KiB de 4A. Las etapas mantienen coeficientes, memorias de filtro y detectores de capacidad fija, sin colas, ventanas de muestras, ni anticipación. Las etapas estiman nivel a partir de ambos canales y aplican ganancias vinculadas.

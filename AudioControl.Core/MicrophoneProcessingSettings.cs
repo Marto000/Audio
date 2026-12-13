@@ -10,6 +10,8 @@ public sealed record MicrophoneProcessingSettings
     public double GateHoldMs { get; init; } = 140;
     public bool NoiseReductionEnabled { get; init; }
     public double NoiseIntensity { get; init; } = 0.6;
+    public bool VoiceIsolationEnabled { get; init; }
+    public double VoiceIsolationIntensity { get; init; } = 0.8;
     public bool ActivityEnabled { get; init; }
     public bool GateEnabled { get; init; }
     public double ActivityThresholdDb { get; init; } = -44;
@@ -30,7 +32,7 @@ public sealed record MicrophoneProcessingSettings
     [System.Text.Json.Serialization.JsonIgnore]
     public bool HasDynamics => ManualGainEnabled || AutoGainEnabled || CompressorEnabled || LimiterEnabled;
     [System.Text.Json.Serialization.JsonIgnore]
-    public bool HasEffects => HighPassEnabled || NoiseReductionEnabled || GateEnabled || HasDynamics;
+    public bool HasEffects => HighPassEnabled || NoiseReductionEnabled || VoiceIsolationEnabled || GateEnabled || HasDynamics;
 
     public MicrophoneProcessingSettings Normalize() => this with
     {
@@ -38,6 +40,8 @@ public sealed record MicrophoneProcessingSettings
         GateDepthDb = Clamp(GateDepthDb, 6, 36, Default.GateDepthDb),
         GateHoldMs = Clamp(GateHoldMs, 40, 500, Default.GateHoldMs),
         NoiseIntensity = Clamp(NoiseIntensity, 0, 1, Default.NoiseIntensity),
+        VoiceIsolationIntensity = Clamp(VoiceIsolationIntensity, 0.1, 1, Default.VoiceIsolationIntensity),
+        NoiseReductionEnabled = NoiseReductionEnabled && !VoiceIsolationEnabled,
         ActivityThresholdDb = Clamp(ActivityThresholdDb, -65, -20, Default.ActivityThresholdDb),
         ManualGainDb = Clamp(ManualGainDb, -18, 18, Default.ManualGainDb),
         AutoTargetDb = Clamp(AutoTargetDb, -36, -12, Default.AutoTargetDb),
@@ -57,6 +61,9 @@ public readonly record struct MicrophoneProcessingMetrics(
     bool ActivityEvaluated, bool ActivityDetected, double GainReductionDb)
 {
     public double GateReductionDb { get; init; }
+    public bool IsolationActive { get; init; }
+    public double Periodicity { get; init; }
+    public double IsolationReductionDb { get; init; }
     public double AutomaticGainDb { get; init; }
 }
 

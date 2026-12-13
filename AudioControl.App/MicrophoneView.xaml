@@ -53,6 +53,22 @@
         </Border>
         <Border Style="{DynamicResource CardStyle}">
             <StackPanel>
+                <StackPanel Visibility="{Binding CanProcess, Converter={StaticResource ShowParameters}}" Margin="0,0,0,12">
+                    <CheckBox x:Name="VoiceIsolation" IsChecked="{Binding IsolationEnabled, Mode=TwoWay}"
+                              AutomationProperties.Name="{Binding IsolationLabel}" AutomationProperties.HelpText="{Binding IsolationHint}"
+                              Foreground="{DynamicResource TextBrush}" FocusVisualStyle="{DynamicResource KeyboardFocus}">
+                        <TextBlock Text="{Binding IsolationLabel}" TextWrapping="Wrap" />
+                    </CheckBox>
+                    <TextBlock Text="{Binding IsolationHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    <StackPanel Visibility="{Binding DataContext.Professional, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ShowParameters}}">
+                        <StackPanel Visibility="{Binding IsolationEnabled, Converter={StaticResource ShowParameters}}" Margin="12,6,0,0">
+                            <TextBlock Text="{Binding IsolationLevel}" TextWrapping="Wrap" />
+                            <Slider x:Name="IsolationStrength" Minimum="10" Maximum="100" TickFrequency="5" SmallChange="5"
+                                    IsSnapToTickEnabled="True" Value="{Binding IsolationPercent, Mode=TwoWay}"
+                                    AutomationProperties.Name="{Binding IsolationLevel}" FocusVisualStyle="{DynamicResource KeyboardFocus}" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
                 <Button Content="{Binding ResetEffectsLabel}" Command="{Binding ResetEffects}" HorizontalAlignment="Left"
                         Visibility="{Binding CanProcess, Converter={StaticResource ShowParameters}}"
                         FocusVisualStyle="{DynamicResource KeyboardFocus}" />

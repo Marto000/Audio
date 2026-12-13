@@ -3,12 +3,13 @@ using System.Runtime.CompilerServices;
 namespace AudioControl.Audio;
 
 // Complementary first-order bands with a slowly adapting, linked noise estimate.
-// The state is local to one capture and stores no sample blocks.
+// Both modes share one split, one floor estimate and one gain per band.
 internal sealed class MicrophoneNoiseReduction
 {
     private const int MinimumWindowUpdates = 8;
     private const double MaximumNoisePower = 0.00065; // RMS 0.0255, approximately -32 dBFS per band.
     private const double PowerEpsilon = 1e-14;
+    private readonly MicrophoneVoiceIsolation isolation;
     private readonly int channels;
     private readonly int updateFrames;
     private readonly double lowPass;
@@ -26,9 +27,11 @@ internal sealed class MicrophoneNoiseReduction
     private int framesUntilUpdate;
     private int minimumUpdates;
     private double appliedIntensity;
+    private double lowResidual, midResidual, highResidual;
 
     public MicrophoneNoiseReduction(int sampleRate, int channels)
     {
+        isolation = new(sampleRate);
         this.channels = channels;
         updateFrames = Math.Max(1, sampleRate / 100);
         lowPass = 1 - Math.Exp(-2 * Math.PI * 220 / sampleRate);
@@ -43,7 +46,25 @@ internal sealed class MicrophoneNoiseReduction
 
     private static double Weight(int sampleRate, double seconds) => 1 - Math.Exp(-1 / (sampleRate * seconds));
 
-    public void ClearSamples() => first = second = default;
+    public bool Isolating { get; private set; }
+    public double Periodicity => isolation.Periodicity;
+    public double MidGain => 1 - middle.Amount * appliedIntensity;
+    public bool AllowBoost => !Isolating || isolation.ProtectVoice;
+
+    public void SetIsolation(bool enabled)
+    {
+        if (enabled == Isolating)
+            return;
+        isolation.Reset();
+        Isolating = enabled;
+    }
+
+    public void ClearSamples()
+    {
+        first = second = default;
+        if (Isolating)
+            isolation.Reset();
+    }
 
     public void Reset()
     {
@@ -86,12 +107,36 @@ internal sealed class MicrophoneNoiseReduction
                 minimumUpdates = 0;
         }
 
-        var lowAmount = low.Advance(attenuationWeight, recoveryWeight, onsetWeight) * appliedIntensity;
-        var middleAmount = middle.Advance(attenuationWeight, recoveryWeight, onsetWeight) * appliedIntensity;
-        var highAmount = high.Advance(attenuationWeight, recoveryWeight, onsetWeight) * appliedIntensity;
+        if (Isolating && isolation.Observe(left.Middle, right.Middle, channels == 2, middle.Rising || high.Rising,
+                low.Power > 3 * middle.Power, high.Power > 2 * middle.Power) && isolation.ProtectVoice)
+        {
+            // Back off on clean periodic signals. Retain suppression when the estimated
+            // rumble or hiss is significant relative to the useful mid band.
+            var residual = 1 - Math.Clamp((isolation.Periodicity - 0.7) * 3, 0, 0.9);
+            var inverseMid = 1 / Math.Max(middle.Power, PowerEpsilon);
+            lowResidual = Math.Clamp(low.Noise * inverseMid - 2, residual, 1);
+            midResidual = 0.25 * residual;
+            highResidual = Math.Clamp((high.Noise * inverseMid - 0.12) * 3, residual, 1);
+        }
+        var lowAmount = Advance(ref low, lowResidual);
+        var middleAmount = Advance(ref middle, midResidual);
+        var highAmount = Advance(ref high, highResidual);
         frame[0] -= left.Low * lowAmount + left.Middle * middleAmount + left.High * highAmount;
         if (channels == 2)
             frame[1] -= right.Low * lowAmount + right.Middle * middleAmount + right.High * highAmount;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private double Advance(ref Band band, double residual)
+    {
+        if (Isolating)
+        {
+            var target = isolation.ProtectVoice ? residual * band.Target : isolation.Attenuation;
+            band.Follow(target, attenuationWeight, onsetWeight);
+        }
+        else
+            band.Advance(attenuationWeight, recoveryWeight, onsetWeight);
+        return band.Amount * appliedIntensity;
     }
 
     private readonly record struct Bands(double Low, double Middle, double High);
@@ -123,8 +168,11 @@ internal sealed class MicrophoneNoiseReduction
         private double minimum = double.PositiveInfinity;
         private double previousMinimum = double.PositiveInfinity;
         private double noise;
-        private double target;
-        private double amount;
+        public double Target { get; private set; }
+        public double Amount { get; private set; }
+        public readonly double Power => power;
+        public readonly double Noise => noise;
+        public readonly bool Rising => power > 8 * Math.Max(noise, PowerEpsilon);
 
         public void Observe(double currentPower, double weight)
         {
@@ -149,21 +197,22 @@ internal sealed class MicrophoneNoiseReduction
             var weight = estimate <= noise ? 0.18 : noise > PowerEpsilon && estimate > 3 * noise ? 0.005 : 0.045;
             noise += (estimate - noise) * weight;
             var fraction = Math.Clamp((noise / Math.Max(power, PowerEpsilon) - 0.14) / 0.72, 0, 1);
-            target = 0.8 * fraction * fraction * (3 - 2 * fraction);
+            Target = 0.8 * fraction * fraction * (3 - 2 * fraction);
             if (noise < PowerEpsilon)
                 noise = 0;
-            if (target == 0 && amount < PowerEpsilon)
-                amount = 0;
+            if (Target == 0 && Amount < PowerEpsilon)
+                Amount = 0;
         }
 
-        public double Advance(double attenuationWeight, double recoveryWeight, double onsetWeight)
+        public void Advance(double attenuationWeight, double recoveryWeight, double onsetWeight)
         {
-            // Recover quickly on a clear foreground onset, even between 10 ms floor updates.
-            if (power > 8 * Math.Max(noise, PowerEpsilon))
-                amount -= amount * onsetWeight;
+            if (Rising)
+                Amount -= Amount * onsetWeight;
             else
-                amount += (target - amount) * (target > amount ? attenuationWeight : recoveryWeight);
-            return amount;
+                Follow(Target, attenuationWeight, recoveryWeight);
         }
+
+        public void Follow(double target, double attenuationWeight, double recoveryWeight) =>
+            Amount += (target - Amount) * (target > Amount ? attenuationWeight : recoveryWeight);
     }
 }

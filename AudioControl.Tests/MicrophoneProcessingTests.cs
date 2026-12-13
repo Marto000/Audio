@@ -100,7 +100,10 @@ public sealed class MicrophoneProcessingTests(ITestOutputHelper output)
     {
         var backend = new Backend();
         var disabled = new MicrophoneEngine(false, backend);
-        var next = MicrophoneProcessingSettings.Default with { ManualGainEnabled = true, ManualGainDb = 18, LimiterEnabled = true };
+        var next = MicrophoneProcessingSettings.Default with
+        {
+            VoiceIsolationEnabled = true, ManualGainEnabled = true, ManualGainDb = 18, LimiterEnabled = true
+        };
         disabled.UpdateProcessing(next);
         Assert.False(disabled.ProcessingSettings.HasEffects);
         Assert.False(disabled.Start("mic"));
@@ -116,7 +119,11 @@ public sealed class MicrophoneProcessingTests(ITestOutputHelper output)
             await Task.WhenAll(Enumerable.Range(0, 4).Select(lane => Task.Run(() =>
             {
                 for (var index = 0; index < 250; index++)
-                    engine.UpdateProcessing(next with { ManualGainDb = (index + lane) % 18, CompressorEnabled = index % 2 == 0 });
+                    engine.UpdateProcessing(next with
+                    {
+                        ManualGainDb = (index + lane) % 18, CompressorEnabled = index % 2 == 0,
+                        VoiceIsolationEnabled = index % 3 == 0, NoiseReductionEnabled = index % 3 == 1
+                    });
             })));
             engine.UpdateProcessing(MicrophoneProcessingSettings.Default);
             await WaitFor(() => engine.Snapshot is { State: MicrophoneState.Capturing, Peak: > 0 } active &&

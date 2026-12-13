@@ -39,3 +39,9 @@ La orden de guardar efectos conserva solo parámetros en el perfil local, sin mu
 ## Diagnóstico de pares virtuales 9E
 
 El inventario manual lee metadatos y devuelve indicadores agregados. El ensayo separado exige selección literal y señal sintética. Solo admite el par histórico tras comprobar ambos extremos, padre, versión, proveedor, catálogo y firmante. Rechaza roles predeterminados y cambios observados. Nunca reenvía lo capturado ni busca una salida alternativa. Los mutex son locales a AudioControl. Otra aplicación podría escuchar el marcador o inyectar audio en el par, por lo que el [ensayo](VIRTUAL_MICROPHONE_RESEARCH.md#campaña-final-y-condiciones-para-voz) requiere aislamiento y autorización. Los búferes se borran al salir. No se guardan muestras ni se registran identificadores en la salida. El empaquetado público rechaza el auxiliar y los archivos de controlador.
+
+## Aislamiento de voz 9F
+
+El trabajador conserva dos ventanas de análisis en RAM de 160 valores cada una, derivadas de la banda media. Se sobrescriben durante el procesamiento y se borran al desactivar el modo, recibir silencio declarado, descartar un paquete, detectar discontinuidad o liberar el flujo. No alimentan una salida de reproducción. Solo se exponen medidas agregadas y en el perfil se guardan el interruptor y la intensidad. Sin identificación de hablantes, enrolamiento, modelos descargables, inferencia externa, telemetría ni cambios en Windows.
+
+La captura continúa bajo inicio manual en desarrollo. Ante un fallo del trabajador se conserva la parada y liberación de 9D. El usuario puede elegir la reducción estacionaria antes de reiniciar. El transporte de voz de 9E y la captura pública continúan deshabilitados. [Diseño y límites de 9F](VOICE_ISOLATION_RESEARCH.md)

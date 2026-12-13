@@ -87,6 +87,12 @@
                     <Button x:Name="UltraMicrophoneStop" Content="{Binding Microphone.StopLabel}" Command="{Binding Microphone.Stop}"
                             FocusVisualStyle="{DynamicResource KeyboardFocus}" />
                 </WrapPanel>
+                <CheckBox Visibility="{Binding Microphone.ShowActivity, Converter={StaticResource BooleanVisibility}}"
+                          IsEnabled="{Binding Microphone.CanProcess}" IsChecked="{Binding Microphone.IsolationEnabled, Mode=TwoWay}"
+                          AutomationProperties.Name="{Binding Microphone.IsolationLabel}" AutomationProperties.HelpText="{Binding Microphone.IsolationHint}"
+                          Foreground="{DynamicResource TextBrush}" FocusVisualStyle="{DynamicResource KeyboardFocus}">
+                    <TextBlock Text="{Binding Microphone.IsolationLabel}" TextWrapping="Wrap" />
+                </CheckBox>
             </StackPanel>
             </ScrollViewer>
         </DockPanel>

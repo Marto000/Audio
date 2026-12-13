@@ -14,6 +14,10 @@ internal sealed class MicrophoneProcessingChain(int sampleRate, int channels, IM
     private bool activityEnabled;
     private MicrophoneProcessingSettings settings = MicrophoneProcessingSettings.Default;
 
+    public bool IsolationActive => noise.Isolating;
+    public double Periodicity => noise.Periodicity;
+    public double IsolationGain => noise.MidGain;
+    public bool FadingOut => !effectsEnabled && !noise.IsBypassed;
     public bool ActivityDetected => settings.HasActivity && activity.Active;
     public double ReductionGain => dynamics.ReductionGain;
     public double GateGain => activity.GateGain;
@@ -25,9 +29,16 @@ internal sealed class MicrophoneProcessingChain(int sampleRate, int channels, IM
             return;
 
         if (settings.HasEffects && !next.HasEffects)
-            Reset();
+        {
+            highPass.Reset();
+            if (!noise.Isolating)
+                noise.Reset();
+            activity.Reset();
+            dynamics.Reset();
+        }
         else if (settings.HasActivity && !next.HasActivity && activity.GateSettled)
             activity.Reset();
+        noise.SetIsolation(next.VoiceIsolationEnabled);
         highPass.Configure(next.HighPassEnabled, next.HighPassHz);
         activity.Configure(next.ActivityThresholdDb, next.GateEnabled, next.GateDepthDb, next.GateHoldMs);
         dynamics.Configure(next);
@@ -56,12 +67,13 @@ internal sealed class MicrophoneProcessingChain(int sampleRate, int channels, IM
     {
         if (settings.HighPassEnabled || !highPass.Bypassed)
             highPass.Process(frame);
-        if (settings.NoiseReductionEnabled || !noise.IsBypassed)
-            noise.Process(frame, settings.NoiseReductionEnabled ? settings.NoiseIntensity : 0, smoothBypass: true);
+        if (noise.Isolating || settings.NoiseReductionEnabled || !noise.IsBypassed)
+            noise.Process(frame, noise.Isolating ? settings.VoiceIsolationIntensity :
+                settings.NoiseReductionEnabled ? settings.NoiseIntensity : 0, smoothBypass: true);
         if (activityEnabled || !activity.GateSettled)
             activity.Process(frame);
         if (effectsEnabled)
-            dynamics.Process(frame, !settings.GateEnabled || activity.Active);
+            dynamics.Process(frame, noise.AllowBoost && (!settings.GateEnabled || activity.Active));
     }
 }
 

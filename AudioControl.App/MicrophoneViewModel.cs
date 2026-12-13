@@ -39,6 +39,29 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
     public IReadOnlyList<MicrophoneEffectOption> Effects { get; }
     public bool ValidationEnabled => !closed && engine?.Enabled == true;
     public bool CanProcess => ValidationEnabled && processing is not null;
+    public string IsolationLabel => translate("MicrophoneIsolation");
+    public string IsolationHint => translate("MicrophoneIsolationHint");
+    public string IsolationLevel => string.Format(translate("MicrophoneIsolationLevel"), IsolationPercent);
+    public bool IsolationEnabled
+    {
+        get => Settings.VoiceIsolationEnabled;
+        set
+        {
+            if (value != IsolationEnabled)
+                LoadProcessing(Settings with { VoiceIsolationEnabled = value, NoiseReductionEnabled = false });
+        }
+    }
+
+    public double IsolationPercent
+    {
+        get => Settings.VoiceIsolationIntensity * 100;
+        set
+        {
+            if (value != IsolationPercent)
+                UpdateProcessing(Settings with { VoiceIsolationIntensity = value / 100 });
+        }
+    }
+
     public string Scope => translate("MicrophoneScope");
     public string ProcessingStatus => translate(Settings.HasEffects ? "MicrophoneProcessingActive" : "MicrophoneBypass");
     public string Recovery => lostInput || snapshot.State == MicrophoneState.Error && ValidationEnabled
@@ -96,7 +119,9 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
         string.Format(translate("MicrophoneTiming"), snapshot.WindowAudioMilliseconds, snapshot.MaxPacketMilliseconds,
             snapshot.Format is { } format ? 1000d * snapshot.Capacity / format.SampleRate : 0,
             snapshot.SanitizedSamples, snapshot.TimestampErrors, snapshot.Processing.GateReductionDb,
-            snapshot.Processing.AutomaticGainDb);
+            snapshot.Processing.AutomaticGainDb) +
+        (snapshot.Processing.IsolationActive ? Environment.NewLine + string.Format(translate("MicrophoneIsolationMetrics"),
+            snapshot.Processing.Periodicity * 100, snapshot.Processing.IsolationReductionDb) : "");
 
     private static double Dbfs(double linear) => linear > 0 ? 20 * Math.Log10(linear) : double.NegativeInfinity;
 
@@ -233,7 +258,15 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
     {
         if (!CanProcess)
             return;
+        var previous = Settings;
         processing!.UpdateProcessing(settings);
+        if (previous.VoiceIsolationEnabled != IsolationEnabled)
+            Notify(nameof(IsolationEnabled));
+        if (previous.VoiceIsolationIntensity != Settings.VoiceIsolationIntensity)
+        {
+            Notify(nameof(IsolationPercent));
+            Notify(nameof(IsolationLevel));
+        }
         Notify(nameof(ProcessingStatus));
     }
 
@@ -253,7 +286,8 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
             Effect("MicrophoneHighPass", s => s.HighPassEnabled, (s, v) => s with { HighPassEnabled = v },
                 Parameter("MicrophoneCutoff", "MicrophoneHz", 50, 180, 5,
                     s => s.HighPassHz, (s, v) => s with { HighPassHz = v })),
-            Effect("MicrophoneNoise", s => s.NoiseReductionEnabled, (s, v) => s with { NoiseReductionEnabled = v },
+            Effect("MicrophoneNoise", s => s.NoiseReductionEnabled, (s, v) => s with
+                { NoiseReductionEnabled = v, VoiceIsolationEnabled = !v && s.VoiceIsolationEnabled },
                 Parameter("MicrophoneIntensity", "MicrophonePercent", 0, 100, 5,
                     s => s.NoiseIntensity * 100, (s, v) => s with { NoiseIntensity = v / 100 })),
             new(() => translate("MicrophoneActivity"), () => Settings.ActivityEnabled,

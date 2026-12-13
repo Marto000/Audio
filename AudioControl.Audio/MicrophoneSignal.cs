@@ -58,8 +58,8 @@ internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity)
 
         chain.Configure(settings);
         activityEvaluated = settings.HasActivity;
-        if (settings.HasEffects || settings.HasActivity)
-            MeasureProcessed(buffer, packet, settings.HasEffects);
+        if (settings.HasEffects || settings.HasActivity || chain.FadingOut)
+            MeasureProcessed(buffer, packet, settings.HasEffects || chain.FadingOut);
         else if (!packet.Silent)
         {
             var stride = format.Bits / 8;
@@ -158,6 +158,9 @@ internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity)
             Processing = new(output.Rms(samples), output.Peak, output.Clipped, activityEvaluated,
                 activityDetected, reductionGain < 1 ? -20 * Math.Log10(reductionGain) : 0)
             {
+                IsolationActive = chain.IsolationActive,
+                Periodicity = chain.Periodicity,
+                IsolationReductionDb = chain.IsolationActive ? -20 * Math.Log10(chain.IsolationGain) : 0,
                 AutomaticGainDb = 20 * Math.Log10(chain.AutomaticGain),
                 GateReductionDb = chain.GateGain < 1 ? -20 * Math.Log10(chain.GateGain) : 0
             }

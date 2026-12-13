@@ -287,6 +287,14 @@ En desarrollo, `dotnet run --project AudioControl.RoutingProbe -c Release --no-b
 
 Para generar el ZIP de comprobación sin sustituir el paquete general, usa `.\scripts\empaquetar.ps1 -Bloque 9e -ProbarInstalacion`. La etiqueta identifica la entrega local y conserva la versión del producto.
 
+## Aislamiento de voz experimental · 9F
+
+En desarrollo con `--validate-microphone`, activa **Aislamiento de voz experimental** en Básico. Durante una captura manual también puedes cambiarlo en Ultracompacto. En Profesional, ajusta la intensidad del 10 al 100 % (80 % inicial). Si se pierden consonantes o voces suaves, baja la intensidad o selecciona **Reducción de ruido estacionario**. Cada opción sustituye a la otra. Guardar o cargar efectos en un perfil conserva la elección sin abrir el micrófono.
+
+El filtro local de CPU atenúa el fondo y protege componentes armónicos. No separa interlocutores. Desarrollador muestra periodicidad y atenuación instantánea de la banda media. La salida solo se mide dentro de la aplicación. La edición pública mantiene bloqueado el micrófono experimental. [Comparación, límites y pruebas](docs/VOICE_ISOLATION_RESEARCH.md)
+
+Para reproducir el paquete de comprobación, ejecuta `.\scripts\empaquetar.ps1 -Bloque 9f -ProbarInstalacion`. Para verificar el parche sin preparar el índice, usa `.\scripts\entrega.ps1 -HeadEsperado 6ffc026 -Parche artifacts/phase-9f.patch`.
+
 ## Documentación
 
 - [Arquitectura](docs/ARCHITECTURE.md)

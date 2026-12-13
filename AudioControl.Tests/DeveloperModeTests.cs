@@ -23,7 +23,19 @@ public sealed partial class AudioEndpointViewModelTests
             Assert.True(shell.Basic && shell.ShowAdvancedTools);
             Assert.True(shell.Profiles.ShowProcessing);
             Assert.Equal(System.Windows.Visibility.Collapsed, effects.Visibility);
+            var isolation = Assert.IsType<System.Windows.Controls.CheckBox>(view.FindName("VoiceIsolation"));
+            var strength = Assert.IsType<System.Windows.Controls.Slider>(view.FindName("IsolationStrength"));
+            Assert.Contains("experimental", shell.Microphone.IsolationLabel);
+            isolation.IsChecked = true;
+            Assert.True(engine.ProcessingSettings.VoiceIsolationEnabled);
             shell.UseProfessional.Execute(null);
+            strength.Value = 65;
+            Assert.Equal(0.65, engine.ProcessingSettings.VoiceIsolationIntensity);
+            shell.Microphone.Effects[1].Enabled = true;
+            Assert.False(shell.Microphone.IsolationEnabled);
+            Assert.False(isolation.IsChecked);
+            isolation.IsChecked = true;
+            Assert.False(shell.Microphone.Effects[1].Enabled);
             Assert.Equal(System.Windows.Visibility.Visible, effects.Visibility);
             Assert.Equal(System.Windows.Visibility.Collapsed, details.Visibility);
             shell.Microphone.Effects[0].Enabled = true;
@@ -35,6 +47,8 @@ public sealed partial class AudioEndpointViewModelTests
             Assert.Contains("Ventana de audio", shell.Microphone.Details);
             shell.UseEnglish.Execute(null);
             Assert.Contains("Audio window", shell.Microphone.Details);
+            Assert.Contains("voice isolation", shell.Microphone.IsolationLabel);
+            Assert.Contains("65%", shell.Microphone.IsolationLevel);
             Assert.Equal("High-pass filter", shell.Microphone.Effects[0].Label);
             shell.UltraMode.Execute(null);
             shell.UseBasic.Execute(null);

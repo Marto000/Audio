@@ -125,7 +125,8 @@ public sealed class AudioProfileTests
             {
                 model.SetSnapshot(Snapshot());
                 Assert.False(model.LoadProcessing.CanExecute(null));
-                mic.LoadProcessing(new() { GateEnabled = true, GateDepthDb = 999, HighPassEnabled = true });
+                mic.LoadProcessing(new() { GateEnabled = true, GateDepthDb = 999, HighPassEnabled = true,
+                    VoiceIsolationEnabled = true, VoiceIsolationIntensity = 0.65 });
                 model.SaveProcessing.Execute(null);
                 Assert.Equal("SaveError", model.Status);
                 Assert.Null(model.Selected!.Microphone);
@@ -140,6 +141,8 @@ public sealed class AudioProfileTests
                 Assert.NotNull(model.Selected!.Microphone);
                 model.LoadProcessing.Execute(null);
                 Assert.True(mic.Settings.GateEnabled && mic.Settings.HighPassEnabled);
+                Assert.True(mic.IsolationEnabled);
+                Assert.Equal(65, mic.IsolationPercent);
                 Assert.Empty(control.Writes);
                 mic.ResetEffects.Execute(null);
                 model.StartApply(profile.Id);

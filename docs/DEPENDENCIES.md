@@ -80,3 +80,9 @@ Se ejecutó `scripts/auditar.ps1` para resolver el pendiente de 9C. Código 3 en
 El propietario comunicó la auditoría externa de NuGet de los seis proyectos sin vulnerabilidades detectadas para la base `5b622b4`. 9E conserva los archivos de bloqueo y el runtime. Se reutilizó ese resultado para la entrega local. A1 mantiene la revisión de la candidata final y su runtime.
 
 Solo el auxiliar de desarrollo consulta Configuration Manager y SetupAPI para verificar los pares virtuales de Windows. Sin paquetes adicionales, SDK de terceros, controladores ni licencias nuevas. [Fuentes, condiciones comerciales y comprobaciones pendientes](VIRTUAL_MICROPHONE_RESEARCH.md).
+
+## 9F · Aislamiento adaptativo
+
+Implementación propia en C# con la biblioteca estándar de .NET 10. Cero dependencias directas o transitivas nuevas, pesos, binarios nativos o costes añadidos. Los proyectos, archivos de bloqueo y runtime público siguen como en `6ffc026`. Se reutiliza la evidencia de 9E para este conjunto. Restauración bloqueada y empaquetado con las cachés locales y `NuGetAudit=false` solo en los procesos de verificación. Sin auditoría en línea nueva. A1 permanece pendiente para la candidata.
+
+[Evaluación de código, pesos, avisos y motores](VOICE_ISOLATION_RESEARCH.md). Ningún candidato externo se incluye o descarga.

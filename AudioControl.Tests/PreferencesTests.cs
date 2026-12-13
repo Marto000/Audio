@@ -72,7 +72,8 @@ public sealed class PreferencesTests : IDisposable
         var settings = new MicrophoneProcessingSettings
         {
             ManualGainEnabled = true, ManualGainDb = -4, HighPassEnabled = true, HighPassHz = 110,
-            GateDepthDb = 24, GateHoldMs = 180, LimiterEnabled = true
+            GateDepthDb = 24, GateHoldMs = 180, LimiterEnabled = true,
+            VoiceIsolationEnabled = true, VoiceIsolationIntensity = 0.45
         };
         var profile = new AudioProfile(Guid.NewGuid(), "Desk",
             [new("device", AudioDirection.Output, 33, true, AudioDeviceRoles.None)]) { Microphone = settings };
