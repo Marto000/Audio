@@ -57,22 +57,23 @@ public partial class App : Application
         var routingAccess = features.Routing;
         var routing = routingAccess == RoutingAccess.Disabled ? null :
             new RoutingProcessClient(routingAccess == RoutingAccess.Experimental);
-        var processCatalog = new ProcessLoopbackCatalog((uint)Environment.ProcessId);
+        var processCatalog = PublicDistribution ? null : new ProcessLoopbackCatalog((uint)Environment.ProcessId);
         var duplicationEnabled = features.Duplication;
-        var diagnostics = Channel.CreateBounded<DuplicationDiagnostic>(new BoundedChannelOptions(32)
+        var diagnostics = !duplicationEnabled ? null : Channel.CreateBounded<DuplicationDiagnostic>(new BoundedChannelOptions(32)
         {
             SingleReader = true,
             FullMode = BoundedChannelFullMode.DropOldest
         });
-        var duplication = new DuplicationEngine(duplicationEnabled, processCatalog,
-            new WindowsProcessLoopbackGuard(), item => diagnostics.Writer.TryWrite(item));
-        var diagnosticWriter = duplicationEnabled ? Task.Run(async () =>
+        var duplication = processCatalog is null ? null :
+            new DuplicationEngine(duplicationEnabled, processCatalog, new WindowsProcessLoopbackGuard(),
+                diagnostics is null ? null : item => diagnostics.Writer.TryWrite(item));
+        var diagnosticWriter = diagnostics is not null ? Task.Run(async () =>
         {
             await foreach (var item in diagnostics.Reader.ReadAllAsync())
                 log.WriteDuplication(item);
         }) : Task.CompletedTask;
         var microphoneEnabled = features.Microphone;
-        var microphone = new MicrophoneEngine(microphoneEnabled);
+        var microphone = microphoneEnabled ? new MicrophoneEngine(true) : null;
         var shell = new ShellViewModel(store, ApplyTheme, monitor, control, defaultControl, sessionMonitor, log.Write,
             Dispatcher, routing, duplication, processCatalog, microphone, EndpointInspector.Read);
         void PowerModeChanged(object sender, PowerModeChangedEventArgs args)
@@ -80,22 +81,28 @@ public partial class App : Application
             if (args.Mode is not (PowerModes.Suspend or PowerModes.Resume))
                 return;
             var suspended = args.Mode == PowerModes.Suspend;
-            if (microphoneEnabled)
-                microphone.SetSuspended(suspended);
-            if (duplicationEnabled)
+            microphone?.SetSuspended(suspended);
+            if (duplication?.IsEnabled == true)
             {
                 duplication.SetSuspended(suspended);
                 _ = Dispatcher.InvokeAsync(shell.Duplication.Refresh);
             }
         }
 
+        var powerSubscribed = false;
         if (duplicationEnabled || microphoneEnabled)
         {
-            try { SystemEvents.PowerModeChanged += PowerModeChanged; }
+            try
+            {
+                SystemEvents.PowerModeChanged += PowerModeChanged;
+                powerSubscribed = true;
+            }
             catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception)
             {
                 log.Write(duplicationEnabled ? "duplication.power-notifications" : "microphone.power-notifications", error);
-                if (microphoneEnabled)
+                if (duplication?.IsEnabled == true)
+                    shell.Duplication.DisableAfterPowerNotificationFailure();
+                if (microphone is not null)
                 {
                     microphone.DisableAfterPowerNotificationFailure();
                     shell.Microphone.Refresh();
@@ -103,10 +110,8 @@ public partial class App : Application
             }
             SessionEnding += (_, _) =>
             {
-                if (microphoneEnabled)
-                    _ = microphone.CloseAsync();
-                if (duplicationEnabled)
-                    _ = duplication.CloseAsync();
+                _ = microphone?.CloseAsync();
+                _ = duplication?.CloseAsync();
             };
         }
         var window = new MainWindow { DataContext = shell };
@@ -137,28 +142,39 @@ public partial class App : Application
                 return;
 
             closing = true;
+            shell.SetWindowVisible(false);
+            shell.Diagnostics.Clear();
             // Let WPF finish dispatching Closing before calling Close again.
             await System.Windows.Threading.Dispatcher.Yield();
-            if (microphone.Snapshot.ResourcesInUse)
+            if (microphone?.Snapshot.ResourcesInUse == true)
                 shell.OpenMicrophone.Execute(null);
-            else if (duplication.Snapshot.ResourcesInUse)
+            else if (duplication?.Snapshot.ResourcesInUse == true)
                 shell.OpenDuplication.Execute(null);
             if (window.Content is UIElement content)
                 content.IsEnabled = false;
 
+            void ReleaseDesktop(IDisposable? item)
+            {
+                try { item?.Dispose(); }
+                catch (Exception error) { log.Write("desktop.close", error); }
+            }
+
+            ReleaseDesktop(profileShortcuts);
+            ReleaseDesktop(tray);
             try
             {
-                profileShortcuts?.Dispose();
-                tray?.Dispose();
                 await Task.WhenAll(shell.Profiles.CloseAsync(), shell.Microphone.CloseAsync(), shell.Duplication.CloseAsync(),
                     shell.AudioDevices.StopAsync(), shell.Mixer.StopAsync());
             }
             catch (Exception error) { log.Write("audio.close", error); }
             finally
             {
-                if (duplicationEnabled || microphoneEnabled)
-                    SystemEvents.PowerModeChanged -= PowerModeChanged;
-                diagnostics.Writer.TryComplete();
+                if (powerSubscribed)
+                {
+                    try { SystemEvents.PowerModeChanged -= PowerModeChanged; }
+                    catch (Exception error) { log.Write("desktop.close", error); }
+                }
+                diagnostics?.Writer.TryComplete();
                 try { await diagnosticWriter; }
                 catch (Exception error) { log.Write("duplication.diagnostics", error); }
                 window.Closing -= CloseWindow;

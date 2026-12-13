@@ -36,6 +36,10 @@ public sealed partial class AudioEndpointViewModelTests
             }
 
             await Layout();
+            var mixerHost = Assert.IsType<ContentControl>(window.FindName("MixerHost"));
+            Assert.Null(FindControl<MixerView>(mixerHost));
+            Assert.Null(FindControl<MicrophoneView>(content));
+            Assert.Null(FindControl<DuplicationView>(content));
             shell.UseDeveloper.Execute(null);
             shell.OpenDiagnostics.Execute(null);
             await Layout();
@@ -47,12 +51,20 @@ public sealed partial class AudioEndpointViewModelTests
             shell.Professional = true;
             shell.OpenMixer.Execute(null);
             await Layout();
+            Assert.Same(shell.Mixer, Assert.IsType<MixerView>(FindControl<MixerView>(mixerHost)).DataContext);
             var group = Assert.Single(shell.Mixer.Groups);
             Assert.Equal(23, group.SliderValue);
             shell.Personalization.Search = "desk";
             await Layout();
             Assert.True(shell.ShowHome && shell.ShowMixer);
             Assert.Empty(shell.Mixer.Groups);
+            var search = Assert.IsType<TextBox>(window.FindName("SearchBox"));
+            Assert.True(search.Focusable && search.IsTabStop);
+            Assert.Equal(shell.Personalization.SearchLabel, System.Windows.Automation.AutomationProperties.GetName(search));
+            var escape = Assert.Single(window.InputBindings.OfType<KeyBinding>(), binding => binding.Key == Key.Escape);
+            Assert.Same(shell.ClearSearch, escape.Command);
+            escape.Command.Execute(null);
+            Assert.Empty(shell.Personalization.Search);
             shell.OpenSettings.Execute(null);
             shell.UseEnglish.Execute(null);
             await Layout();
@@ -80,6 +92,41 @@ public sealed partial class AudioEndpointViewModelTests
         {
             window.Close();
             await Task.WhenAll(shell.AudioDevices.StopAsync(), shell.Mixer.StopAsync(), shell.Profiles.CloseAsync());
+        }
+    });
+
+    [Fact]
+    public Task DeferredToolsLoadOnDemandWithoutStartingAudio() => OnDispatcher(async dispatcher =>
+    {
+        var shell = new ShellViewModel(new FakePreferences(), _ => { }, new FakeMonitor(), new FakeControl(),
+            new FakeDefaults(), new FakeSessionMonitor(), Rethrow, dispatcher);
+        var window = new MainWindow { DataContext = shell };
+        try
+        {
+            var root = Assert.IsAssignableFrom<FrameworkElement>(window.Content);
+            shell.UseDeveloper.Execute(null);
+            foreach (var command in new[] { shell.OpenMicrophone, shell.OpenDuplication, shell.OpenProfiles, shell.OpenSettings })
+            {
+                command.Execute(null);
+                await dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                root.Measure(new Size(580, 400));
+                root.Arrange(new Rect(0, 0, 580, 400));
+                root.UpdateLayout();
+                if (shell.ShowMicrophone)
+                    Assert.Same(shell.Microphone, Assert.IsType<MicrophoneView>(FindControl<MicrophoneView>(root)).DataContext);
+                if (shell.ShowDuplication)
+                    Assert.Same(shell.Duplication, Assert.IsType<DuplicationView>(FindControl<DuplicationView>(root)).DataContext);
+            }
+            Assert.False(shell.Microphone.ShowActivity || shell.Duplication.IsActive);
+            Assert.Contains("perfiles", shell.Profiles.SelectionStatus);
+            shell.UseEnglish.Execute(null);
+            Assert.Contains("profiles", shell.Profiles.SelectionStatus);
+        }
+        finally
+        {
+            window.Close();
+            await Task.WhenAll(shell.Profiles.CloseAsync(), shell.AudioDevices.StopAsync(), shell.Mixer.StopAsync(),
+                shell.Duplication.CloseAsync(), shell.Microphone.CloseAsync());
         }
     });
 
@@ -124,7 +171,8 @@ public sealed partial class AudioEndpointViewModelTests
                 root.Arrange(new Rect(0, 0, 620, 520));
                 Assert.IsType<Style>(window.FindResource("Navigation"));
                 Assert.IsType<TextBox>(window.FindName("SearchBox"));
-                Assert.IsType<MixerView>(window.FindName("MixerScreen"));
+                var host = Assert.IsType<ContentControl>(window.FindName("MixerHost"));
+                Assert.IsType<MixerView>(host.ContentTemplate.LoadContent());
             }
             finally { window.Close(); }
             return Task.CompletedTask;

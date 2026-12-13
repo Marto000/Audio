@@ -12,6 +12,175 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Themes/Controls.xaml" />
             </ResourceDictionary.MergedDictionaries>
+            <DataTemplate x:Key="DiagnosticsPage">
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel DataContext="{Binding Diagnostics}">
+                        <WrapPanel>
+                            <Button Content="{Binding RefreshLabel}" Command="{Binding Refresh}" />
+                            <Button Content="{Binding CopyLabel}" Command="{Binding Copy}" Style="{StaticResource PrimaryButtonStyle}" />
+                        </WrapPanel>
+                        <TextBlock Text="{Binding Status}" Style="{StaticResource OptionalText}" AutomationProperties.LiveSetting="Polite" />
+                        <TextBox Text="{Binding Text, Mode=OneWay}" VerticalScrollBarVisibility="Auto" MaxHeight="480" Margin="0,10,0,0" AutomationProperties.Name="{Binding Label}"
+                                 FontFamily="Cascadia Mono, Consolas" FontSize="14" TextWrapping="Wrap" IsReadOnly="True" />
+                    </StackPanel>
+                </Border>
+            </DataTemplate>
+            <DataTemplate x:Key="ProfilesPage">
+                <StackPanel>
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,14">
+                                <TextBlock Text="&#xE8B7;" Style="{StaticResource FunctionIcon}" />
+                                <TextBlock Text="{Binding ProfilesLabel}" Style="{StaticResource SectionTitleStyle}" Margin="0" />
+                            </DockPanel>
+                            <StackPanel DataContext="{Binding Profiles}">
+                                <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding Selected}"
+                                          DisplayMemberPath="Name" AutomationProperties.Name="{Binding ListLabel}"
+                                          MaxWidth="420" HorizontalAlignment="Stretch" Margin="0,0,0,12" />
+                                <Button Style="{StaticResource PrimaryButtonStyle}" Content="{Binding ApplyLabel}" Command="{Binding Apply}" HorizontalAlignment="Left"
+                                        FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding SelectionStatus}" Style="{StaticResource OptionalText}" Margin="0,6,0,0" AutomationProperties.LiveSetting="Polite"
+                                           Foreground="{DynamicResource AccentBrush}" />
+                                <TextBlock Text="{Binding Status}" Style="{StaticResource OptionalText}" AutomationProperties.LiveSetting="Polite" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource CardStyle}" Visibility="{Binding Professional, Converter={StaticResource BooleanVisibility}}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,14">
+                                <TextBlock Text="&#xE70F;" Style="{StaticResource FunctionIcon}" />
+                                <TextBlock Text="{Binding ProfileEditorLabel}" Style="{StaticResource SectionTitleStyle}" Margin="0" />
+                            </DockPanel>
+                            <StackPanel DataContext="{Binding Profiles}">
+                                <TextBlock Text="{Binding NameLabel}" Margin="0,12,0,4" />
+                                <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MaxLength="64"
+                                         AutomationProperties.Name="{Binding NameLabel}" Margin="0,0,0,8"
+                                         Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextBrush}"
+                                         BorderBrush="{DynamicResource BorderBrush}" />
+                                <WrapPanel>
+                                    <Button Content="{Binding CaptureLabel}" Command="{Binding Capture}" />
+                                    <Button Content="{Binding UpdateLabel}" Command="{Binding Update}" />
+                                    <Button Content="{Binding RemoveLabel}" Command="{Binding Remove}" />
+                                </WrapPanel>
+                                <StackPanel Margin="0,10,0,0" Visibility="{Binding ShowProcessing, Converter={StaticResource BooleanVisibility}}">
+                                    <TextBlock Text="{Binding ProcessingHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
+                                    <WrapPanel Margin="0,6,0,0">
+                                        <Button Content="{Binding SaveProcessingLabel}" Command="{Binding SaveProcessing}" />
+                                        <Button Content="{Binding LoadProcessingLabel}" Command="{Binding LoadProcessing}" />
+                                        <Button Content="{Binding ClearProcessingLabel}" Command="{Binding ClearProcessing}" />
+                                    </WrapPanel>
+                                </StackPanel>
+                                <Expander Header="{Binding OptionsLabel}" Foreground="{DynamicResource TextBrush}" Margin="0,8,0,8">
+                                    <StackPanel Margin="16,8,0,0">
+                                        <CheckBox Content="{Binding RolesLabel}" IsChecked="{Binding IncludeRoles}" Margin="0,0,0,12" />
+                                        <TextBlock Text="{Binding ShortcutLabel}" TextWrapping="Wrap" />
+                                        <TextBox Text="{Binding Shortcut, UpdateSourceTrigger=PropertyChanged}" MaxLength="48"
+                                                 AutomationProperties.Name="{Binding ShortcutLabel}" Margin="0,4,0,8"
+                                                 Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextBrush}"
+                                                 BorderBrush="{DynamicResource BorderBrush}" />
+                                        <Button Content="{Binding SaveShortcutLabel}" Command="{Binding SaveShortcut}" HorizontalAlignment="Left" />
+                                    </StackPanel>
+                                </Expander>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </DataTemplate>
+            <DataTemplate x:Key="SettingsPage">
+                <StackPanel>
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,14">
+                                <TextBlock Text="&#xE771;" Style="{StaticResource FunctionIcon}" />
+                                <TextBlock Text="{Binding ModeLabel}" Style="{StaticResource SectionTitleStyle}" Margin="0" />
+                            </DockPanel>
+                            <WrapPanel>
+                                <RadioButton GroupName="ViewMode" Margin="0,6,14,8" Content="{Binding BasicLabel}"
+                                             IsChecked="{Binding Basic, Mode=OneWay}" Command="{Binding UseBasic}" />
+                                <RadioButton GroupName="ViewMode" Margin="0,6,14,8" Content="{Binding ProfessionalLabel}"
+                                             IsChecked="{Binding ProfessionalOnly, Mode=OneWay}" Command="{Binding UseProfessional}" />
+                                <RadioButton GroupName="ViewMode" Margin="0,6,14,8" Content="{Binding DeveloperLabel}"
+                                             IsChecked="{Binding Developer, Mode=OneWay}" Command="{Binding UseDeveloper}" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,14">
+                                <TextBlock Text="&#xE767;" Style="{StaticResource FunctionIcon}" />
+                                <TextBlock Text="{Binding AudioLabel}" Style="{StaticResource SectionTitleStyle}" Margin="0" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding WheelHint}" TextWrapping="Wrap" Margin="0,4" />
+                            <CheckBox Content="{Binding LockLabel}" IsChecked="{Binding VolumeLocked}" Margin="0,6" />
+                            <DockPanel Margin="0,6" IsEnabled="{Binding CanEditLimit}">
+                                <TextBlock Text="{Binding LimitLabel}" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding MaximumVolume}" Margin="10,0" />
+                                <Slider Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                                        AutomationProperties.Name="{Binding LimitLabel}" Margin="12,0"
+                                        Value="{Binding MaximumVolume, Mode=TwoWay}" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding PolicyHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,14">
+                                <TextBlock Text="&#xE7F4;" Style="{StaticResource FunctionIcon}" />
+                                <TextBlock Text="{Binding DesktopLabel}" Style="{StaticResource SectionTitleStyle}" Margin="0" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding FormatName}" Foreground="{DynamicResource MutedBrush}" />
+                            <WrapPanel Margin="0,12,0,0">
+                                <Button Content="{Binding FullLabel}" Command="{Binding FullMode}" />
+                                <Button Content="{Binding CompactLabel}" Command="{Binding CompactMode}" />
+                                <Button Content="{Binding UltraLabel}" Command="{Binding UltraMode}" />
+                            </WrapPanel>
+                            <CheckBox Content="{Binding TopLabel}" IsChecked="{Binding AlwaysOnTop}" Margin="0,8,0,14" />
+                            <TextBlock Text="{Binding RecoveryHint}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
+                                       Visibility="{Binding CanHideToTray, Converter={StaticResource BooleanVisibility}}" />
+                            <StackPanel Margin="0,12,0,0" Visibility="{Binding ShowStartup, Converter={StaticResource BooleanVisibility}}">
+                                <TextBlock FontWeight="SemiBold" Text="{Binding StartupLabel}" />
+                                <TextBlock Text="{Binding StartupStatus}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                                           Foreground="{DynamicResource MutedBrush}" />
+                                <Button Content="{Binding StartupAction}" Command="{Binding ToggleStartup}"
+                                        IsEnabled="{Binding CanToggleStartup}" HorizontalAlignment="Left" Margin="0,8,0,0" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,14">
+                                <TextBlock Text="&#xE790;" Style="{StaticResource FunctionIcon}" />
+                                <TextBlock Text="{Binding Theme}" Style="{StaticResource SectionTitleStyle}" Margin="0" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding ThemeStatus}" Foreground="{DynamicResource MutedBrush}" />
+                            <WrapPanel Margin="0,12,0,0">
+                                <Button Content="{Binding Light}" Command="{Binding UseLight}" />
+                                <Button Content="{Binding Dark}" Command="{Binding UseDark}" />
+                                <Button Content="{Binding Automatic}" Command="{Binding UseAutomatic}" />
+                            </WrapPanel>
+                            <Expander Header="{Binding ResetLabel}" Margin="0,12">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding ResetHint}" TextWrapping="Wrap" Margin="0,6" />
+                                    <Button HorizontalAlignment="Left" Content="{Binding ResetLabel}" Command="{Binding ResetAppearance}" />
+                                </StackPanel>
+                            </Expander>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,14">
+                                <TextBlock Text="&#xE774;" Style="{StaticResource FunctionIcon}" />
+                                <TextBlock Text="{Binding Language}" Style="{StaticResource SectionTitleStyle}" Margin="0" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding LanguageStatus}" Foreground="{DynamicResource MutedBrush}" />
+                            <WrapPanel Margin="0,8,0,12">
+                                <Button Content="{Binding SpanishName}" Command="{Binding UseSpanish}" Language="es-ES" />
+                                <Button Content="{Binding EnglishName}" Command="{Binding UseEnglish}" Language="en-US" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </DataTemplate>
             <DataTemplate x:Key="DuplicationActivity">
                 <DockPanel Margin="0,6,0,0">
                     <Button DockPanel.Dock="Right" Content="{Binding StopLabel}" Command="{Binding Stop}" Margin="6,0,0,0" />
@@ -160,176 +329,30 @@
                         <ContentControl Visibility="{Binding ShowHome, Converter={StaticResource BooleanVisibility}}">
                             <local:DevicesView DataContext="{Binding AudioDevices}" />
                         </ContentControl>
-                        <ContentControl Visibility="{Binding ShowMixer, Converter={StaticResource BooleanVisibility}}">
-                            <local:MixerView x:Name="MixerScreen" DataContext="{Binding Mixer}" />
+                        <ContentControl x:Name="MixerHost" Content="{Binding Mixer}"
+                                        Visibility="{Binding ShowMixer, Converter={StaticResource BooleanVisibility}}">
+                            <ContentControl.ContentTemplate>
+                                <DataTemplate><local:MixerView /></DataTemplate>
+                            </ContentControl.ContentTemplate>
                         </ContentControl>
-                        <local:MicrophoneView DataContext="{Binding Microphone}"
-                            Visibility="{Binding DataContext.ShowMicrophone, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanVisibility}}" />
-                        <local:DuplicationView DataContext="{Binding Duplication}"
-                            Visibility="{Binding DataContext.ShowDuplication, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanVisibility}}" />
-                        <Border Visibility="{Binding ShowDiagnostics, Converter={StaticResource BooleanVisibility}}" Style="{StaticResource CardStyle}">
-                            <StackPanel DataContext="{Binding Diagnostics}">
-                                <WrapPanel>
-                                    <Button Content="{Binding RefreshLabel}" Command="{Binding Refresh}" />
-                                    <Button Content="{Binding CopyLabel}" Command="{Binding Copy}" Style="{StaticResource PrimaryButtonStyle}" />
-                                </WrapPanel>
-                                <TextBlock Text="{Binding Status}" Style="{StaticResource OptionalText}" AutomationProperties.LiveSetting="Polite" />
-                                <TextBox Text="{Binding Text, Mode=OneWay}" Margin="0,10,0,0" AutomationProperties.Name="{Binding Label}"
-                                         FontFamily="Cascadia Mono, Consolas" FontSize="14" TextWrapping="Wrap" IsReadOnly="True" />
-                            </StackPanel>
-                        </Border>
-                        <StackPanel Visibility="{Binding ShowProfiles, Converter={StaticResource BooleanVisibility}}">
-                            <Border Style="{StaticResource CardStyle}">
-                                <StackPanel>
-                                    <DockPanel Margin="0,0,0,14">
-                                        <TextBlock Text="&#xE8B7;" Style="{StaticResource FunctionIcon}" />
-                                        <TextBlock Text="{Binding ProfilesLabel}" Style="{StaticResource SectionTitleStyle}" Margin="0" />
-                                    </DockPanel>
-                                    <StackPanel DataContext="{Binding Profiles}">
-                                        <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding Selected}"
-                                                  DisplayMemberPath="Name" AutomationProperties.Name="{Binding ListLabel}"
-                                                  MaxWidth="420" HorizontalAlignment="Stretch" Margin="0,0,0,12" />
-                                        <Button Style="{StaticResource PrimaryButtonStyle}" Content="{Binding ApplyLabel}" Command="{Binding Apply}" HorizontalAlignment="Left"
-                                                FontWeight="SemiBold" />
-                                        <TextBlock Text="{Binding SelectionStatus}" Style="{StaticResource OptionalText}"
-                                                   Foreground="{DynamicResource AccentBrush}" />
-                                        <TextBlock Text="{Binding Status}" Style="{StaticResource OptionalText}" AutomationProperties.LiveSetting="Polite" />
-                                    </StackPanel>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource CardStyle}" Visibility="{Binding Professional, Converter={StaticResource BooleanVisibility}}">
-                                <StackPanel>
-                                    <DockPanel Margin="0,0,0,14">
-                                        <TextBlock Text="&#xE70F;" Style="{StaticResource FunctionIcon}" />
-                                        <TextBlock Text="{Binding ProfileEditorLabel}" Style="{StaticResource SectionTitleStyle}" Margin="0" />
-                                    </DockPanel>
-                                    <StackPanel DataContext="{Binding Profiles}">
-                                        <TextBlock Text="{Binding NameLabel}" Margin="0,12,0,4" />
-                                        <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MaxLength="64"
-                                                 AutomationProperties.Name="{Binding NameLabel}" Margin="0,0,0,8"
-                                                 Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextBrush}"
-                                                 BorderBrush="{DynamicResource BorderBrush}" />
-                                        <WrapPanel>
-                                            <Button Content="{Binding CaptureLabel}" Command="{Binding Capture}" />
-                                            <Button Content="{Binding UpdateLabel}" Command="{Binding Update}" />
-                                            <Button Content="{Binding RemoveLabel}" Command="{Binding Remove}" />
-                                        </WrapPanel>
-                                        <StackPanel Margin="0,10,0,0" Visibility="{Binding ShowProcessing, Converter={StaticResource BooleanVisibility}}">
-                                            <TextBlock Text="{Binding ProcessingHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
-                                            <WrapPanel Margin="0,6,0,0">
-                                                <Button Content="{Binding SaveProcessingLabel}" Command="{Binding SaveProcessing}" />
-                                                <Button Content="{Binding LoadProcessingLabel}" Command="{Binding LoadProcessing}" />
-                                                <Button Content="{Binding ClearProcessingLabel}" Command="{Binding ClearProcessing}" />
-                                            </WrapPanel>
-                                        </StackPanel>
-                                        <Expander Header="{Binding OptionsLabel}" Foreground="{DynamicResource TextBrush}" Margin="0,8,0,8">
-                                            <StackPanel Margin="16,8,0,0">
-                                                <CheckBox Content="{Binding RolesLabel}" IsChecked="{Binding IncludeRoles}" Margin="0,0,0,12" />
-                                                <TextBlock Text="{Binding ShortcutLabel}" TextWrapping="Wrap" />
-                                                <TextBox Text="{Binding Shortcut, UpdateSourceTrigger=PropertyChanged}" MaxLength="48"
-                                                         AutomationProperties.Name="{Binding ShortcutLabel}" Margin="0,4,0,8"
-                                                         Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextBrush}"
-                                                         BorderBrush="{DynamicResource BorderBrush}" />
-                                                <Button Content="{Binding SaveShortcutLabel}" Command="{Binding SaveShortcut}" HorizontalAlignment="Left" />
-                                            </StackPanel>
-                                        </Expander>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-                        <StackPanel Visibility="{Binding ShowSettings, Converter={StaticResource BooleanVisibility}}">
-                            <Border Style="{StaticResource CardStyle}">
-                                <StackPanel>
-                                    <DockPanel Margin="0,0,0,14">
-                                        <TextBlock Text="&#xE771;" Style="{StaticResource FunctionIcon}" />
-                                        <TextBlock Text="{Binding ModeLabel}" Style="{StaticResource SectionTitleStyle}" Margin="0" />
-                                    </DockPanel>
-                                    <WrapPanel>
-                                        <RadioButton GroupName="ViewMode" Margin="0,6,14,8" Content="{Binding BasicLabel}"
-                                                     IsChecked="{Binding Basic, Mode=OneWay}" Command="{Binding UseBasic}" />
-                                        <RadioButton GroupName="ViewMode" Margin="0,6,14,8" Content="{Binding ProfessionalLabel}"
-                                                     IsChecked="{Binding ProfessionalOnly, Mode=OneWay}" Command="{Binding UseProfessional}" />
-                                        <RadioButton GroupName="ViewMode" Margin="0,6,14,8" Content="{Binding DeveloperLabel}"
-                                                     IsChecked="{Binding Developer, Mode=OneWay}" Command="{Binding UseDeveloper}" />
-                                    </WrapPanel>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource CardStyle}">
-                                <StackPanel>
-                                    <DockPanel Margin="0,0,0,14">
-                                        <TextBlock Text="&#xE767;" Style="{StaticResource FunctionIcon}" />
-                                        <TextBlock Text="{Binding AudioLabel}" Style="{StaticResource SectionTitleStyle}" Margin="0" />
-                                    </DockPanel>
-                                    <TextBlock Text="{Binding WheelHint}" TextWrapping="Wrap" Margin="0,4" />
-                                    <CheckBox Content="{Binding LockLabel}" IsChecked="{Binding VolumeLocked}" Margin="0,6" />
-                                    <DockPanel Margin="0,6" IsEnabled="{Binding CanEditLimit}">
-                                        <TextBlock Text="{Binding LimitLabel}" />
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding MaximumVolume}" Margin="10,0" />
-                                        <Slider Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
-                                                AutomationProperties.Name="{Binding LimitLabel}" Margin="12,0"
-                                                Value="{Binding MaximumVolume, Mode=TwoWay}" />
-                                    </DockPanel>
-                                    <TextBlock Text="{Binding PolicyHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource CardStyle}">
-                                <StackPanel>
-                                    <DockPanel Margin="0,0,0,14">
-                                        <TextBlock Text="&#xE7F4;" Style="{StaticResource FunctionIcon}" />
-                                        <TextBlock Text="{Binding DesktopLabel}" Style="{StaticResource SectionTitleStyle}" Margin="0" />
-                                    </DockPanel>
-                                    <TextBlock Text="{Binding FormatName}" Foreground="{DynamicResource MutedBrush}" />
-                                    <WrapPanel Margin="0,12,0,0">
-                                        <Button Content="{Binding FullLabel}" Command="{Binding FullMode}" />
-                                        <Button Content="{Binding CompactLabel}" Command="{Binding CompactMode}" />
-                                        <Button Content="{Binding UltraLabel}" Command="{Binding UltraMode}" />
-                                    </WrapPanel>
-                                    <CheckBox Content="{Binding TopLabel}" IsChecked="{Binding AlwaysOnTop}" Margin="0,8,0,14" />
-                                    <TextBlock Text="{Binding RecoveryHint}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
-                                               Visibility="{Binding CanHideToTray, Converter={StaticResource BooleanVisibility}}" />
-                                    <StackPanel Margin="0,12,0,0" Visibility="{Binding ShowStartup, Converter={StaticResource BooleanVisibility}}">
-                                        <TextBlock FontWeight="SemiBold" Text="{Binding StartupLabel}" />
-                                        <TextBlock Text="{Binding StartupStatus}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
-                                                   Foreground="{DynamicResource MutedBrush}" />
-                                        <Button Content="{Binding StartupAction}" Command="{Binding ToggleStartup}"
-                                                IsEnabled="{Binding CanToggleStartup}" HorizontalAlignment="Left" Margin="0,8,0,0" />
-                                    </StackPanel>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource CardStyle}">
-                                <StackPanel>
-                                    <DockPanel Margin="0,0,0,14">
-                                        <TextBlock Text="&#xE790;" Style="{StaticResource FunctionIcon}" />
-                                        <TextBlock Text="{Binding Theme}" Style="{StaticResource SectionTitleStyle}" Margin="0" />
-                                    </DockPanel>
-                                    <TextBlock Text="{Binding ThemeStatus}" Foreground="{DynamicResource MutedBrush}" />
-                                    <WrapPanel Margin="0,12,0,0">
-                                        <Button Content="{Binding Light}" Command="{Binding UseLight}" />
-                                        <Button Content="{Binding Dark}" Command="{Binding UseDark}" />
-                                        <Button Content="{Binding Automatic}" Command="{Binding UseAutomatic}" />
-                                    </WrapPanel>
-                                    <Expander Header="{Binding ResetLabel}" Margin="0,12">
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding ResetHint}" TextWrapping="Wrap" Margin="0,6" />
-                                            <Button HorizontalAlignment="Left" Content="{Binding ResetLabel}" Command="{Binding ResetAppearance}" />
-                                        </StackPanel>
-                                    </Expander>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource CardStyle}">
-                                <StackPanel>
-                                    <DockPanel Margin="0,0,0,14">
-                                        <TextBlock Text="&#xE774;" Style="{StaticResource FunctionIcon}" />
-                                        <TextBlock Text="{Binding Language}" Style="{StaticResource SectionTitleStyle}" Margin="0" />
-                                    </DockPanel>
-                                    <TextBlock Text="{Binding LanguageStatus}" Foreground="{DynamicResource MutedBrush}" />
-                                    <WrapPanel Margin="0,8,0,12">
-                                        <Button Content="{Binding SpanishName}" Command="{Binding UseSpanish}" Language="es-ES" />
-                                        <Button Content="{Binding EnglishName}" Command="{Binding UseEnglish}" Language="en-US" />
-                                    </WrapPanel>
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
+                        <ContentControl x:Name="MicrophoneHost" Content="{Binding Microphone}"
+                                        Visibility="{Binding ShowMicrophone, Converter={StaticResource BooleanVisibility}}">
+                            <ContentControl.ContentTemplate>
+                                <DataTemplate><local:MicrophoneView /></DataTemplate>
+                            </ContentControl.ContentTemplate>
+                        </ContentControl>
+                        <ContentControl x:Name="DuplicationHost" Content="{Binding Duplication}"
+                                        Visibility="{Binding ShowDuplication, Converter={StaticResource BooleanVisibility}}">
+                            <ContentControl.ContentTemplate>
+                                <DataTemplate><local:DuplicationView /></DataTemplate>
+                            </ContentControl.ContentTemplate>
+                        </ContentControl>
+                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource DiagnosticsPage}"
+                                        Visibility="{Binding ShowDiagnostics, Converter={StaticResource BooleanVisibility}}" />
+                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ProfilesPage}"
+                                        Visibility="{Binding ShowProfiles, Converter={StaticResource BooleanVisibility}}" />
+                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SettingsPage}"
+                                        Visibility="{Binding ShowSettings, Converter={StaticResource BooleanVisibility}}" />
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>

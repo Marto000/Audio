@@ -1,4 +1,4 @@
-﻿using AudioControl.Audio;
+using AudioControl.Audio;
 using AudioControl.Core;
 using static AudioControl.Tests.AudioSessionGroupingTests;
 
@@ -42,8 +42,9 @@ public sealed class AudioSessionMonitorTests
     [Fact]
     public async Task MeterSamplesOnlyWhileEnabledAndDoesNotReenumerateSessions()
     {
-        var source = new FakeSource();
+        var source = new FakeSource { Sessions = [Session("first")] };
         var monitor = Create(source);
+        monitor.SetEndpoints([new("a", "Speakers")]);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         await using var updates = monitor.WatchAsync(timeout.Token).GetAsyncEnumerator();
         var initial = await Next(updates);
@@ -63,6 +64,41 @@ public sealed class AudioSessionMonitorTests
         await Task.Delay(TimeSpan.FromMilliseconds(280), timeout.Token);
         Assert.Equal(count, source.MeterReads);
         Assert.Equal(1, source.Enumerations);
+    }
+
+    [Fact]
+    public async Task EmptyInventoryParksMeterUntilNextSessionAndClearsLastPeak()
+    {
+        var source = new FakeSource();
+        var monitor = Create(source);
+        monitor.SetEndpoints([new("a", "Speakers")]);
+        monitor.SetMeteringEnabled(true);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        await using var updates = monitor.WatchAsync(timeout.Token).GetAsyncEnumerator();
+        Assert.Empty((await Next(updates)).Peaks);
+        await Task.Delay(280, timeout.Token);
+        Assert.Equal(0, source.MeterReads);
+        source.Publish(Session("first"));
+        Assert.Equal(33, Assert.Single((await Next(updates)).Peaks).Value);
+        source.Publish();
+        Assert.Empty((await Next(updates)).Peaks);
+        var reads = source.MeterReads;
+        await Task.Delay(280, timeout.Token);
+        Assert.Equal(reads, source.MeterReads);
+    }
+
+    [Fact]
+    public async Task PartialInventoryRecoversWithoutAnotherWindowsNotification()
+    {
+        var source = new FakeSource { HasErrors = true };
+        var monitor = Create(source);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        await using var updates = monitor.WatchAsync(timeout.Token).GetAsyncEnumerator();
+        Assert.True((await Next(updates)).Inventory.HasErrors);
+        source.HasErrors = false;
+        Assert.False((await Next(updates)).Inventory.HasErrors);
+        Assert.True(source.LastForced);
+        Assert.Equal(2, source.Enumerations);
     }
 
     [Fact]

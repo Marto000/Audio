@@ -18,12 +18,21 @@ $cases = [ordered]@{
     'C1' = 'Equipo limpio e instalacion'
     'C2' = 'Acceso, interfaz y superficies experimentales'
     'C3' = 'Audio principal, perfiles, atajos e inicio'
+    'C4' = 'Juego A/B, recursos en reposo y conexiones'
     'D1' = 'Enrutamiento por aplicacion 9C (regresion 2C)'
     'D2' = 'Sincronizacion 3G-G'
     'D3' = 'Recuperacion 3G-J'
     'D4' = 'Rendimiento 3G-M'
     'D5' = 'Estabilidad prolongada 3G-N'
     'D6' = 'Microfono 9D y aislamiento experimental 9F (regresion 4A-4D)'
+}
+
+# Older worksheets remain tied to their original set of cases.
+if ($PSCmdlet.ParameterSetName -eq 'Resumen') {
+    $metadata = Join-Path (Get-Item -LiteralPath $Resultados).DirectoryName 'paquete.json'
+    $schema = (Get-Content -LiteralPath $metadata -Raw | ConvertFrom-Json).Esquema
+    if ($null -ne $schema -and $schema -ne 2) { throw 'Esquema de campana desconocido.' }
+    if ($null -eq $schema) { $cases.Remove('C4') }
 }
 
 if ($PSCmdlet.ParameterSetName -eq 'Muestrear') {
@@ -140,7 +149,7 @@ if (Test-Path -LiteralPath $output) {
 }
 else {
     $null = [IO.Directory]::CreateDirectory($output)
-    [ordered]@{ Paquete = $zip.Name; Sha256 = $zipHash; Integridad = 'verificada' } |
+    [ordered]@{ Esquema = 2; Paquete = $zip.Name; Sha256 = $zipHash; Integridad = 'verificada' } |
         ConvertTo-Json | Set-Content -LiteralPath $evidence -Encoding UTF8
     $rows = foreach ($case in $cases.GetEnumerator()) {
         [pscustomobject]@{ Id = $case.Key; Caso = $case.Value; Estado = 'pendiente'; Evidencia = '' }

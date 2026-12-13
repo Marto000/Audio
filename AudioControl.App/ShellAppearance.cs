@@ -79,7 +79,8 @@ internal sealed partial class ShellViewModel
     public string ClearLabel => Translate("ShellClearLabel");
     public string AudioLabel => Translate("ShellAudioLabel");
 
-    private void UpdateMeters() => Mixer.SetVisible(windowVisible && (Ultra || ShowHome || ShowMixer || ShowDiagnostics));
+    private void UpdateMeters() => Mixer.SetVisible(windowVisible && (Ultra || ShowHome || ShowMixer || ShowDiagnostics),
+        groups: !Ultra && ShowMixer, devices: Ultra || ShowHome);
 
     public void SavePlacement(WindowPlacement placement)
     {

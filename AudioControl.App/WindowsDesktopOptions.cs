@@ -18,7 +18,17 @@ internal sealed class WindowsStartupRegistration : IStartupRegistration
     public bool IsEnabled()
     {
         using var key = Registry.CurrentUser.OpenSubKey(RunKey);
-        return key?.GetValue(ValueName) is string;
+        return HasOwnedEntry(key?.GetValue(ValueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames), executable);
+    }
+
+    internal static bool HasOwnedEntry(object? value, string? path)
+    {
+        if (value is null)
+            return false;
+        if (path is not null && value is string command &&
+            string.Equals(command, $"\"{path}\"", StringComparison.OrdinalIgnoreCase))
+            return true;
+        throw new InvalidOperationException("Startup entry belongs to another installation.");
     }
 
     public void SetEnabled(bool enabled)
@@ -26,7 +36,8 @@ internal sealed class WindowsStartupRegistration : IStartupRegistration
         if (!enabled)
         {
             using var existing = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
-            existing?.DeleteValue(ValueName, throwOnMissingValue: false);
+            if (existing is not null && HasOwnedEntry(existing.GetValue(ValueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames), executable))
+                existing.DeleteValue(ValueName, throwOnMissingValue: false);
             return;
         }
         if (executable is null || !Path.GetFileName(executable).Equals("AudioControl.App.exe", StringComparison.OrdinalIgnoreCase) ||
@@ -34,6 +45,8 @@ internal sealed class WindowsStartupRegistration : IStartupRegistration
             throw new InvalidOperationException("The AudioControl app host is required.");
 
         using var key = Registry.CurrentUser.CreateSubKey(RunKey);
+        if (HasOwnedEntry(key.GetValue(ValueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames), executable))
+            return;
         key.SetValue(ValueName, $"\"{executable}\"", RegistryValueKind.String);
     }
 }

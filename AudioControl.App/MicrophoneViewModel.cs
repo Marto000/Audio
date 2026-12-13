@@ -196,7 +196,7 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
     {
         var previous = snapshot;
         snapshot = engine?.Snapshot ?? default;
-        if (snapshot.ResourcesInUse)
+        if (!closed && snapshot.ResourcesInUse)
             timer.Start();
         else
             timer.Stop();

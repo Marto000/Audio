@@ -4,7 +4,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Resources>
         <ResourceDictionary>
-            <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="ItemTools.xaml" /></ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/Controls.xaml" />
+                <ResourceDictionary Source="ItemTools.xaml" />
+            </ResourceDictionary.MergedDictionaries>
         <BooleanToVisibilityConverter x:Key="MeterVisibility" />
         <Style x:Key="MixerNotice" TargetType="TextBlock">
             <Setter Property="TextWrapping" Value="Wrap" />
@@ -113,10 +116,9 @@
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="ApplicationGroup">
-            <Border ContextMenuService.IsEnabled="{Binding DataContext.Professional, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,0,18" Padding="20" Background="{DynamicResource SurfaceBrush}"
-                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+            <Border ContextMenuService.IsEnabled="{Binding DataContext.Professional, RelativeSource={RelativeSource AncestorType=Window}}">
                 <Border.Style>
-                    <Style TargetType="Border">
+                    <Style TargetType="Border" BasedOn="{StaticResource CardStyle}">
                         <Setter Property="ContextMenu" Value="{StaticResource ItemMenu}" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding Editor}" Value="{x:Null}">

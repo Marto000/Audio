@@ -36,6 +36,8 @@
 | 9D | Captura WASAPI y procesamiento interno consolidados. Filtro paso alto, puerta, dinámica, diagnóstico y parámetros opcionales en perfiles. Sin salida virtual, IA ni eco en vivo. [Resultados sintéticos](MICROPHONE_PROCESSING.md) · [Aceptación física pendiente en D6](RELEASE_VALIDATION.md) |
 | 9E | [Viabilidad B](VIRTUAL_MICROPHONE_RESEARCH.md). Inventario pasivo y ensayo sintético acotado en desarrollo. Envío de voz condicionado a licencia, transporte, privacidad y validación por receptor. Sin controlador propio |
 | 9F | [Aislamiento adaptativo local](VOICE_ISOLATION_RESEARCH.md) implementado en desarrollo. Viabilidad A para DSP propio. Supresión neuronal y extracción de locutor pendientes. Regresión física en D6. Sin transporte de voz ni activación en el ZIP público |
+| 9G | Candidata local 1.0.0-rc.3. [Mediciones](PERFORMANCE.md), carga diferida, medidores, cierre y recuperación de instalación. Memoria en segundo plano por encima del objetivo. Auditoría en línea pendiente |
+| 10 | [Campaña final](RELEASE_VALIDATION.md) pendiente. Verificar A1, C1–C4 y D1–D6, revisar las condiciones comerciales y decidir la publicación por separado |
 
 El bloque 4 queda cerrado provisionalmente con procesamiento de micrófono experimental y validación física aplazada. El bloque 5 es independiente de 4F y 4G.
 

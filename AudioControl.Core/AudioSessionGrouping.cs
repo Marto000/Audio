@@ -1,4 +1,4 @@
-﻿namespace AudioControl.Core;
+namespace AudioControl.Core;
 
 public readonly record struct AudioSessionGroupKey(string? ApplicationKey, AudioSessionKey? IsolatedSession,
     bool IsSystemSound);
@@ -11,9 +11,9 @@ public sealed record AudioSessionGroup(AudioSessionGroupKey Key, IReadOnlyList<A
     public int? Peak(IReadOnlyDictionary<AudioSessionKey, int> peaks)
     {
         int? max = null;
-        foreach (var session in Sessions)
+        for (var i = 0; i < Sessions.Count; i++)
         {
-            if (peaks.TryGetValue(session.Key, out var value))
+            if (peaks.TryGetValue(Sessions[i].Key, out var value))
                 max = max.HasValue ? Math.Max(value, max.Value) : value;
         }
 

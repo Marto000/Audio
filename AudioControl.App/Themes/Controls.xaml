@@ -11,6 +11,20 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <!-- Determinate audio meters have no continuous animation between samples. -->
+    <Style TargetType="ProgressBar">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ProgressBar">
+                    <Grid x:Name="PART_Track" ClipToBounds="True">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="2" />
+                        <Border x:Name="PART_Indicator" Background="{TemplateBinding Foreground}"
+                                HorizontalAlignment="Left" CornerRadius="2" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style x:Key="OptionalText" TargetType="TextBlock">
         <Setter Property="TextWrapping" Value="Wrap" />
         <Style.Triggers>

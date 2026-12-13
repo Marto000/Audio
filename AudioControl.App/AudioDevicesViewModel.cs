@@ -10,6 +10,7 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
     private readonly IAudioDeviceMonitor monitor;
     private readonly IAudioEndpointControl control;
     private readonly Dictionary<string, AudioEndpointRowViewModel> rows = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> levels = new(StringComparer.Ordinal);
     private readonly List<Task> retiring = [];
     private bool interrupted;
     private readonly Func<string, string> translate;
@@ -204,7 +205,7 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
 
     public void SetPeaks(IReadOnlyDictionary<AudioSessionKey, int> peaks)
     {
-        var levels = new Dictionary<string, int>(StringComparer.Ordinal);
+        levels.Clear();
         foreach (var (key, level) in peaks)
             levels[key.EndpointId] = Math.Max(level, levels.GetValueOrDefault(key.EndpointId));
         foreach (var (id, row) in rows)

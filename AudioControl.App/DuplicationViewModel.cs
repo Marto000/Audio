@@ -29,6 +29,7 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
     private string? candidateId;
     private bool updatingEndpoints;
     private bool closing;
+    private bool powerUnavailable;
     private DuplicationLatencyProfile latencyProfile = DuplicationLatencyProfile.Balanced;
     private bool automaticCompensation = true;
 
@@ -63,7 +64,16 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
     public ICommand ToggleGeneralMute { get; }
     public UiCommand ResetLevels { get; }
     public UiCommand ResetSynchronization { get; }
-    public bool ValidationEnabled => engine?.IsEnabled == true;
+    public bool ValidationEnabled => !powerUnavailable && engine?.IsEnabled == true;
+    internal void DisableAfterPowerNotificationFailure()
+    {
+        powerUnavailable = true;
+        _ = engine?.CloseAsync();
+        Refresh();
+        Changed(nameof(ValidationEnabled));
+        Changed(nameof(Guidance));
+        UpdateCommands();
+    }
     public string ActivityText => $"{translate("Duplication")} · {Status}";
     public string SynchronizationSummary => string.Format(translate("DuplicationSettingsSummary"),
         translate($"DuplicationProfile{LatencyProfile}"), translate(AutomaticCompensation ? "DuplicationAutomaticCompensation" : "DuplicationCompensationOff"));
@@ -168,7 +178,8 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
     public string AddLabel => translate("DuplicationAddDestination");
     public string StartLabel => translate(snapshot.State == DuplicationState.Error ? "DuplicationRestart" : "DuplicationStart");
     public string StopLabel => translate("DuplicationStop");
-    public string Guidance => engine?.IsEnabled == true
+    public string Guidance => powerUnavailable ? translate("MicrophoneErrorPowerNotificationsUnavailable")
+        : engine?.IsEnabled == true
         ? string.Format(translate("DuplicationGuidance"), engine.MaxDestinations, volumePolicy().Limit(DuplicationVolume.SafeDestinationPercent))
         : translate("DuplicationDisabled");
 
@@ -266,14 +277,17 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
     public async Task CloseAsync()
     {
         closing = true;
-        if (engine is not null)
+        try
         {
-            var operation = engine.CloseAsync();
-            Refresh();
-            await operation;
-            Refresh();
+            if (engine is not null)
+            {
+                var operation = engine.CloseAsync();
+                Refresh();
+                await operation;
+                Refresh();
+            }
         }
-        timer.Stop();
+        finally { timer.Stop(); }
     }
 
     public void UpdateLanguage()
@@ -302,7 +316,7 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
         start.UpdateAvailability();
     }
 
-    private bool CanStart() => !routingBusy && engine?.IsEnabled == true && snapshot.CanRestart && CanSelect && destinations.Count != 0 &&
+    private bool CanStart() => !routingBusy && !powerUnavailable && engine?.IsEnabled == true && snapshot.CanRestart && CanSelect && destinations.Count != 0 &&
         (ApplicationMode
             ? engine.SupportsApplicationCapture && SelectedApplication?.Identity is { } identity && processCatalog?.Matches(identity) == true &&
                 destinations.All(row => row.Available && !KnownApplicationRoute(row.Id))
@@ -458,7 +472,7 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
             Changed(nameof(DiagnosticText));
         }
 
-        if (IsActive && !timer.IsEnabled)
+        if (!closing && IsActive && !timer.IsEnabled)
             timer.Start();
         else if (!IsActive)
             timer.Stop();

@@ -2,6 +2,12 @@
 
 Aplicación de escritorio propietaria para Windows 11 x64. **Inicio** permite cambiar la entrada y la salida principales, elegir dispositivos de comunicaciones y gestionar roles individuales. Conserva el control de volumen y silencio de las entradas y salidas activas compatibles. Los dispositivos inactivos están en secciones desplegables. El modo Desarrollador muestra los identificadores de Windows.
 
+## Candidata local 1.0.0-rc.3 · bloque 9G
+
+La candidata de Windows 11 x64 está preparada para el [bloque 10](docs/RELEASE_VALIDATION.md). Sigue sin firma ni autorización de publicación. Mantiene Marco premium, los dos idiomas, los temas y los tres modos y formatos. Las vistas secundarias se crean al abrirlas. Inicio y Mezclador actualizan solo sus medidores visibles. Las preferencias y los perfiles se conservan fuera del directorio instalado.
+
+Consulta las [mediciones y el protocolo de videojuegos](docs/PERFORMANCE.md). La CPU visible bajó en el ensayo con nueve sesiones. La memoria en segundo plano supera el objetivo y sigue pendiente la auditoría NuGet en línea.
+
 ## Personalización y volumen · bloque 8
 
 En **Preferencias** elige el tema claro, oscuro o según Windows. La selección de modo se guarda localmente y es independiente del formato de la ventana.
@@ -255,11 +261,11 @@ Si falla una salida, las copias sanas siguen funcionando y cada fila muestra su 
 
 ## Paquete local para Windows 11 x64
 
-Desde la raíz, ejecuta `./scripts/empaquetar.ps1`. Requiere el SDK fijado en `global.json` y acceso a los paquetes bloqueados o a una caché que los incluya. La versión de la aplicación y del runtime se definen en `Directory.Build.props`. El script genera en `artifacts/distribution` un ZIP autónomo sin firmar y su SHA-256. La reproducción usa Windows PowerShell, el mismo SDK, las versiones fijadas y el contenido de la entrega. `-ProbarInstalacion` comprueba instalación y actualización en un directorio temporal del empaquetado.
+Desde la raíz, ejecuta `./scripts/empaquetar.ps1`. Requiere el SDK fijado en `global.json` y acceso a los paquetes bloqueados o a una caché que los incluya. La versión de la aplicación y del runtime se definen en `Directory.Build.props`. El script genera en `artifacts/distribution` un ZIP autónomo sin firmar y su SHA-256. La reproducción usa Windows PowerShell, el mismo SDK, las versiones fijadas y el contenido de la entrega. `./scripts/empaquetar.ps1 -Candidata rc.3 -ProbarInstalacion` comprueba instalación, actualización, recuperación, rechazo de archivos ajenos y desinstalación en un directorio temporal.
 
-Extrae todo el ZIP y abre `app/AudioControl.App.exe`, o ejecuta `./Instalar.ps1 -Instalar` desde la carpeta extraída. El instalador conserva la ruta de ejecución bajo `%LOCALAPPDATA%\Programs\AudioControl`, deja una copia de la versión anterior y mantiene fuera de esa ruta las preferencias y los perfiles. Si usas el modo portable con inicio automático, conserva la ruta del ejecutable o vuelve a configurar el inicio al moverlo.
+Extrae todo el ZIP y abre `app/AudioControl.App.exe`, o ejecuta `./Instalar.ps1 -Instalar` desde la carpeta extraída. El instalador conserva la ruta de ejecución bajo `%LOCALAPPDATA%\Programs\AudioControl`, deja una copia de la versión anterior y mantiene fuera de esa ruta las preferencias y los perfiles. Si usas el modo portable con inicio automático, desactiva el inicio antes de mover la aplicación y vuelve a activarlo desde la ruta nueva. Para desinstalar, desactiva el inicio, cierra desde la bandeja y retira únicamente la instalación y las copias identificadas. Consulta `LEEME.txt` para recuperar una copia.
 
-La edición empaquetada deshabilita la duplicación, el micrófono experimental y el enrutamiento experimental por aplicación. El paquete omite el auxiliar RoutingProbe y las herramientas de pruebas. Sigue pendiente la validación en equipos limpios y la firma de distribución. La opción `-Candidata rc.2` etiqueta el ZIP y comprueba el bloqueo de los argumentos experimentales. [Campaña final unificada](docs/RELEASE_VALIDATION.md) [Publicación autónoma de .NET](https://learn.microsoft.com/en-us/dotnet/core/deploying/)
+La edición empaquetada deshabilita la duplicación, el micrófono experimental y el enrutamiento experimental por aplicación. El paquete omite el auxiliar RoutingProbe y las herramientas de pruebas. Sigue pendiente la validación en equipos limpios y la firma de distribución. La opción `-Candidata rc.3` etiqueta el ZIP y comprueba el bloqueo de los argumentos experimentales. [Campaña final unificada](docs/RELEASE_VALIDATION.md) [Publicación autónoma de .NET](https://learn.microsoft.com/en-us/dotnet/core/deploying/)
 
 ## Perfiles y escritorio
 

@@ -49,10 +49,13 @@ internal sealed partial class ShellViewModel : INotifyPropertyChanged
         Mixer.PeaksChanged += AudioDevices.SetPeaks;
         AudioDevices.SnapshotChanged += Mixer.SetEndpoints;
         Duplication = new DuplicationViewModel(duplication, Translate, dispatcher, processCatalog, volumePolicy: ReadPolicy);
-        Mixer.InventoryChanged += Duplication.SetInventory;
-        AudioDevices.SnapshotChanged += Duplication.SetEndpoints;
         Microphone = new MicrophoneViewModel(microphone, Translate, dispatcher);
-        AudioDevices.SnapshotChanged += Microphone.SetEndpoints;
+        if (ShowExperimentalTools)
+        {
+            Mixer.InventoryChanged += Duplication.SetInventory;
+            AudioDevices.SnapshotChanged += Duplication.SetEndpoints;
+            AudioDevices.SnapshotChanged += Microphone.SetEndpoints;
+        }
         void SyncToolNavigation(object? sender, PropertyChangedEventArgs args)
         {
             if (args.PropertyName is nameof(Microphone.ShowActivity) or nameof(Microphone.ValidationEnabled))
@@ -224,6 +227,8 @@ internal sealed partial class ShellViewModel : INotifyPropertyChanged
 
     private void Navigate(Screen screen)
     {
+        if (currentScreen == Screen.Diagnostics && screen != Screen.Diagnostics)
+            Diagnostics.Clear();
         Personalization.Search = "";
         currentScreen = screen;
         UpdateMeters();

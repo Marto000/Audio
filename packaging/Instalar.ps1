@@ -48,6 +48,19 @@ function Confirm-Package([string]$Root) {
     }
 }
 
+function Complete-PackageUpdate([string]$Staging, [string]$Destination, [string]$Previous, [bool]$Updating) {
+    if ($Updating) { [IO.Directory]::Move($Destination, $Previous) }
+    try {
+        [IO.Directory]::Move($Staging, $Destination)
+    }
+    catch {
+        if ($Updating -and !(Test-Path -LiteralPath $Destination)) {
+            [IO.Directory]::Move($Previous, $Destination)
+        }
+        throw
+    }
+}
+
 Confirm-Package $PSScriptRoot
 Write-Host 'Integridad del paquete verificada.'
 if (!$Instalar) { return }
@@ -77,18 +90,22 @@ $token = [Guid]::NewGuid().ToString('N')
 $stage = Join-Path $parent "AudioControl-stage-$token"
 $backup = Join-Path $parent "AudioControl-backup-$token"
 $null = [IO.Directory]::CreateDirectory($stage)
-foreach ($item in Get-ChildItem -LiteralPath $source -Force) {
-    Copy-Item -LiteralPath $item.FullName -Destination $stage -Recurse
-}
-Confirm-Package $stage
-
-if ($existing) { [IO.Directory]::Move($target, $backup) }
 try {
-    [IO.Directory]::Move($stage, $target)
+    foreach ($item in Get-ChildItem -LiteralPath $source -Force) {
+        Copy-Item -LiteralPath $item.FullName -Destination $stage -Recurse
+    }
+    Confirm-Package $stage
+    Complete-PackageUpdate $stage $target $backup $existing
 }
-catch {
-    if ($existing -and !(Test-Path -LiteralPath $target)) { [IO.Directory]::Move($backup, $target) }
-    throw
+finally {
+    if (Test-Path -LiteralPath $stage) {
+        $path = (Resolve-Path -LiteralPath $stage).Path
+        if ((Split-Path -Parent $path) -eq (Get-Item -LiteralPath $parent).FullName -and
+            (Split-Path -Leaf $path) -ceq "AudioControl-stage-$token") {
+            $null = Get-PackageFiles $path
+            Remove-Item -LiteralPath $path -Recurse -Force
+        }
+    }
 }
 Write-Host "Instalado en $target"
 if ($existing) { Write-Host "Copia anterior: $backup" }

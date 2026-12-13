@@ -101,8 +101,16 @@ try {
             throw "Icono A3.2 ausente o modificado: $icon"
         }
     }
-    foreach ($file in Get-ChildItem -LiteralPath $payload -File -Recurse) {
-        if ($file.Name -match 'RoutingProbe|VirtualMicrophone|Tests\.|testhost|^xunit|^Microsoft\.TestPlatform|\.(pdb|csproj|nupkg|sys|inf|cat|msi|cab)$' -or
+    $identity = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $app 'AudioControl.App.exe'))
+    if ($identity.ProductName -ne 'AudioControl' -or $identity.FileDescription -ne 'AudioControl' -or
+        $identity.ProductVersion -ne $version -or $identity.FileVersion -ne "$version.0") {
+        throw 'Metadatos del ejecutable inesperados.'
+    }
+    foreach ($folder in Get-ChildItem -LiteralPath $app -Directory -Force) {
+        if ($folder.Name -notin 'Branding','en','es') { throw "Directorio no previsto: $($folder.Name)" }
+    }
+    foreach ($file in Get-ChildItem -LiteralPath $payload -File -Recurse -Force) {
+        if ($file.Name -match 'RoutingProbe|VirtualMicrophone|Tests\.|testhost|^xunit|^Microsoft\.TestPlatform|\.(pdb|csproj|nupkg|sys|inf|cat|msi|cab|cs|tmp|log|dmp|trx|onnx|ort|safetensors|pt|pth|wav|pcm|flac)$' -or
             ($file.Extension -ieq '.exe' -and $file.Name -ine 'AudioControl.App.exe')) {
             throw "Archivo excluido en el paquete: $($file.Name)"
         }
@@ -190,9 +198,45 @@ try {
         if (!(Test-Path -LiteralPath (Join-Path $installation 'AudioControl/app/AudioControl.App.exe'))) {
             throw 'La prueba de actualizacion no conservo la ruta del ejecutable.'
         }
-        if ((Get-FileHash -LiteralPath $preferences).Hash -ne $preferencesHash) {
-            throw 'La prueba de actualizacion modifico las preferencias.'
+        $installed = Join-Path $installation 'AudioControl'
+        $size = (Get-ChildItem -LiteralPath $installed -Recurse -File -Force | Measure-Object Length -Sum).Sum
+        Write-Host "Instalacion activa: $size bytes"
+        $copies = @(Get-ChildItem -LiteralPath $installation -Directory -Filter 'AudioControl-backup-*')
+        if ($copies.Count -ne 1) { throw 'Falta la copia de seguridad.' }
+        # Exercise the actual swap with a missing staging directory, in the test root only.
+        & {
+            . $installer
+            Confirm-Package $copies[0].FullName
+            $rollback = Join-Path $installation 'rollback-test'
+            $failed = $false
+            try { Complete-PackageUpdate (Join-Path $installation 'missing') $installed $rollback $true }
+            catch [IO.DirectoryNotFoundException] { $failed = $true }
+            if (!$failed -or (Test-Path -LiteralPath $rollback)) { throw 'Fallo en la restauracion.' }
+            Confirm-Package $installed
         }
+        $foreign = Join-Path $installed 'unknown.tmp'
+        [IO.File]::WriteAllText($foreign, 'test')
+        $rejected = $false
+        try { & $installer -Instalar -RaizInstalacion $installation }
+        catch {
+            if ($_.Exception.Message -ne 'El manifiesto no coincide con el contenido del paquete.') { throw }
+            $rejected = $true
+        }
+        if (!$rejected -or !(Test-Path -LiteralPath $foreign)) { throw 'Se sustituyo un destino con archivos ajenos.' }
+        Remove-Item -LiteralPath $foreign
+        foreach ($directory in $installed,$copies[0].FullName) {
+            $path = (Resolve-Path -LiteralPath $directory).Path
+            if ((Split-Path -Parent $path) -ne $installation -or
+                (Split-Path -Leaf $path) -notmatch '^AudioControl(-backup-[a-f0-9]{32})?$') {
+                throw 'Destino de prueba incorrecto.'
+            }
+            Remove-Item -LiteralPath $path -Recurse -Force
+        }
+        if (@(Get-ChildItem -LiteralPath $installation -Force).Count -or
+            (Get-FileHash -LiteralPath $preferences).Hash -ne $preferencesHash) {
+            throw 'Quedan archivos instalados o cambiaron las preferencias.'
+        }
+        Write-Host 'Actualizacion, restauracion, rechazo de archivos ajenos y desinstalacion temporal verificados.'
     }
 
     $zip = Join-Path $output $zipName

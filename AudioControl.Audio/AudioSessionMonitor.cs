@@ -7,6 +7,7 @@ namespace AudioControl.Audio;
 
 public sealed class AudioSessionMonitor : IAudioSessionMonitor, IAudioSessionControl
 {
+    private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan MeterInterval = TimeSpan.FromMilliseconds(125);
     private static readonly IReadOnlyDictionary<AudioSessionKey, int> NoPeaks = new Dictionary<AudioSessionKey, int>();
     private readonly Func<Action, IAudioSessionSource> createSource;
@@ -107,8 +108,15 @@ public sealed class AudioSessionMonitor : IAudioSessionMonitor, IAudioSessionCon
             worker.SetApartmentState(ApartmentState.MTA);
 
         lock (operationGate)
+        {
+            try { worker.Start(); }
+            catch
+            {
+                Volatile.Write(ref observing, 0);
+                throw;
+            }
             acceptingOperations = true;
-        worker.Start();
+        }
         try
         {
             await foreach (var snapshot in results.Reader.ReadAllAsync(token).ConfigureAwait(false))
@@ -128,6 +136,7 @@ public sealed class AudioSessionMonitor : IAudioSessionMonitor, IAudioSessionCon
         WriteRequest? current = null;
         var comInitialized = false;
         Exception? failure = null;
+        using var retry = new Timer(_ => Refresh());
         using var timer = new Timer(_ =>
         {
             if (Volatile.Read(ref meterEnabled) == 0)
@@ -189,6 +198,15 @@ public sealed class AudioSessionMonitor : IAudioSessionMonitor, IAudioSessionCon
                         next = new([], HasErrors: true);
                     }
 
+                    retry.Change(next.HasErrors ? RetryInterval : Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+                    if (enabled && next.Sessions.Count == 0)
+                    {
+                        timer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+                        peaks = NoPeaks;
+                    }
+                    else if (enabled && inventory.Sessions.Count == 0)
+                        Interlocked.Exchange(ref meterDue, 1);
+
                     if (current is not null || inventory.Revision == 0 || inventory.HasErrors != next.HasErrors ||
                         !inventory.Sessions.SequenceEqual(next.Sessions))
                         inventory = next with { Revision = ++revision };
@@ -196,7 +214,8 @@ public sealed class AudioSessionMonitor : IAudioSessionMonitor, IAudioSessionCon
                     publish = true;
                 }
 
-                if (Interlocked.Exchange(ref meterDue, 0) != 0 && enabled && Volatile.Read(ref meterEnabled) != 0)
+                if (Interlocked.Exchange(ref meterDue, 0) != 0 && enabled && inventory.Sessions.Count != 0 &&
+                    Volatile.Read(ref meterEnabled) != 0)
                 {
                     var sample = source?.ReadPeaks() ?? NoPeaks;
                     // Schedule from the end of the read, so a delayed write cannot cause a burst of meter updates.

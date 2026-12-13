@@ -13,6 +13,32 @@ namespace AudioControl.Tests;
 public sealed class MixerControlViewModelTests
 {
     [Fact]
+    public Task OnlyVisibleMetersUpdateAndNavigationRestoresLastSample() => OnDispatcher(async dispatcher =>
+    {
+        var fake = new MixerService(Controllable("one"));
+        var mixer = Start(fake, dispatcher);
+        var endpoints = 0;
+        mixer.PeaksChanged += values => endpoints = values.Count;
+        try
+        {
+            await Until(() => mixer.Groups.Count == 1);
+            mixer.SetVisible(true, groups: false);
+            fake.PublishMarker();
+            await Until(() => endpoints == 1);
+            var group = Assert.Single(mixer.Groups);
+            Assert.False(group.HasPeak);
+            mixer.SetVisible(true, devices: false);
+            Assert.Equal(19, group.Peak);
+            Assert.Equal(0, endpoints);
+            mixer.SetVisible(false);
+            Assert.False(group.HasPeak);
+            Assert.Empty(mixer.Peaks);
+            Assert.Empty(fake.Operations);
+        }
+        finally { await mixer.StopAsync(); }
+    });
+
+    [Fact]
     public Task PolicyCoversGroupResetAndPendingSessionWrite() => OnDispatcher(async dispatcher =>
     {
         var policy = new VolumePolicy(false, 52);

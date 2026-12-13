@@ -14,4 +14,25 @@ Compilación local sin firma. Usa el SHA-256 entregado por un canal de
 confianza para comprobar el ZIP antes de extraerlo. El manifiesto interior
 comprueba la integridad de los archivos extraídos.
 
+Recuperación tras una interrupción
+Cierra AudioControl. Si falta la carpeta instalada, comprueba el manifiesto
+de la copia anterior con su Instalar.ps1 y su procedencia. Devuelve esa
+copia a su nombre AudioControl dentro de Programs. Si hay varias copias o
+archivos desconocidos, conserva los originales hasta identificar la correcta.
+
+Desinstalación
+Si activaste el inicio con Windows, desactívalo en la misma instalación.
+Cierra la aplicación desde la bandeja. Retira solo la carpeta instalada o
+portable y las copias anteriores que hayas verificado y ya no necesites.
+Los datos locales se conservan aparte. No se instalan servicios ni controladores.
+
 El paquete incluye el runtime de escritorio y los avisos en licencias.
+La captura de micrófono, la duplicación y las rutas experimentales por aplicación
+están deshabilitadas. Esta candidata de prueba carece de firma digital. SmartScreen puede mostrar
+una advertencia. No desactives la protección de Windows.
+Experimental microphone capture, duplication and per-app routing are disabled.
+This unsigned test build includes the desktop runtime and third-party notices.
+Verify the ZIP checksum from a trusted source before extracting. Run
+.\Instalar.ps1 to verify the extracted files. Close the app and add -Instalar
+to install or update. To uninstall, disable startup in this copy first, exit
+from the tray and remove the verified app folder. Preferences remain separate.

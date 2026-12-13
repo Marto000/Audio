@@ -35,6 +35,8 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
     private AudioSessionEndpoint[] endpoints = [];
     private Task? watch;
     private bool visible;
+    private bool showGroups = true;
+    private bool showEndpoints = true;
     private bool refreshing = true;
     private readonly Func<VolumePolicy> volumePolicy;
     private bool windowsMixerFailed;
@@ -83,6 +85,7 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
         Refresh = new UiCommand(() =>
         {
             refreshing = true;
+            Changed(nameof(Empty));
             Changed(nameof(Status));
             if (watch is null || watch.IsCompleted)
                 Start();
@@ -107,7 +110,8 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
     public string RefreshLabel => translate("AudioRefresh");
     public string Status => refreshing ? translate("MixerLoading") : inventory?.HasErrors == true ? translate("MixerPartial") : "";
     public string WriteNotice => WriteSummary(translate, writeSummary.Succeeded, writeSummary.Total);
-    public string Empty => inventory is not null && Groups.Count == 0 ? translate("MixerEmpty") : "";
+    public string Empty => !refreshing && inventory is { HasErrors: false } && Groups.Count == 0
+        ? translate(inventory.Sessions.Count == 0 ? "MixerNoSessions" : "MixerEmpty") : "";
     public IReadOnlyList<MixerEndpointOption> EndpointOptions { get; private set; } = [];
     public IReadOnlyList<MixerStateOption> StateOptions { get; private set; } = [];
     public IReadOnlyList<MixerGroupRow> Groups { get; private set; } = [];
@@ -176,15 +180,27 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
         }
     }
 
-    public void SetVisible(bool value)
+    public void SetVisible(bool value, bool groups = true, bool devices = true)
     {
-        if (visible == value)
-            return;
-
-        visible = value;
-        monitor.SetMeteringEnabled(value);
-        if (!value)
-            ApplyPeaks(NoPeaks);
+        if (visible != value)
+        {
+            visible = value;
+            monitor.SetMeteringEnabled(value);
+            if (!value)
+                peaks = NoPeaks;
+        }
+        // Keep the latest sample for diagnostics and repaint only the displayed rows.
+        if (showGroups != (value && groups))
+        {
+            showGroups = value && groups;
+            foreach (var group in Groups)
+                group.UpdatePeaks(showGroups ? peaks : NoPeaks);
+        }
+        if (showEndpoints != (value && devices))
+        {
+            showEndpoints = value && devices;
+            PeaksChanged?.Invoke(showEndpoints ? peaks : NoPeaks);
+        }
     }
 
     public void SetEndpoints(AudioDeviceSnapshot snapshot)
@@ -262,6 +278,7 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
         if (refreshing)
         {
             refreshing = false;
+            Changed(nameof(Empty));
             Changed(nameof(Status));
         }
 
@@ -288,9 +305,11 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
     private void ApplyPeaks(IReadOnlyDictionary<AudioSessionKey, int> values)
     {
         peaks = values;
-        PeaksChanged?.Invoke(values);
-        foreach (var group in Groups)
-            group.UpdatePeaks(values);
+        if (showEndpoints)
+            PeaksChanged?.Invoke(values);
+        if (showGroups)
+            foreach (var group in Groups)
+                group.UpdatePeaks(values);
     }
 
     private void UpdateGroups()
@@ -300,7 +319,8 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
         foreach (var key in sessionRows.Keys.Where(key => !sessionKeys.Contains(key)).ToArray())
             sessionRows.Remove(key);
 
-        var allGroups = AudioSessionGrouping.Build(sessions).ToDictionary(group => group.Key);
+        var unfiltered = AudioSessionGrouping.Build(sessions);
+        var allGroups = unfiltered.ToDictionary(group => group.Key);
         foreach (var key in rows.Keys.Where(key => !allGroups.ContainsKey(key)).ToArray())
         {
             rows[key].Routing?.Update([], routingOutputs);
@@ -311,7 +331,9 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
         var state = Personalization.Browsing ? stateFilter : AudioSessionFilter.All;
         var query = Personalization.Browsing ? search.Trim() : Personalization.Search.Trim();
         var groups = new List<MixerGroupRow>();
-        foreach (var group in AudioSessionGrouping.Build(sessions.Where(session => AudioSessionGrouping.Matches(session, filter, state))))
+        var matching = filter is null && state == AudioSessionFilter.All ? unfiltered :
+            AudioSessionGrouping.Build(sessions.Where(session => AudioSessionGrouping.Matches(session, filter, state)));
+        foreach (var group in matching)
         {
             var original = SessionName(group.Sessions[0]);
             var editor = Personalization.Application(group.Key);
@@ -332,7 +354,7 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
             row.OriginalName = name == original ? "" : original;
             row.Update(group, name, group.Sessions.Select(UpdateSessionRow).ToArray(), EndpointName,
                 filter is not null || state != AudioSessionFilter.All);
-            row.UpdatePeaks(peaks);
+            row.UpdatePeaks(showGroups ? peaks : NoPeaks);
             groups.Add(row);
         }
 
@@ -520,6 +542,9 @@ internal sealed record MixerStateOption(AudioSessionFilter Value, string Name)
 internal class MixerMeterRow(Func<string, string> translate) : INotifyPropertyChanged
 {
     public event PropertyChangedEventHandler? PropertyChanged;
+    private static readonly PropertyChangedEventArgs PeakChanged = new(nameof(Peak));
+    private static readonly PropertyChangedEventArgs AvailabilityChanged = new(nameof(HasPeak));
+    private static readonly PropertyChangedEventArgs ActivityChanged = new(nameof(Activity));
     private int? peak;
     protected Func<string, string> Translate { get; } = translate;
     public bool HasPeak => peak.HasValue;
@@ -535,10 +560,12 @@ internal class MixerMeterRow(Func<string, string> translate) : INotifyPropertyCh
     {
         if (peak == value)
             return;
+        var availabilityChanged = peak.HasValue != value.HasValue;
         peak = value;
-        Changed(nameof(Peak));
-        Changed(nameof(HasPeak));
-        Changed(nameof(Activity));
+        PropertyChanged?.Invoke(this, PeakChanged);
+        if (availabilityChanged)
+            PropertyChanged?.Invoke(this, AvailabilityChanged);
+        PropertyChanged?.Invoke(this, ActivityChanged);
     }
 
     protected void Changed(string? property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));

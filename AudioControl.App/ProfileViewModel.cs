@@ -110,7 +110,8 @@ internal sealed class ProfileViewModel : INotifyPropertyChanged
     public string ListLabel => translate("Profiles");
     public string Status => !string.IsNullOrEmpty(status)
         ? string.Format(CultureInfo.CurrentCulture, translate(status), statusValues) : "";
-    public string SelectionStatus => Selected is null ? "" : !CompatibleSelection ? translate("ProfileIncompatible") :
+    public string SelectionStatus => Profiles.Count == 0 ? translate("ProfilesEmpty") :
+        Selected is null ? translate("ProfilesSelect") : !CompatibleSelection ? translate("ProfileIncompatible") :
         !string.IsNullOrWhiteSpace(Selected.Shortcut) && !registered.ContainsKey(Selected.Id)
             ? translate("ProfileShortcutConflict") : "";
 

@@ -93,6 +93,7 @@
   <data name="MixerFilterExpired" xml:space="preserve"><value>Expiradas</value></data>
   <data name="MixerLoading" xml:space="preserve"><value>Consultando sesiones de audio…</value></data>
   <data name="MixerPartial" xml:space="preserve"><value>Windows no pudo consultar o vigilar algunas sesiones. Pulsa Actualizar para volver a intentarlo.</value></data>
+  <data name="MixerNoSessions" xml:space="preserve"><value>Todavía no hay sesiones de audio. Reproduce sonido en una aplicación para verla aquí.</value></data>
   <data name="MixerEmpty" xml:space="preserve"><value>No hay sesiones que coincidan.</value></data>
   <data name="MixerSystem" xml:space="preserve"><value>Sonidos del sistema</value></data>
   <data name="MixerFallbackProcess" xml:space="preserve"><value>Aplicación sin nombre (PID {0})</value></data>
@@ -375,6 +376,8 @@ Estado técnico {7} · 0x{8:X8}</value></data>
   <data name="MicrophoneCeiling" xml:space="preserve"><value>Techo por muestra</value></data>
   <data name="Profiles" xml:space="preserve"><value>Perfiles</value></data>
   <data name="ProfilesDescription" xml:space="preserve"><value>Guarda y aplica niveles y silencios de tus dispositivos. Puedes incluir los dispositivos predeterminados en las opciones.</value></data>
+  <data name="ProfilesEmpty" xml:space="preserve"><value>Aún no hay perfiles. Crea uno en modo Profesional para guardar los ajustes de los dispositivos.</value></data>
+  <data name="ProfilesSelect" xml:space="preserve"><value>Selecciona un perfil para aplicar sus ajustes.</value></data>
   <data name="ProfileName" xml:space="preserve"><value>Nombre del perfil</value></data>
   <data name="ProfileCapture" xml:space="preserve"><value>Guardar como nuevo</value></data>
   <data name="ProfileUpdate" xml:space="preserve"><value>Actualizar con estado actual</value></data>

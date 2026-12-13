@@ -7,8 +7,12 @@
     <ApplicationIcon>Branding/principal.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <NeutralLanguage>es</NeutralLanguage>
+    <Product>AudioControl</Product>
+    <AssemblyTitle>AudioControl</AssemblyTitle>
+    <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
   </PropertyGroup>
   <PropertyGroup Condition="'$(PublicDistribution)' == 'true'">
+    <SatelliteResourceLanguages>es;en</SatelliteResourceLanguages>
     <DefineConstants>$(DefineConstants);AUDIOCONTROL_PUBLIC</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
