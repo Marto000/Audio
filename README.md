@@ -6,7 +6,7 @@ Aplicación de escritorio propietaria para Windows 11 x64. **Inicio** permite ca
 
 La candidata de Windows 11 x64 está preparada para el [bloque 10](docs/RELEASE_VALIDATION.md). Sigue sin firma ni autorización de publicación. Mantiene Marco premium, los dos idiomas, los temas y los tres modos y formatos. Las vistas secundarias se crean al abrirlas. Inicio y Mezclador actualizan solo sus medidores visibles. Las preferencias y los perfiles se conservan fuera del directorio instalado.
 
-Consulta las [mediciones y el protocolo de videojuegos](docs/PERFORMANCE.md). La CPU visible bajó en el ensayo con nueve sesiones. La memoria en segundo plano supera el objetivo y sigue pendiente la auditoría NuGet en línea.
+Consulta las [mediciones y el protocolo de videojuegos](docs/PERFORMANCE.md). La CPU visible bajó en el ensayo con nueve sesiones. La memoria en segundo plano supera el objetivo. La auditoría externa de NuGet de los seis proyectos quedó registrada en A1. La [campaña física](docs/RELEASE_VALIDATION.md) sigue abierta.
 
 ## Personalización y volumen · bloque 8
 

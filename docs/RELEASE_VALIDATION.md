@@ -1,93 +1,96 @@
-# Campaña final de AudioControl
+# Campaña final de AudioControl · bloque 10
 
-## Bloque 10 · matriz consolidada
+**Candidata local 1.0.0-rc.3, Windows 11 x64, base 4d34cef.** La edición pública sigue sin firma y sin publicar. Estado inicial de la campaña del 13/12/2026 en la hoja de rc.3, con A1 superada, nueve casos pendientes y tres bloqueados. Ningún resultado físico nuevo.
 
-La candidata interna 1.0.0-rc.3 reúne los cambios hasta 9G. No se ha publicado. Se validaron localmente 562 pruebas, Release sin advertencias, bloqueo de argumentos experimentales, metadatos, iconos, integridad, instalación y reinstalación temporales, restauración ante fallo inducido, rechazo de un archivo ajeno y retirada manual simulada. El archivo de preferencias de prueba conservó su hash. Esto no sustituye la migración real desde una versión anterior.
+## Evidencia automática y externa
 
-| Sesión | Casos pendientes | Preparación compartida |
-| --- | --- | --- |
-| Antes de usar hardware | A1 | Repetir auditoría en línea y revisar versión, licencias y avisos. El cotejo local de caché no cierra A1 |
-| Windows limpio, cuenta de prueba | C1–C3 | Una instalación, recorrido de la interfaz y prueba de bandeja, atajos, perfiles, dispositivos y restauración. Dejar instalada hasta C4 |
-| Misma candidata | C4 y cierre de C1 | Comparación de juego y reposo. Desactivar inicio, desinstalar y comprobar conservación de datos y ausencia de proceso residual |
-| Desarrollo, mismo equipo | D1–D3 | Rutas y desconexiones, sincronía y recuperación. Reservar cualquier interrupción de servicio para una ventana expresamente autorizada |
-| Desarrollo, cuatro montajes N | D4–D6 | Aprovechar N4 para carga simultánea adicional tras medirlo en solitario. Reutilizar entradas para suspensión, reanudación, cierre y reinicio manual. Anexo 9E opcional y separado |
-
-Las hojas nuevas usan el esquema 2, que añade C4. Las anteriores conservan sus diez casos. Cada ZIP nuevo necesita etiqueta y hoja propias. Registrar el hash y separar resultados físicos de las [mediciones instrumentadas y sintéticas](PERFORMANCE.md). Un fallo de seguridad, una restauración incorrecta o evidencia insuficiente impiden cerrar el caso.
-
-Antes de vender, el titular debe confirmar identidad y contacto, derechos sobre marca e iconos, términos de uso, privacidad, soporte, devoluciones, canal y obligaciones de cada territorio. Pendientes la decisión de firma y el canal de entrega de hashes. Comprobar advertencias de SmartScreen y política de scripts sin desactivar protecciones. La aprobación técnica tampoco autoriza la publicación.
-
-Prepara la hoja una sola vez por candidata. El script comprueba el SHA-256 exterior y todos los archivos del manifiesto sin extraer ni ejecutar el ZIP. Conserva el SHA-256 suministrado por el responsable junto al ZIP. Desde la raíz:
-
-```powershell
-.\scripts\campana-final.ps1 -Paquete .\artifacts\distribution\AudioControl-1.0.0-rc.3-win-x64.zip
-```
-
-Completa `artifacts/validation/AudioControl-1.0.0-rc.3-win-x64/resultados.csv` tras ejecutar cada grupo. Usa `aprobado`, `fallido`, `bloqueado` o `pendiente`. En **Evidencia** registra versión de Windows, tipo de dispositivo o conexión, observaciones y restauración según proceda. Usa identificadores locales de caso y métricas agregadas. Excluye credenciales, nombres de usuario, identificadores de dispositivos, capturas de voz y archivos de audio. El resumen devuelve 1 si queda algún caso distinto de `aprobado`.
-
-```powershell
-.\scripts\campana-final.ps1 -Resultados .\artifacts\validation\AudioControl-1.0.0-rc.3-win-x64\resultados.csv
-```
-
-## Preparación
-
-- **A1.** Ejecutar `.\scripts\auditar.ps1` en un entorno autorizado con acceso a los orígenes NuGet. Revisar también los avisos del runtime .NET y Windows Desktop fijado en `Directory.Build.props`, incluidos sus componentes autónomos. Anotar fecha, versión y estado. Un resultado no concluyente queda bloqueado. [Dependencias y diagnóstico](DEPENDENCIES.md) · [Avisos de seguridad de .NET](https://github.com/dotnet/announcements/issues)
-- Realizar una sesión con un entorno Windows 11 x64 limpio y una cuenta de prueba. Preparar dos salidas cableadas independientes, hasta cuatro destinos para 3G, una entrada USB o analógica y, si está disponible, una Bluetooth. Usar material local autorizado, niveles bajos y dos sonidos distinguibles. Registrar una vez los niveles, silencios y roles iniciales. Preparar una referencia común e instrumental para G.
-- Ejecutar primero la candidata comercial y luego, por separado, la compilación Release de desarrollo del mismo código. Cerrar una antes de iniciar la otra. Autorizar previamente cualquier intervención en Windows y cualquier captura experimental. Registrar impedimentos sin elevar privilegios ni instalar controladores.
-
-## Candidata comercial
-
-| Caso | Acciones agrupadas | Criterio |
-| --- | --- | --- |
-| C1 | Arrancar el portable en equipo limpio. Instalar y actualizar por usuario con preferencias y un perfil de prueba. Reabrir tras cada paso. | Arranque autónomo y misma ruta instalada tras actualizar. Preferencias y perfil conservados. Avisos e integridad coincidentes. |
-| C2 | Recorrer Inicio, Mezclador, Perfiles y Preferencias por teclado y Narrador. Comprobar foco, escalado, temas y ambos idiomas. Repetir el arranque pasando los tres argumentos de validación. | Controles alcanzables y comprensibles. Micrófono, aislamiento de voz, opciones de efectos en perfiles y duplicación experimentales ausentes. Enrutamiento experimental no disponible. Sin auxiliar de diagnóstico, controladores ni opción de enviar voz a otras aplicaciones. |
-| C3 | Con una reproducción local, observar una conexión y desconexión y cambios externos de rol, volumen y silencio. Cambiar nivel de una sesión y un dispositivo, aplicar un perfil con un dispositivo ausente, probar un atajo ocupado y probar bandeja e inicio de sesión. Restaurar los ajustes anotados. | Inventario y notificaciones coherentes. Ausencias y conflictos informados. Inicio de sesión opcional y bandeja funcional. Los ajustes y roles de prueba se restauran. |
-| C4 | Seguir el [protocolo A/B de videojuegos y reposo](PERFORMANCE.md#bloque-10--juego-y-reposo). Comprobar conexiones del PID, arranque y uso normal en bandeja. | Documentar medianas, dispersión, CPU, GPU, memoria, E/S y conexiones. Investigar cualquier transmisión no explicada. Dejar sin concluir diferencias inferiores al ruido de medida. |
-
-En C2 combinar Normal, Compacto y Ultra, los tres modos, ambos temas e idiomas. Incluir Ctrl+F, Escape, Tab y Mayús+Tab, barras de volumen, cambio de pantalla con foco, mensajes sin sesiones, ausencia de perfiles y escalado entre monitores. En C3 comprobar ocultación, restauración de ventana, cierre desde bandeja y reinicio tras suspensión. Deshacer solo las modificaciones de la prueba, respetando cambios posteriores de terceros.
-
-## Ensayos experimentales en desarrollo
-
-| Caso | Acciones agrupadas y evidencia mínima |
+| Área | Resultado y alcance |
 | --- | --- |
-| D1 | 9C. Reutilizar el [protocolo de 2C.3](../README.md#validación-física-de-2c3) con Chrome autorizado. Contrastar ambos roles, flujos abiertos y nuevos, persistencia, reconexión, cambio de instancia y duración del auxiliar. Verificar que Comunicaciones, volumen y silencio se conservan. Probar desactivación, conflicto externo, consulta sin escritura durante perfil o duplicación y alternativa de Windows para procesos ambiguos o fuera de alcance. [Matriz](AUDIO_ROUTING_RESEARCH.md#consolidación-9c) |
-| D2 | G. Con referencia común, medir latencia acústica y desfase entre salidas. Registrar método, resolución y valores. [Pendientes de 3G](BLOCK_3_VALIDATION.md#requisitos-pendientes-de-aceptación-definitiva) |
-| D3 | J. Si se autoriza expresamente la intervención, interrumpir y restaurar el servicio de audio con ambos modos de captura. Verificar parada, liberación, ausencia de recuperación automática y reinicio manual. |
-| D4 | M. Repetir M5 con aplicación y cuatro destinos durante N4. Registrar CPU, ocupación, faltas, descartes, RAM, hilos, manejadores y tiempos físicos de inicio y parada. |
-| D5 | N. Hacer cuatro montajes de 30 minutos con los mismos equipos: dispositivo con un destino (N1), dispositivo con cuatro (N2), aplicación con uno (N3) y aplicación con cuatro (N4). Anotar cada cinco minutos interrupciones, ocupación, faltas, descartes, deriva y recursos nativos. Aprovechar el final de cada montaje para ciclos de parada, recuperación y reinicio. |
-| D6 | 9D, 9F y regresión 4A–4D. Comparar paso directo, reducción estacionaria y aislamiento a varias intensidades. Reutilizar los montajes para probar captura manual, efectos, perfiles, cambio de formato, reconexión, suspensión, parada en Ultracompacto, exclusión y coexistencia. Registrar formatos, tiempos, niveles y discontinuidades agregados. [Protocolo de micrófono](MICROPHONE_CAPTURE.md#validación-física-conjunta-4a4d) |
+| 10A · A1 superada | El propietario confirmó la auditoría externa de NuGet sobre los seis proyectos sin vulnerabilidades detectadas en los orígenes consultados. Sin repetir la consulta. La versión autónoma 10.0.16 coincide con la [versión de seguridad de Microsoft](https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/10.0/releases.json). [Licencias y versiones](DEPENDENCIES.md) |
+| 10A · C1 parcial | SHA-256 exterior y manifiesto de 271 entradas comprobados. Actualización temporal del ZIP 9F al ZIP rc.3 con ambos árboles verificados, respaldo intacto y mismo SHA-256 del archivo de preferencias con perfil sintético. Se comprobaron los cinco archivos de avisos y licencias, incluido NAudio. El árbol de 4d34cef coincide con el verificado en 9G. Se conserva la evidencia de restauración ante fallo inducido, rechazo de archivos ajenos, retirada temporal, metadatos, iconos y restricciones públicas |
+| 10B · C2 parcial | 36 combinaciones WPF fuera de pantalla de tres modos, tres formatos, dos idiomas y dos temas explícitos con controles simulados. Visibilidad, nombres accesibles, tabulación, salida de Ultra y ausencia de escrituras. Pruebas independientes de Esc, mensajes de bandeja, contraste de iconos y cálculo de posición con cambios de DPI y pérdida de pantalla. Falta interacción real |
+| 10C y 10D | Pruebas de roles, sesiones, perfiles, exclusión, desconexión, recuperación, coincidencia de origen y destino, fallos y sincronización. Cuatro variantes de 100 ciclos simulados de recuperación. Para voz, solo pruebas sintéticas. Se conservan las comprobaciones físicas históricas de 1B–2C y [3G](BLOCK_3_VALIDATION.md). Las regresiones pendientes se agrupan abajo |
+| 10E | [Mediciones, estabilidad y metodología de juego](PERFORMANCE.md). Se verificó el tratamiento de los cinco estados, evidencia obligatoria, orden y número de parejas, métricas incompletas, percentiles incoherentes, mediana y dispersión con datos simulados separados. La plantilla real de juego permanece vacía |
 
-**Anexo opcional a D6 · 9E.** Seguir el [protocolo de pares virtuales](VIRTUAL_MICROPHONE_RESEARCH.md#campaña-final-y-condiciones-para-voz). Registrar por separado inspección pasiva y ensayo sintético autorizado. Si falta el par o la autorización, dejar el ensayo pendiente sin instalar software. Su resultado condiciona una posible integración futura y no acredita soporte público ni sustituye la regresión de 9D.
+Release compiló sin errores ni advertencias. Pasaron 565 de 565 pruebas, incluidas tres pruebas nuevas de la matriz de formatos y las variantes extendidas de captura simulada por aplicación y DSP estéreo. La validación completa tardó 93,9 s. Se usó restauración bloqueada con caché y NuGetAudit=false limitado al proceso de compilación. No se repitió la auditoría externa. No se detectaron defectos del producto que requiriesen regenerar la candidata.
 
-Durante cada montaje N, identificar el PID de la instancia de desarrollo en el Administrador de tareas y lanzar el muestreo en otra consola. El script guarda CPU acumulada, memoria residente y privada, hilos y manejadores cada cinco minutos. Cambiar **N1** por el escenario correspondiente y sustituir el PID de ejemplo:
+El ZIP de 60.527.317 bytes se identifica con SHA-256 `E4E0E95DDC8D98067D4732E82140FCE705C9084D4862C33AE0E426D768AA3B3B`. Evidencias locales bajo `artifacts/phase10-*.log`. No incluirlas en la distribución. La instalación activa ocupa 139.720.682 bytes lógicos, más las copias anteriores que se decida conservar.
+
+## Cómo registrar la campaña
+
+Desde la raíz, en PowerShell, usar la hoja ya preparada. El primer comando de verificación del ZIP solo hace falta si cambia de equipo o se vuelve a copiar el archivo.
 
 ```powershell
-.\scripts\campana-final.ps1 -Resultados .\artifacts\validation\AudioControl-1.0.0-rc.3-win-x64\resultados.csv -Escenario N1 -Proceso 1234
+$zip = '.\artifacts\distribution\AudioControl-1.0.0-rc.3-win-x64.zip'
+$hoja = '.\artifacts\validation\AudioControl-1.0.0-rc.3-win-x64\resultados.csv'
+.\scripts\campana-final.ps1 -Paquete $zip
+.\scripts\campana-final.ps1 -Resultados $hoja
 ```
 
-Al terminar, confirmar la restauración de niveles, roles, perfiles, atajos y estado de inicio de sesión. Registrar los casos bloqueados y la evidencia que falta. 4E conserva la referencia en simulación. 4F y 4G siguen aplazadas a revisión estratégica. La firma de distribución y la publicación comercial requieren decisiones posteriores.
+Editar Estado y Evidencia en el CSV UTF-8 o comunicar por chat una línea por caso. Ejemplo de formato para una prueba aún sin hacer, `C2 | pendiente | falta segundo monitor | sin cambios`. Incluir una vez versión de Windows, tipo de conexiones y condiciones. Ante fallo, indicar acción, resultado esperado, resultado observado y restauración. Excluir nombres personales, IDs, rutas privadas, conversaciones y audios.
 
-## Bloques 9A y 9B · comprobaciones agrupadas pendientes
+- **superada** requiere todos los criterios del caso y evidencia.
+- **fallida** indica un criterio incumplido. Detener ante realimentación, volumen inesperado, pérdida de control o exposición de datos.
+- **pendiente** indica que falta ejecutar o completar la prueba.
+- **bloqueada** requiere explicar el requisito ausente.
+- **no aplicable** solo se admite en D8 si se descarta justificadamente el anexo opcional. No disponer de hardware para un caso obligatorio lo deja bloqueado.
 
-Reutilizar C2 y D2–D5 sin duplicar los cuatro montajes N. En desarrollo usar `--validate-duplication` y empezar manualmente a nivel bajo. Mantener el tramo estable de 30 minutos separado de las interrupciones deliberadas.
+El esquema 3 separa D7 y D8 de D6 y conserva la lectura de hojas anteriores. El resumen distingue candidata y experimentos. Devuelve 1 mientras haya casos abiertos y 0 cuando la campaña está completa. Los errores de formato se notifican expresamente. No se sobrescriben resultados ni se concede autorización de publicación.
 
-| Grupo | Procedimiento y criterio |
-| --- | --- |
-| C2 y preparación de N1 | Verificar el bloqueo público en los tres modos. En desarrollo, entrar desde Básico, pasar a Profesional y Desarrollador y revisar ES/EN, formatos completo y compacto y parada en Ultracompacto. Comprobar límite y bloqueo de volumen, silencio individual y general y parada sin tocar la mezcla de origen. |
-| D2 · N1 y N2 | Comparar compensación desactivada y activada con señal local y referencia común. Probar perfiles y retardos de 0, 50 y 150 ms en la salida adelantada, deteniendo antes de cambiar. Registrar dispersión y desfase medido por separado de cola, padding, ppm y percepción. Si falta referencia, dejar G pendiente. |
-| D4 y D5 · N1–N4 | Incluir 44,1 y 48 kHz y salidas de distinto transporte cuando estén disponibles. Comprobar inicio sin falsas faltas, reproducción tras pausa, deriva, discontinuidades, cuadros ausentes y descartados por destino. Anotar chasquidos y hora del evento. Comparar recursos y cierre tras varios reinicios. Investigar cualquier crecimiento sostenido, pérdida o saturación. |
-| D5 · N3 y N4 | Usar dos aplicaciones distinguibles. Verificar aislamiento del árbol, rechazo de ruta original coincidente y parada ante un conflicto sobrevenido o pérdida de identidad. Comprobar que el reinicio del proceso requiere volver a seleccionarlo. Detener al primer indicio de realimentación. |
-| D3 y final de N2 y N4 | Desconectar un destino, reconectarlo y probar cambios de formato autorizados. Las demás copias deben continuar. Perder el origen o suspender debe detener el conjunto. Comprobar liberación, selección por identidad y reinicio manual tras recuperación. Reservar la intervención sobre el servicio para J con autorización expresa. |
+## Guía del propietario
 
-Registrar en la hoja los casos no ejecutados y restaurar la configuración inicial. Las verificaciones automatizadas y el ZIP de comprobación no cierran los casos físicos.
+Usar una cuenta de prueba. Anotar primero salida y entrada por rol, volúmenes, silencios, rutas, perfiles, atajos e inicio con Windows. Reservar la reproducción y el micrófono para la intervención manual indicada. No instalar componentes, elevar privilegios, desactivar SmartScreen ni modificar efectos globales. Cerrar una edición antes de abrir la otra.
 
-## Bloque 8 · comprobaciones físicas pendientes
+### 1. Equipo limpio y escritorio · C1 y C2
 
-Usar una candidata que incorpore el bloque 8. El ZIP rc.2 anterior no contiene estos cambios.
+1. En Windows 11 x64 limpio, comprobar con `Get-FileHash` el ZIP recibido contra la huella de confianza. Extraerlo completo. Abrir `app\AudioControl.App.exe` sin instalar .NET. Si Windows lo impide, registrar el aviso y detenerse. Cerrar y ejecutar `.\Instalar.ps1 -Instalar` desde la carpeta extraída. Abrir `%LOCALAPPDATA%\Programs\AudioControl\app\AudioControl.App.exe`. En Profesional crear un perfil de prueba y cambiar idioma y tema. Cerrar, reinstalar y reabrir. Deben conservarse ruta, perfil, preferencias y copia anterior. Si hay una edición anterior de prueba verificada, hacer la actualización desde ella.
+2. En la misma sesión, recorrer Inicio, Mezclador, Perfiles, Preferencias y Diagnóstico cuando proceda. Pasar por Básico, Profesional y Desarrollador, Completo, Compacto y Ultracompacto. Alternar ES/EN, claro, oscuro y automático. Usar Tab, Mayús+Tab, Enter, Espacio, Ctrl+F, Esc y Narrador. Comprobar foco, textos sin recortes, desplazamiento, búsqueda vacía, bloqueo y límite de volumen. Cambiar de pantalla y escala si hay dos monitores, probar retirada del secundario y reapertura. Comprobar recuperación dentro del área de trabajo, iconos, menú y restauración desde bandeja por clic y teclado. No deben aparecer capturas ni rutas experimentales en ningún modo. En Diagnóstico contrastar formatos y datos ausentes, verificar la distinción de latencias estimadas y probar la copia manual solo con datos de prueba. Si procede, comprobar el alto contraste existente sin cambiar ajustes globales.
+3. Probar el icono y la recuperación de la bandeja tras el siguiente inicio normal del escritorio. Dejar instalada hasta terminar C4. Si el equipo limpio no está disponible, marcar C1 bloqueada y avanzar con C2–C4 en el equipo de prueba. Si falta un monitor, anotar qué parte de C2 sigue sin validar.
 
-- Mover la ventana entre pantallas de distinta escala, desconectar la secundaria y comprobar recuperación, maximización, bandeja y siempre visible con los tres formatos.
-- Revisar temas claro, oscuro, automático y alto contraste, teclado, lector de pantalla, menús y textos ES/EN.
-- Con niveles iniciales anotados y reproducción en pausa, comprobar Ctrl + rueda, desplazamiento normal, bloqueo, máximo, cambios externos y perfiles desde la ventana, bandeja y atajos. Verificar que navegar y restablecer apariencia no escriben audio.
-- Revisar favoritos y recuperación de ocultos, identidad tras reconexión y reinicio, cambios de salida y picos de sesiones con señal real. Confirmar que no se muestra actividad inventada cuando falta la medición.
-- En los tres modos, recorrer las tarjetas y los menús con teclado. Probar ocultación y recuperación con clic, doble clic, teclado y menú, también tras reiniciar Explorer o retirar una pantalla.
-- Contrastar los formatos y periodos informados en Diagnóstico con el dispositivo. Verificar los casos sin señal, sin captura o con datos ausentes, el etiquetado de la latencia estimada y la copia manual en ambos idiomas. Confirmar que la edición pública mantiene las restricciones en Desarrollador.
-- Revisar A3.2 en el ejecutable, accesos directos, ventana y barra de tareas con varias escalas DPI. Alternar bandeja clara, oscura y alto contraste con el tema de la aplicación fijado y confirmar la legibilidad del icono tras reiniciar Explorer.
+### 2. Audio normal y restauración · C3
+
+Con dos salidas, dos entradas para alternar roles y dos aplicaciones locales distinguibles, reproducir a bajo nivel. Cambiar salida y entrada principales y de comunicaciones por separado. Verificar los roles en Windows y que los demás no cambian. Ajustar volumen y silencio de un dispositivo y de una aplicación. Comprobar que solo cambia el destino elegido. Cambiar un nivel externamente y observar la actualización. Desconectar y reconectar un dispositivo, probar favoritos, perfil con una ausencia y atajo ocupado. La aplicación debe informar del conflicto y conservar el resto. Probar suspensión, reanudación, cierre y reapertura. Verificar el inicio opcional solo en cuenta de prueba. Deshacer atajos y perfil temporales, restaurar roles y niveles anotados y respetar cambios posteriores ajenos.
+
+### 3. Reposo, juego y retirada · C4 y cierre de C1
+
+1. Con la instalada abierta, localizar su PID en Administrador de tareas y ejecutar `.\scripts\campana-final.ps1 -Resultados $hoja -Escenario C4 -Proceso 1234` sustituyendo 1234. Dejar diez minutos en bandeja. Revisar también el Monitor de recursos al abrir, navegar y ocultar. Se espera ausencia de tráfico de la aplicación y recursos estables. El muestreo por PID no detecta necesariamente conexiones fugaces.
+2. Seguir el [protocolo A/B](PERFORMANCE.md#bloque-10--juego-y-reposo) con un juego local y cinco parejas. Entregar `juego.csv`, avisos y observaciones de tirones. No mezclar mediciones de desarrollo con las de rc.3.
+3. Desactivar el inicio de prueba desde esa instalación, elegir Salir en bandeja y comprobar que el proceso termina. Retirar solo las carpetas instaladas y copias de prueba identificadas según LEEME.txt. Confirmar que no quedan procesos y que los datos de usuario se conservan aparte. No borrar datos originales.
+
+### 4. Enrutamiento · D1
+
+Usar la compilación Release de desarrollo del mismo código. Desde la raíz, definir `$dev = '.\AudioControl.App\bin\Release\net10.0-windows\AudioControl.App.exe'`. Solo para Chrome Win32 y Windows 11 x64 26300.10248, abrir con `& $dev --validate-routing`. Anotar la ruta inicial, cambiar a la segunda salida y comprobar flujos abiertos y nuevos, persistencia, conflicto externo, reconexión y cambio de instancia. Verificar que Comunicaciones, volumen y silencio se conservan. Restituir la ruta inicial y probar `--disable-routing` en otra apertura. En revisiones distintas comprobar solo el rechazo y la alternativa de Windows. No forzar escrituras. [Alcance de 9C](AUDIO_ROUTING_RESEARCH.md#consolidación-9c).
+
+### 5. Duplicación, latencia y estabilidad · D2, D4 y D5
+
+Abrir con `& $dev --validate-duplication`. Elegir origen y destinos distintos sin retornos. Pulsar Iniciar duplicación a nivel bajo. Para cuatro destinos hacen falta cuatro salidas independientes además de la ruta original. Realizar estos cuatro montajes una vez cada uno.
+
+| Montaje | Origen | Destinos | Aprovechar para |
+| --- | --- | ---: | --- |
+| N1 | Dispositivo | 1 | Volumen y silencio de copia sin cambiar origen |
+| N2 | Dispositivo | 4 | Sincronía y desconexión de un destino |
+| N3 | Aplicación | 1 | Aislar una aplicación de una segunda y reiniciar el proceso |
+| N4 | Aplicación | 4 | Repetir M5 con CPU, tiempos y búferes y después comprobar coexistencia |
+
+- Para cada montaje iniciar en otra consola `.\scripts\campana-final.ps1 -Resultados $hoja -Escenario N1 -Proceso 1234` con el código y PID correctos. Mantener 30 minutos estables. Cada cinco minutos anotar ocupación, faltas, descartes, deriva, cortes y distorsión. Registrar tiempos de inicio y parada. Se esperan colas acotadas, audio estable y liberación al parar. Conservar los CSV. Si se interrumpe una medición, renombrar el CSV incompleto antes de repetirla.
+- Fuera del tramo estable, probar 44,1 y 48 kHz cuando estén disponibles, perfiles, compensación y retardos de 0, 50 y 150 ms en la salida adelantada, deteniendo antes de cambiar. D2 requiere instrumental con referencia temporal común. Comunicar latencia, desfase, resolución y dispersión. Los búferes y la percepción por sí solos no miden el desfase acústico.
+- Al final de N2 y N4, retirar y reconectar un destino. Las demás copias deben seguir. Comprobar rechazo de la ruta de origen y parada ante pérdida del origen, proceso o suspensión. Reanudar solo a mano. Restaurar conexiones y formatos. D3 permanece bloqueada. No interrumpir servicios de Windows.
+
+### 6. Micrófono y coexistencia · D6
+
+Solo bajo control del propietario, con entrada USB o analógica y auriculares, usar `& $dev --validate-duplication --validate-microphone` para aprovechar el final de N4. Abrir y seleccionar no debe iniciar captura. Pulsar Iniciar captura manualmente. Usar únicamente señales propias en un entorno privado. Comparar medidores en paso directo, reducción estacionaria y aislamiento adaptativo al 10, 80 y 100 %. Probar pausas, ventilador, teclado, habla suave y cambios de entorno. Verificar exclusión de modos, techo, perfiles de efectos, parada independiente en Ultra, retirada y suspensión sin reactivación. Anotar formato, picos, atenuación, descartes, discontinuidades y recursos. Detener ambas funciones, quitar el perfil y restaurar el entorno. Repetir con Bluetooth solo si se dispone de él. [Detalle de D6](MICROPHONE_CAPTURE.md#validación-física-conjunta-4a4d).
+
+## Decisión por funcionalidad experimental
+
+| Función | Decisión para rc.3 | Evidencia necesaria para reconsiderarla |
+| --- | --- | --- |
+| Rutas por aplicación 9C | Mantener restringidas | D1, ABI y revisión de compatibilidad por versión |
+| Duplicación completa | Mantener en desarrollo | D2–D5 con origen de dispositivo, recuperación y estabilidad |
+| Duplicación por aplicación | Mantener en desarrollo | D2–D5 con N3 y N4, identidad, exclusión y protección ante retornos |
+| Cuatro destinos, sincronización y retardos | Mantener en desarrollo | Medición instrumental y métricas de N2 y N4 |
+| Captura y DSP convencional 9D | Mantener en desarrollo | D6, permisos, liberación y calidad del flujo procesado en D7 |
+| Aislamiento adaptativo 9F | Mantener en desarrollo | D6 y D7. La simulación no acredita inteligibilidad ni separación de voces |
+| Monitorización audible y eco en vivo | D7 bloqueada | Solo existen medidores y referencia sintética. Falta escucha comparativa autorizada y segura. No conectar retornos |
+| Cable virtual 9E | D8 bloqueada | Solo si ya hay un par compatible y autorización específica, seguir el [protocolo sintético](VIRTUAL_MICROPHONE_RESEARCH.md#campaña-final-y-condiciones-para-voz). Sin instalar controladores ni transportar voz |
+
+La hoja separa el estado de la edición pública del de desarrollo. No se habilita ninguna función experimental. Antes de vender siguen pendientes la identidad y contacto del titular, derechos sobre marca e iconos, condiciones, privacidad, canal, soporte, devoluciones, obligaciones territoriales y decisión de firma. La aprobación técnica y la publicación son decisiones separadas.

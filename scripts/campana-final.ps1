@@ -5,8 +5,10 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'Resumen')]
     [Parameter(Mandatory, ParameterSetName = 'Muestrear')]
     [string]$Resultados,
+    [Parameter(ParameterSetName = 'Resumen')]
+    [switch]$Juego,
     [Parameter(Mandatory, ParameterSetName = 'Muestrear')]
-    [ValidateSet('N1', 'N2', 'N3', 'N4')]
+    [ValidateSet('C4', 'N1', 'N2', 'N3', 'N4')]
     [string]$Escenario,
     [Parameter(Mandatory, ParameterSetName = 'Muestrear')]
     [int]$Proceso
@@ -25,13 +27,16 @@ $cases = [ordered]@{
     'D4' = 'Rendimiento 3G-M'
     'D5' = 'Estabilidad prolongada 3G-N'
     'D6' = 'Microfono 9D y aislamiento experimental 9F (regresion 4A-4D)'
+    'D7' = 'Escucha comparativa y latencia acustica del microfono procesado'
+    'D8' = 'Par virtual 9E opcional, solo ensayo sintetico autorizado'
 }
 
 # Older worksheets remain tied to their original set of cases.
 if ($PSCmdlet.ParameterSetName -eq 'Resumen') {
     $metadata = Join-Path (Get-Item -LiteralPath $Resultados).DirectoryName 'paquete.json'
     $schema = (Get-Content -LiteralPath $metadata -Raw | ConvertFrom-Json).Esquema
-    if ($null -ne $schema -and $schema -ne 2) { throw 'Esquema de campana desconocido.' }
+    if ($null -ne $schema -and $schema -notin 2,3) { throw 'Esquema de campana desconocido.' }
+    if ($schema -ne 3) { $cases.Remove('D7'); $cases.Remove('D8') }
     if ($null -eq $schema) { $cases.Remove('C4') }
 }
 
@@ -48,16 +53,34 @@ if ($PSCmdlet.ParameterSetName -eq 'Muestrear') {
         if ($app.ProcessName -ne 'AudioControl.App') { throw 'El proceso debe ser AudioControl.App.' }
         $elapsed = [Diagnostics.Stopwatch]::StartNew()
         $baseline = $app.TotalProcessorTime.TotalMilliseconds
-        for ($minute = 0; $minute -le 30; $minute += 5) {
+        $minutes = if ($Escenario -eq 'C4') { 0..10 } else { 0,5,10,15,20,25,30 }
+        $lastTime = 0
+        $lastCpu = 0
+        foreach ($minute in $minutes) {
             $remaining = $minute * 60000 - $elapsed.ElapsedMilliseconds
             if ($remaining -gt 0 -and $app.WaitForExit([int]$remaining)) {
                 throw 'AudioControl se cerro durante la medicion.'
             }
             $app.Refresh()
             if ($app.HasExited) { throw 'AudioControl se cerro durante la medicion.' }
+            $time = $elapsed.Elapsed.TotalMilliseconds
+            $cpu = $app.TotalProcessorTime.TotalMilliseconds - $baseline
+            $cpuShare = if ($minute -gt 0) {
+                [math]::Round(100 * ($cpu - $lastCpu) / ($time - $lastTime) / [Environment]::ProcessorCount, 4)
+            }
+            $lastTime = $time
+            $lastCpu = $cpu
+            $sockets = if ($Escenario -eq 'C4') {
+                $rows = @(& "$env:SystemRoot\System32\netstat.exe" -ano |
+                    Where-Object { $_ -match '^\s*(TCP|UDP)\s+.+\s+\d+\s*$' })
+                if ($LASTEXITCODE -eq 0 -and $rows.Count) { @($rows -match "\s+$Proceso\s*$").Count }
+                else { 'ND' }
+            }
             [pscustomobject]@{
-                Segundos = [math]::Round($elapsed.Elapsed.TotalSeconds, 1)
-                CpuMs = [math]::Round($app.TotalProcessorTime.TotalMilliseconds - $baseline)
+                Segundos = [math]::Round($time / 1000, 1)
+                CpuMs = [math]::Round($cpu)
+                CpuPorcentajeIntervalo = $cpuShare
+                ExtremosTcpUdp = $sockets
                 MemoriaPrivadaBytes = $app.PrivateMemorySize64
                 MemoriaResidenteBytes = $app.WorkingSet64
                 Hilos = $app.Threads.Count
@@ -73,9 +96,14 @@ if ($PSCmdlet.ParameterSetName -eq 'Muestrear') {
 if ($PSCmdlet.ParameterSetName -eq 'Resumen') {
     $results = @(Import-Csv -LiteralPath $Resultados -Encoding UTF8)
     if ($results.Count -ne $cases.Count) { throw 'Faltan casos o hay casos adicionales.' }
-    $states = @('pendiente', 'aprobado', 'fallido', 'bloqueado')
+    $states = @('superada', 'fallida', 'pendiente', 'bloqueada', 'no aplicable')
+    $legacy = @{ aprobado = 'superada'; fallido = 'fallida'; bloqueado = 'bloqueada' }
     $seen = @{}
     foreach ($row in $results) {
+        if ($row.Estado -and $legacy.ContainsKey($row.Estado)) { $row.Estado = $legacy[$row.Estado] }
+        if ($row.Estado -eq 'no aplicable' -and $row.Id -ne 'D8') {
+            throw 'Solo el anexo opcional D8 admite no aplicable. Indica el motivo.'
+        }
         if (!$row.Id -or !$cases.Contains($row.Id) -or $seen.ContainsKey($row.Id) -or $row.Estado -notin $states) {
             throw 'El CSV contiene un caso, duplicado o estado incorrecto.'
         }
@@ -84,11 +112,18 @@ if ($PSCmdlet.ParameterSetName -eq 'Resumen') {
         }
         $seen.Add($row.Id, $true)
     }
+    if ($Juego) {
+        & (Join-Path $PSScriptRoot 'comparar-juego.ps1') -Archivo (Join-Path (Split-Path -Parent $metadata) 'juego.csv')
+        return
+    }
     foreach ($state in $states) {
         $matching = @($results | Where-Object Estado -eq $state)
         if ($matching.Count) { Write-Host "$state ($($matching.Count)): $($matching.Id -join ', ')" }
     }
-    if (@($results | Where-Object Estado -ne 'aprobado').Count) { exit 1 }
+    $open = @($results | Where-Object { $_.Estado -notin 'superada','no aplicable' })
+    Write-Host ('Abiertos de candidata: {0}. Experimentales: {1}.' -f
+        @($open | Where-Object Id -NotLike 'D*').Count, @($open | Where-Object Id -Like 'D*').Count)
+    if ($open.Count) { exit 1 }
     exit 0
 }
 
@@ -149,7 +184,7 @@ if (Test-Path -LiteralPath $output) {
 }
 else {
     $null = [IO.Directory]::CreateDirectory($output)
-    [ordered]@{ Esquema = 2; Paquete = $zip.Name; Sha256 = $zipHash; Integridad = 'verificada' } |
+    [ordered]@{ Esquema = 3; Paquete = $zip.Name; Sha256 = $zipHash; Integridad = 'verificada' } |
         ConvertTo-Json | Set-Content -LiteralPath $evidence -Encoding UTF8
     $rows = foreach ($case in $cases.GetEnumerator()) {
         [pscustomobject]@{ Id = $case.Key; Caso = $case.Value; Estado = 'pendiente'; Evidencia = '' }

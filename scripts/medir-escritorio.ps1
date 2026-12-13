@@ -1,7 +1,10 @@
 # Compila una copia publica instrumentada. La copia solo observa Core Audio.
 [CmdletBinding()]
-param([ValidateRange(1,5)][int]$Repeticiones = 1, [switch]$Gpu)
+param([ValidateRange(1,5)][int]$Repeticiones = 1, [switch]$Gpu,
+    [ValidateRange(0,30)][int]$MinutosReposo = 0, [switch]$Red, [switch]$Navegar, [switch]$MedirRetencion)
 $ErrorActionPreference = 'Stop'
+if ($MedirRetencion -and !$Navegar) { throw 'Usa -MedirRetencion con -Navegar.' }
+if ($Gpu -and $Red) { throw 'Usa pasadas separadas para GPU y red.' }
 $root = (Get-Item -LiteralPath (Split-Path -Parent $PSScriptRoot)).FullName
 $output = Join-Path $root 'artifacts'
 $work = Join-Path $output ('.perf-' + [guid]::NewGuid().ToString('N'))
@@ -35,6 +38,8 @@ try {
             $proc.StartInfo.UseShellExecute = $false
             $proc.StartInfo.WindowStyle = 'Hidden'
             $proc.StartInfo.RedirectStandardOutput = $true
+            $proc.StartInfo.EnvironmentVariables['AUDIOCONTROL_IDLE_MINUTES'] = [string]$MinutosReposo
+            $proc.StartInfo.EnvironmentVariables['AUDIOCONTROL_NAVIGATION'] = if ($MedirRetencion) { 'collect' } else { [string][int]$Navegar.IsPresent }
             $null = $proc.Start()
             $read = $proc.StandardOutput.ReadToEndAsync()
             if ($Gpu) {
@@ -54,7 +59,25 @@ try {
                 }
                 catch { Write-Warning 'Contadores GPU no disponibles.' }
             }
-            if (!$proc.WaitForExit(60000)) {
+            $timeout = 60000 * (1 + $MinutosReposo + [int]$Navegar.IsPresent * 2)
+            if ($Red) {
+                # Never save endpoints or other processes' details.
+                $clock = [Diagnostics.Stopwatch]::StartNew()
+                $valid = $hits = $invalid = 0
+                $pattern = '\s+' + $proc.Id + '\s*$'
+                do {
+                    $rows = @(& "$env:SystemRoot\System32\netstat.exe" -ano |
+                        Where-Object { $_ -match '^\s*(TCP|UDP)\s+.+\s+\d+\s*$' })
+                    if ($LASTEXITCODE -ne 0 -or !$rows.Count) { $invalid++ }
+                    else {
+                        $valid++
+                        if ($rows -match $pattern) { $hits++ }
+                    }
+                } while (!$proc.WaitForExit(1000) -and $clock.ElapsedMilliseconds -lt $timeout)
+                Write-Output "TCP/UDP samples=$valid invalid=$invalid withEndpoints=$hits"
+                $timeout = 1000
+            }
+            if (!$proc.WaitForExit($timeout)) {
                 $proc.Kill()
                 $proc.WaitForExit()
                 throw 'Tiempo agotado.'
@@ -64,6 +87,9 @@ try {
                 if (!$result.Contains($phase)) { throw "Falta una medicion: $phase" }
             }
             $result
+            if ($Navegar -and !$result.Contains('cycles=100 ')) { throw 'Navegacion incompleta.' }
+            if ($MinutosReposo -and !$result.Contains("Idle$MinutosReposo ms=")) { throw 'Muestreo incompleto.' }
+            if ($Red -and ($valid -lt 10 -or $invalid -or $hits)) { throw 'Revisar la cobertura de red y los endpoints detectados.' }
             if ($proc.ExitCode -ne 0) { throw "Sonda interrumpida: $($proc.ExitCode)" }
         }
         finally { $proc.Dispose() }

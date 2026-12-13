@@ -72,6 +72,23 @@ public sealed partial class DuplicationEngineTests
             await Eventually(() => microphone.Snapshot.Received > 0);
             if (measure)
                 await Sample("combined");
+            if (Environment.GetEnvironmentVariable("AUDIOCONTROL_10_SOAK") == "1")
+            {
+                for (var minute = 1; minute <= 3; minute++)
+                {
+                    var before = microphone.Snapshot.Received;
+                    await Sample($"combined-minute-{minute}", 60000);
+                    Assert.True(microphone.Snapshot.Received > before);
+                    var lanes = engine.Snapshot.Destinations;
+                    Assert.Equal(4, lanes.Count);
+                    Assert.All(lanes, lane =>
+                    {
+                        Assert.Equal(DuplicationState.Running, lane.State);
+                        Assert.InRange(lane.Metrics.BufferedFrames, 0, lane.Metrics.CapacityFrames);
+                    });
+                    output.WriteLine($"Minute {minute} micDrops={microphone.Snapshot.Dropped} laneDrops={lanes.Sum(lane => lane.Metrics.DroppedFrames)} overflows={lanes.Sum(lane => lane.Metrics.OverflowEvents)}");
+                }
+            }
             Assert.Equal(4, engine.Snapshot.Destinations.Count(d => d.State == DuplicationState.Running));
             Assert.True(microphone.Snapshot.Processing.IsolationActive);
             Assert.Equal(0, microphone.Snapshot.Dropped);
@@ -87,16 +104,17 @@ public sealed partial class DuplicationEngineTests
         AssertReleased(backend, 4);
         Assert.False(microphone.Snapshot.ResourcesInUse);
 
-        async Task Sample(string scenario)
+        async Task Sample(string scenario, int duration = 6000)
         {
-            await Task.Delay(1500);
+            if (duration == 6000)
+                await Task.Delay(1500);
             using var process = Process.GetCurrentProcess();
             var cpu = process.TotalProcessorTime;
             var privateBytes = process.PrivateMemorySize64;
             var handles = process.HandleCount;
             var allocated = GC.GetTotalAllocatedBytes(true);
             var start = Stopwatch.GetTimestamp();
-            await Task.Delay(6000);
+            await Task.Delay(duration);
             var ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             var bytes = GC.GetTotalAllocatedBytes(true) - allocated;
             process.Refresh();

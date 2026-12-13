@@ -13,6 +13,9 @@ internal static class DesktopSample
     [DllImport("kernel32.dll")]
     private static extern bool GetProcessIoCounters(nint process, out Io counters);
 
+    [DllImport("user32.dll")]
+    private static extern uint GetGuiResources(nint process, uint flags);
+
     public static void Attach(Window window, ShellViewModel shell)
     {
         window.ShowActivated = false;
@@ -29,22 +32,51 @@ internal static class DesktopSample
             await Measure("Home");
             shell.OpenMixer.Execute(null);
             await Measure("Mixer");
+            if (Environment.GetEnvironmentVariable("AUDIOCONTROL_NAVIGATION") is "1" or "collect")
+            {
+                for (int batch = 1; batch <= 4; batch++)
+                {
+                    for (int cycle = 0; cycle < 25; cycle++)
+                    {
+                        foreach (var command in new[] { shell.OpenHome, shell.OpenProfiles, shell.OpenSettings, shell.OpenMixer })
+                        {
+                            command.Execute(null);
+                            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                        }
+                    }
+                    await Measure($"Navigation{batch}");
+                    // Diagnostic pass only, after the timing window in the disposable instrumented copy.
+                    if (Environment.GetEnvironmentVariable("AUDIOCONTROL_NAVIGATION") == "collect")
+                    {
+                        GC.Collect();
+                        GC.WaitForPendingFinalizers();
+                        GC.Collect();
+                    }
+                    var gc = GC.GetGCMemoryInfo();
+                    Console.WriteLine(FormattableString.Invariant(
+                        $"cycles={batch * 25} managedBytes={GC.GetTotalMemory(false)} committedGC={gc.TotalCommittedBytes} gen2={GC.CollectionCount(2)} GDI={GetGuiResources(process.Handle, 0)} USER={GetGuiResources(process.Handle, 1)}"));
+                }
+            }
             window.WindowState = WindowState.Minimized;
             await Measure("Minimized");
             window.Hide();
             await Measure("Hidden");
+            if (int.TryParse(Environment.GetEnvironmentVariable("AUDIOCONTROL_IDLE_MINUTES"), out var minutes))
+                for (int i = 1; i <= minutes; i++)
+                    await Measure($"Idle{i}", 60000);
             window.Close();
 
-            async Task Measure(string name)
+            async Task Measure(string name, int duration = 5000)
             {
-                await Task.Delay(2500);
+                if (duration == 5000)
+                    await Task.Delay(2500);
                 process.Refresh();
                 var cpu = process.TotalProcessorTime;
                 var allocated = GC.GetTotalAllocatedBytes(true);
                 if (!GetProcessIoCounters(process.Handle, out var before))
                     throw new InvalidOperationException();
                 var start = Stopwatch.GetTimestamp();
-                await Task.Delay(5000);
+                await Task.Delay(duration);
                 var elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
                 if (!GetProcessIoCounters(process.Handle, out var after))
                     throw new InvalidOperationException();
