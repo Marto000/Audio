@@ -2,7 +2,7 @@
 param(
     [switch]$ProbarInstalacion,
     [switch]$ValidacionExperimental,
-    [ValidatePattern('^rc\.[1-9][0-9]*[A-Z]?$')]
+    [ValidatePattern('^rc\.[1-9][0-9]*[A-Z]?(\.[1-9][0-9]*)?$')]
     [string]$Candidata,
     [ValidatePattern('^[0-9]+[a-z]$')]
     [string]$Bloque

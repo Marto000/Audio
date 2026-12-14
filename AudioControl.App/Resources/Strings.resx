@@ -476,7 +476,7 @@ Estado técnico {7} · 0x{8:X8}</value></data>
   <data name="MicActive" xml:space="preserve"><value>Activos</value></data>
   <data name="MicInactive" xml:space="preserve"><value>Inactivos</value></data>
   <data name="GamingTitle" xml:space="preserve"><value>Modo Gaming</value></data>
-  <data name="GamingHint" xml:space="preserve"><value>Abre y cierra el panel sin salir del juego. Escape lo cierra. La pantalla completa exclusiva puede ocultarlo.</value></data>
+  <data name="GamingHint" xml:space="preserve"><value>Escape cierra el panel. Si Windows no devuelve el foco, selecciona el juego con Alt+Tab. Si el juego oculta el panel o retiene el ratón, usa la ventana independiente con Alt+Tab o los atajos de audio.</value></data>
   <data name="GamingKey" xml:space="preserve"><value>Atajo global (vacío para desactivar)</value></data>
   <data name="GamingPosition" xml:space="preserve"><value>Posición</value></data>
   <data name="GamingOpacity" xml:space="preserve"><value>Opacidad</value></data>
@@ -490,4 +490,14 @@ Estado técnico {7} · 0x{8:X8}</value></data>
   <data name="GamingBottomRight" xml:space="preserve"><value>Inferior derecha</value></data>
   <data name="GamingBottomLeft" xml:space="preserve"><value>Inferior izquierda</value></data>
   <data name="GamingEscapeBusy" xml:space="preserve"><value>Escape ocupado. Usa el atajo o el botón de cierre.</value></data>
+  <data name="GamingStandalone" xml:space="preserve"><value>Usar la ventana independiente con el atajo del panel</value></data>
+  <data name="GamingOpen" xml:space="preserve"><value>Abrir ventana de audio</value></data>
+  <data name="GamingAudioHint" xml:space="preserve"><value>Atajos globales de audio · Funcionan con el panel cerrado. Usa Ctrl o Alt y una letra, número o F1–F11. Deja en blanco para desactivar. El volumen cambia de 2 en 2.</value></data>
+  <data name="GamingOutputUp" xml:space="preserve"><value>Subir salida</value></data>
+  <data name="GamingOutputDown" xml:space="preserve"><value>Bajar salida</value></data>
+  <data name="GamingOutputMute" xml:space="preserve"><value>Silenciar o activar salida</value></data>
+  <data name="GamingInputUp" xml:space="preserve"><value>Subir micrófono</value></data>
+  <data name="GamingInputDown" xml:space="preserve"><value>Bajar micrófono</value></data>
+  <data name="GamingInputMute" xml:space="preserve"><value>Silenciar o activar micrófono</value></data>
+  <data name="GamingReturn" xml:space="preserve"><value>No se pudo confirmar el retorno al juego. Selecciónalo con Alt+Tab o desde la barra de tareas.</value></data>
 </root>

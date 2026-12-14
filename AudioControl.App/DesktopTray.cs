@@ -104,6 +104,17 @@ internal sealed class DesktopTray : IDisposable
             shell.SetTray(null);
     }
 
+    internal void NotifyGamingReturn()
+    {
+        if (!available) return;
+        var notice = data;
+        notice.Flags = 0x10; // NIF_INFO
+        notice.InfoTitle = shell.GamingTitle;
+        notice.Info = shell.Translate("GamingReturn");
+        notice.InfoFlags = 0x10; // NIIF_NOSOUND
+        ShellNotifyIcon(Modify, ref notice);
+    }
+
     private bool Register()
     {
         if (!ShellNotifyIcon(Add, ref data))

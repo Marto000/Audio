@@ -14,6 +14,12 @@ El prototipo `MicrophoneEchoReference` recibe captura y referencia sintéticas e
 
 Se conserva la referencia de 4E en simulación. La posición de captura usada para detectar saltos en 9D no proporciona el flujo de reproducción ni su relación temporal con la entrada. La referencia sintética sigue dependiendo del retardo aportado y puede empeorar el residuo si está mal alineada. Se mantienen los ensayos de desalineación, doble voz y reinicio. No se conecta la salida del procesador a altavoces ni se incorpora escucha, captura de referencia real o cancelación en vivo.
 
+## F13 · rc.6B
+
+`SyntheticClockAlignmentBenchmark` alimenta dos estimadores de duplicación con orígenes distintos y cuatro segundos de marcas QPC sintéticas ideales. Con deriva de +500 ppm, ruido de sensor y retardo conocido de 734 tramas a 16 kHz, la reducción de eco (ERLE) pasó de −1,48 a 42,58 dB al usar la razón estimada. En la prueba separada con 25 ms de error de retardo fue −1,20 dB. El ensayo de 256 coeficientes procesó tres segundos a 48 kHz en 471 ms, sin asignaciones en el bucle.
+
+El backend de duplicación conserva marcas de tiempo. El de micrófono descarta la [marca QPC de GetBuffer](https://learn.microsoft.com/windows/win32/api/audioclient/nf-audioclient-iaudiocaptureclient-getbuffer). Faltan una referencia real de cada salida, la correspondencia de épocas y una estimación validada del retardo acústico. Se mantiene la AEC desconectada. La [licencia de WebRTC](https://webrtc.googlesource.com/src/+/refs/heads/main/LICENSE) permite redistribuir con condiciones, con [patentes de alcance limitado](https://webrtc.googlesource.com/src/+/refs/heads/main/PATENTS). La revisión comercial del binario y de sus dependencias sigue pendiente. No se integra AEC3 ni se inicia captura adicional.
+
 ## Decisión de integración
 
 Para una futura referencia autorizada, observar las posiciones de ambos flujos respecto a QPC, extrapolarlas a una época común, medir el retardo efectivo y ajustar la razón lentamente. La referencia debe representar la señal que llega a cada salida, incluidos ganancia, buffers y retardo. Las fuentes múltiples con relojes y colas independientes requieren una respuesta y una referencia por camino o una combinación calibrada. Los ensayos de 4E cubren un camino lineal y un dispositivo simulado. Falta instrumentar la estimación de relojes y el retardo real y comprobar eco reverberante, saturación, doble voz difícil, referencia imprecisa y varias salidas.

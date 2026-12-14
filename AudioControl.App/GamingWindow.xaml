@@ -4,7 +4,7 @@
         xmlns:local="clr-namespace:AudioControl.App"
         Language="{Binding ContentLanguage}" FontFamily="Segoe UI Variable, Segoe UI" FontSize="13"
         Title="{Binding GamingTitle}" Width="362" Height="456" WindowStyle="None" ResizeMode="NoResize"
-        WindowStartupLocation="Manual" ShowActivated="False" ShowInTaskbar="False" Topmost="True"
+        WindowStartupLocation="Manual" ShowActivated="True" ShowInTaskbar="False" Topmost="True"
         AllowsTransparency="True" Background="Transparent" Foreground="{DynamicResource TextBrush}"
         KeyboardNavigation.TabNavigation="Cycle">
     <Window.Resources>
@@ -49,7 +49,7 @@
             BorderThickness="1" Padding="14,10">
         <DockPanel>
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-                <Button Content="Esc  ×" Margin="0" DockPanel.Dock="Right" Click="ClosePanel" Padding="8,2"
+                <Button x:Name="CloseButton" Content="Esc  ×" Margin="0" DockPanel.Dock="Right" Click="ClosePanel" Padding="8,2"
                         AutomationProperties.Name="{Binding GamingCloseLabel}" ToolTip="{Binding GamingCloseLabel}" />
                 <TextBlock Text="&#xE7FC;" FontFamily="Segoe Fluent Icons" Foreground="{DynamicResource AccentBrush}"
                            FontSize="20" VerticalAlignment="Center" Margin="0,0,9,0" />

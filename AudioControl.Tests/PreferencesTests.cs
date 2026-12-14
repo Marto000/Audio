@@ -21,7 +21,8 @@ public sealed class PreferencesTests : IDisposable
     {
         Store.Save(new());
         var changed = new UserPreferences(AppLanguage.English, AppTheme.Dark, EarGuard: true,
-            GamingShortcut: "Ctrl+Shift+F8", Corner: GamingCorner.BottomLeft, GamingOpacity: 74);
+            GamingShortcut: "Ctrl+Shift+F8", Corner: GamingCorner.BottomLeft, GamingOpacity: 74,
+            GamingStandalone: true, AudioHotkeys: new(OutputUp: "Ctrl+F3", InputMute: "Alt+M"));
         Store.Save(changed);
 
         Assert.Equal(changed, Store.Load());

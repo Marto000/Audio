@@ -2,6 +2,20 @@
 
 **13 de diciembre de 2026 · Base `6ffc026` · 0 € adicionales.** Se eligió un filtro adaptativo propio para CPU, de clase A por coste y distribución. Está disponible para validación manual en desarrollo. Su calidad perceptiva sigue pendiente. La separación de personas y los motores neuronales quedan fuera del producto. Se conserva la reducción estacionaria de [9D](MICROPHONE_PROCESSING.md).
 
+## F12 · rc.6B
+
+Ensayo local `ConcurrentNoiseBenchmark`, mono a 48 kHz con dos segundos de fondo y otros dos con armónicos modulados a 180 Hz. La mejora compara el error cuadrático frente a la señal limpia con la potencia del ruido añadido. Un valor negativo indica degradación. La proyección de amplitud mide cuánto conserva de la señal sintética, sin acreditar inteligibilidad.
+
+| Mezcla | Reducción convencional | Aislamiento | Proyección con aislamiento |
+| --- | ---: | ---: | ---: |
+| Teclado | −2,00 dB | +0,16 dB | 98,78 % |
+| Ventilador | −0,80 dB | +0,60 dB | 92,94 % |
+| Fondo variable | −1,16 dB | +0,01 dB | 98,24 % |
+
+La cadena completa en Release procesó 1.000 paquetes estéreo de 10 ms a 48 kHz con p95 de 0,123 ms y cero asignaciones en el hilo medido. Se midió tiempo de cálculo, sin incluir dispositivos. La escasa mejora durante voz desaconseja más ajustes de los mismos filtros. Se conservan los modos experimentales actuales.
+
+Para un futuro ensayo sin conexión se prioriza DeepFilterNet3. El [proyecto permite elegir MIT o Apache-2.0 para código y pesos del repositorio](https://github.com/Rikorose/DeepFilterNet#license). Quedan por validar el binario, dependencias transitivas, latencia y voz real autorizada. En RNNoise sigue sin acreditarse aquí la [redistribución de los pesos](https://github.com/xiph/rnnoise/issues/284). No se añadieron motores ni modelos.
+
 ## Qué se intenta resolver
 
 La reducción convencional estima el fondo por banda. Un detector de actividad vocal (VAD) estima cuándo podría haber habla y una puerta usa esa decisión para controlar el nivel. Un supresor neuronal aprende a estimar la voz o una máscara frente al ruido. Un separador genera varias señales a partir de hablantes solapados. Para elegir a una persona concreta hace falta además un criterio de selección, por ejemplo una referencia autorizada. Ni la actividad por energía de 9D ni la periodicidad de 9F acreditan identidad.

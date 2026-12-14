@@ -61,6 +61,15 @@ internal sealed partial class ShellViewModel : INotifyPropertyChanged
         sessionPolicy = sessionMonitor as ISessionStartPolicy;
         ConfigureSessions();
         GamingShortcut = preferences.GamingShortcut ?? "";
+        GamingStandalone = preferences.GamingStandalone;
+        var hotkeys = preferences.AudioHotkeys ?? new();
+        OutputUpKey = hotkeys.OutputUp ?? "";
+        OutputDownKey = hotkeys.OutputDown ?? "";
+        OutputMuteKey = hotkeys.OutputMute ?? "";
+        InputUpKey = hotkeys.InputUp ?? "";
+        InputDownKey = hotkeys.InputDown ?? "";
+        InputMuteKey = hotkeys.InputMute ?? "";
+        OpenGamingWindow = new UiCommand(() => GamingRequested?.Invoke(true, false));
         SaveGaming = new UiCommand(SaveGamingSettings);
         GamingPosition = (int)Corner;
         GamingOpacity = Math.Clamp(preferences.GamingOpacity, 45, 100);

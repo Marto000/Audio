@@ -87,6 +87,57 @@ public sealed class MicrophoneEchoReferenceTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void SyntheticClockAlignmentBenchmark()
+    {
+        // Independent device origins and a shared QPC epoch. Acoustic delay is still supplied.
+        var playback = new DuplicationClockEstimator(Rate);
+        var microphone = new DuplicationClockEstimator(Rate);
+        const double actualRatio = 1.0005;
+        ulong now = 0;
+        for (var i = 0; i <= 400; i++)
+        {
+            now = 10_000_000 + (ulong)i * 100_000;
+            playback.Observe(new(90000 + (ulong)Math.Round(i * BlockFrames * actualRatio), Rate, now), now);
+            microphone.Observe(new(12000 + (ulong)i * BlockFrames, Rate, now), now);
+        }
+        var measured = playback.Read(now).EffectiveSampleRate / microphone.Read(now).EffectiveSampleRate;
+        Assert.NotNull(measured);
+        Assert.Equal(actualRatio, measured.Value, 8);
+
+        var render = Noise(Rate * 4 + 1024);
+        double Measure(double ratio)
+        {
+            var canceller = new MicrophoneEchoReference(Rate, 64);
+            var capture = new float[BlockFrames];
+            var result = new float[BlockFrames];
+            double input = 0, residual = 0;
+            var end = 0;
+            for (var start = 0; start < Rate * 4; start += BlockFrames)
+            {
+                var next = (int)Math.Ceiling((start + BlockFrames) * actualRatio);
+                Assert.True(canceller.AppendRender(end, render.AsSpan(end, next - end)));
+                end = next;
+                for (var i = 0; i < BlockFrames; i++)
+                    capture[i] = (float)(EchoAt(render, (start + i) * actualRatio - 734, actualRatio) +
+                        0.0008 * Math.Sin((start + i) * Math.Tau * 1733 / Rate));
+                canceller.Process(capture, result, new(start, start * ratio, ratio, 734));
+                if (start < Rate * 2) continue;
+                for (var i = 0; i < BlockFrames; i++)
+                {
+                    input += capture[i] * capture[i];
+                    residual += result[i] * result[i];
+                }
+            }
+            return 10 * Math.Log10(input / residual);
+        }
+
+        var nominal = Measure(1);
+        var aligned = Measure(measured.Value);
+        output.WriteLine(FormattableString.Invariant($"QPC +500 ppm ERLE nominal={nominal:F2} dB aligned={aligned:F2} dB"));
+        Assert.True(aligned > 35 && aligned > nominal + 20);
+    }
+
+    [Fact]
     public void BypassesMissingInvalidOrEvictedReferenceAndSanitizesNonFiniteInput()
     {
         var canceller = new MicrophoneEchoReference(8000, 8);

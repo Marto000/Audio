@@ -5,12 +5,16 @@ public enum AppTheme { Light, Dark, Automatic }
 public enum GamingCorner { TopRight, TopLeft, BottomRight, BottomLeft }
 public enum WindowFormat { Full, Compact, Ultra }
 
+public sealed record GamingHotkeys(string OutputUp = "", string OutputDown = "", string OutputMute = "",
+    string InputUp = "", string InputDown = "", string InputMute = "");
+
 public sealed record UserPreferences(AppLanguage Language = AppLanguage.Spanish, AppTheme Theme = AppTheme.Light,
     AudioProfile[]? Profiles = null, ItemAppearance[]? Items = null,
     WindowPlacement? Placement = null, WindowFormat Format = WindowFormat.Full,
     bool Professional = false, bool SidebarCollapsed = false, bool AlwaysOnTop = false,
     bool VolumeLocked = false, int MaximumVolume = 100, bool Developer = false, bool EarGuard = false,
-    string GamingShortcut = "Ctrl+Alt+A", GamingCorner Corner = GamingCorner.TopRight, int GamingOpacity = 94)
+    string GamingShortcut = "Ctrl+Alt+A", GamingCorner Corner = GamingCorner.TopRight, int GamingOpacity = 94,
+    bool GamingStandalone = false, GamingHotkeys? AudioHotkeys = null)
 {
     public UserPreferences ResetAppearance() => this with
     {

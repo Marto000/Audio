@@ -145,24 +145,50 @@ public partial class App : Application
         var closing = false;
         WindowsProfileShortcuts? profileShortcuts = null;
         DesktopTray? tray = null;
-        GamingWindow? gaming = null;
+        GamingWindow? gaming = null, audioWindow = null;
+
+        void RequestGaming(bool standalone, bool toggle)
+        {
+            if (closing || profileShortcuts is null) return;
+            if (audioWindow is { IsVisible: true })
+            {
+                if (toggle && audioWindow.WindowState != WindowState.Minimized)
+                    audioWindow.Dismiss();
+                else
+                {
+                    audioWindow.WindowState = WindowState.Normal;
+                    audioWindow.Activate();
+                }
+                return;
+            }
+            if (standalone)
+            {
+                gaming?.Dismiss();
+                audioWindow ??= new GamingWindow(shell, profileShortcuts, standalone: true);
+                audioWindow.Toggle();
+                return;
+            }
+            if (gaming is null)
+            {
+                gaming = new GamingWindow(shell, profileShortcuts);
+                gaming.ActivationFailed += () => RequestGaming(standalone: true, toggle: false);
+                gaming.ReturnFailed += () => tray?.NotifyGamingReturn();
+            }
+            gaming.Toggle();
+        }
 
         if (source is not null)
         {
             profileShortcuts = new WindowsProfileShortcuts(source, id =>
             {
                 if (closing) return;
-                if (id == shell.GamingId)
-                {
-                    gaming ??= new GamingWindow(shell, profileShortcuts!);
-                    gaming.Toggle();
-                }
-                else if (id == shell.EscapeId)
+                if (id == shell.EscapeId)
                     gaming?.Dismiss();
-                else
+                else if (!shell.HandleGamingShortcut(id))
                     shell.Profiles.StartApply(id);
             });
             shell.Profiles.AttachShortcuts(profileShortcuts);
+            shell.GamingRequested += RequestGaming;
             shell.AttachGaming(profileShortcuts);
             try { tray = new DesktopTray(source, window, shell); }
             catch (Exception error) when (error is InvalidOperationException or System.Runtime.InteropServices.ExternalException)
@@ -182,7 +208,9 @@ public partial class App : Application
                 return;
 
             closing = true;
+            shell.GamingRequested -= RequestGaming;
             gaming?.Shutdown();
+            audioWindow?.Shutdown();
             sessionMonitor.ConfigureNewSessions(false, default);
             shell.SetWindowVisible(false);
             if (window.Content is UIElement content)

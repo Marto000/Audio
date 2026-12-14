@@ -30,16 +30,7 @@ public sealed class MicrophoneVoiceIsolationTests(ITestOutputHelper output)
         double original = 0, reference = 0, processed = 0;
         for (var i = 0; i < Rate * 4; i++)
         {
-            var t = (double)i / Rate;
-            var white = 2 * random.NextDouble() - 1;
-            var sample = scene switch
-            {
-                "fan" => 0.018 * Math.Sin(Math.Tau * 120 * t) + 0.004 * Math.Sin(Math.Tau * 240 * t) + 0.003 * white,
-                "keyboard" => 0.003 * white + 0.17 * white * Math.Exp(-(i % 8231) / 135d),
-                "impulse" => i % 8963 == 0 ? 0.6 : 0,
-                "variable" => white * (0.021 + 0.018 * Math.Sin(Math.Tau * 1.7 * t)),
-                _ => 0.022 * white
-            };
+            var sample = NoiseSample(scene, i, random);
             frame[0] = sample;
             standard.Process(frame);
             var baseline = frame[0];
@@ -56,6 +47,53 @@ public sealed class MicrophoneVoiceIsolationTests(ITestOutputHelper output)
         output.WriteLine(FormattableString.Invariant($"{scene} conventional={conventionalDb:F2} dB isolation={isolationDb:F2} dB"));
         Assert.InRange(isolationDb, -13, -5);
         Assert.True(isolationDb < conventionalDb);
+    }
+
+    private static double NoiseSample(string scene, int i, Random random)
+    {
+        var t = (double)i / Rate;
+        var white = 2 * random.NextDouble() - 1;
+        return scene switch
+        {
+            "fan" => 0.018 * Math.Sin(Math.Tau * 120 * t) + 0.004 * Math.Sin(Math.Tau * 240 * t) + 0.003 * white,
+            "keyboard" => 0.003 * white + 0.17 * white * Math.Exp(-(i % 8231) / 135d),
+            "impulse" => i % 8963 == 0 ? 0.6 : 0,
+            "variable" => white * (0.021 + 0.018 * Math.Sin(Math.Tau * 1.7 * t)),
+            _ => 0.022 * white
+        };
+    }
+
+    [Theory]
+    [InlineData("keyboard")]
+    [InlineData("fan")]
+    [InlineData("variable")]
+    public void ConcurrentNoiseBenchmark(string scene)
+    {
+        foreach (var settings in new[] { Conventional, Isolation })
+        {
+            var chain = new MicrophoneProcessingChain(Rate, 1);
+            chain.Configure(settings);
+            var random = new Random(992);
+            double noisePower = 0, error = 0, energy = 0, projection = 0;
+            var frame = new double[1];
+            for (var i = 0; i < Rate * 4; i++)
+            {
+                var noise = NoiseSample(scene, i, random);
+                var clean = i < Rate * 2 ? 0 : Harmonics((double)i / Rate, 180) * 0.6;
+                frame[0] = clean + noise;
+                chain.Process(frame);
+                if (i < Rate * 2) continue;
+                noisePower += noise * noise;
+                error += (frame[0] - clean) * (frame[0] - clean);
+                energy += clean * clean;
+                projection += frame[0] * clean;
+            }
+            var gain = 10 * Math.Log10(noisePower / error);
+            output.WriteLine(FormattableString.Invariant(
+                $"mixed {scene} isolation={settings.VoiceIsolationEnabled} improvement={gain:F2} dB projection={projection / energy:F4}"));
+            Assert.True(double.IsFinite(gain));
+            Assert.InRange(projection / energy, 0.7, 1.1);
+        }
     }
 
     private static double Harmonics(double t, double pitch)

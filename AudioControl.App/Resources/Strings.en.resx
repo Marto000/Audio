@@ -476,7 +476,7 @@ Technical status {7} · 0x{8:X8}</value></data>
   <data name="MicActive" xml:space="preserve"><value>Active</value></data>
   <data name="MicInactive" xml:space="preserve"><value>Inactive</value></data>
   <data name="GamingTitle" xml:space="preserve"><value>Gaming mode</value></data>
-  <data name="GamingHint" xml:space="preserve"><value>Toggle the panel while playing. Escape closes it. Exclusive full screen may hide it.</value></data>
+  <data name="GamingHint" xml:space="preserve"><value>Escape closes the panel. If Windows does not restore focus, select the game with Alt+Tab. If the game hides it or keeps the mouse, use the standalone window with Alt+Tab or the audio shortcuts.</value></data>
   <data name="GamingKey" xml:space="preserve"><value>Global shortcut (clear to disable)</value></data>
   <data name="GamingPosition" xml:space="preserve"><value>Position</value></data>
   <data name="GamingOpacity" xml:space="preserve"><value>Opacity</value></data>
@@ -490,4 +490,14 @@ Technical status {7} · 0x{8:X8}</value></data>
   <data name="GamingBottomRight" xml:space="preserve"><value>Bottom right</value></data>
   <data name="GamingBottomLeft" xml:space="preserve"><value>Bottom left</value></data>
   <data name="GamingEscapeBusy" xml:space="preserve"><value>Escape unavailable. Use the shortcut or close button.</value></data>
+  <data name="GamingStandalone" xml:space="preserve"><value>Use the standalone window with the panel shortcut</value></data>
+  <data name="GamingOpen" xml:space="preserve"><value>Open audio window</value></data>
+  <data name="GamingAudioHint" xml:space="preserve"><value>Global audio shortcuts · Work with the panel closed. Use Ctrl or Alt and a letter, number or F1–F11. Clear to disable. Volume changes in steps of 2.</value></data>
+  <data name="GamingOutputUp" xml:space="preserve"><value>Output volume up</value></data>
+  <data name="GamingOutputDown" xml:space="preserve"><value>Output volume down</value></data>
+  <data name="GamingOutputMute" xml:space="preserve"><value>Toggle output mute</value></data>
+  <data name="GamingInputUp" xml:space="preserve"><value>Microphone volume up</value></data>
+  <data name="GamingInputDown" xml:space="preserve"><value>Microphone volume down</value></data>
+  <data name="GamingInputMute" xml:space="preserve"><value>Toggle microphone mute</value></data>
+  <data name="GamingReturn" xml:space="preserve"><value>Could not confirm focus returned to the game. Select it with Alt+Tab or from the taskbar.</value></data>
 </root>
