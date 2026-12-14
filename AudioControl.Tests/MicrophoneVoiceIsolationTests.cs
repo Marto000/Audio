@@ -301,12 +301,14 @@ public sealed class MicrophoneVoiceIsolationTests(ITestOutputHelper output)
         Assert.Equal(dry.Rms, dry.Processing.OutputRms);
     }
 
-    [Fact]
-    public void FullChainBudgetAndSyntheticEndurance()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FullChainBudgetAndSyntheticEndurance(bool isolation)
     {
         const int frames = 480;
         var packetCount = Environment.GetEnvironmentVariable("AUDIOCONTROL_9F_STRESS") == "1" ? 180000 : 1000;
-        var settings = Isolation with
+        var settings = (isolation ? Isolation : Conventional) with
         {
             HighPassEnabled = true, GateEnabled = true, ManualGainEnabled = true, ManualGainDb = 5,
             AutoGainEnabled = true, CompressorEnabled = true, LimiterEnabled = true, LimiterCeilingDb = -3
@@ -327,6 +329,7 @@ public sealed class MicrophoneVoiceIsolationTests(ITestOutputHelper output)
         _ = signal.Publish(default, default);
         using var process = Process.GetCurrentProcess();
         var memory = process.PrivateMemorySize64;
+        var resident = process.WorkingSet64;
         var cpu = process.TotalProcessorTime;
         var allocated = GC.GetAllocatedBytesForCurrentThread();
         var start = Stopwatch.GetTimestamp();
@@ -343,7 +346,7 @@ public sealed class MicrophoneVoiceIsolationTests(ITestOutputHelper output)
         var result = signal.Publish(default, default);
         Array.Sort(times);
         output.WriteLine(FormattableString.Invariant(
-            $"9F stereo packets={packetCount} wall={wall:F2} ms CPU={cpuMs:F2} ms p50={times[packetCount/2-1]:F4} ms p95={times[packetCount*95/100-1]:F4} ms p99={times[packetCount*99/100-1]:F4} ms max={times[^1]:F4} ms private={memory/1048576d:F2}->{process.PrivateMemorySize64/1048576d:F2} MiB allocated={delta} B"));
+            $"9F stereo isolation={isolation} packets={packetCount} wall={wall:F2} ms CPU={cpuMs:F2} ms p50={times[packetCount/2-1]:F4} ms p95={times[packetCount*95/100-1]:F4} ms p99={times[packetCount*99/100-1]:F4} ms max={times[^1]:F4} ms private={memory/1048576d:F2}->{process.PrivateMemorySize64/1048576d:F2} MiB workingSet={resident/1048576d:F2}->{process.WorkingSet64/1048576d:F2} MiB allocated={delta} B"));
         Assert.Equal(0, delta);
         Assert.Equal(packetCount * 10, result.WindowAudioMilliseconds);
         Assert.Equal(0, result.Dropped);

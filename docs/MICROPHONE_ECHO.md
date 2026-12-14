@@ -20,6 +20,14 @@ Se conserva la referencia de 4E en simulación. La posición de captura usada pa
 
 El backend de duplicación conserva marcas de tiempo. El de micrófono descarta la [marca QPC de GetBuffer](https://learn.microsoft.com/windows/win32/api/audioclient/nf-audioclient-iaudiocaptureclient-getbuffer). Faltan una referencia real de cada salida, la correspondencia de épocas y una estimación validada del retardo acústico. Se mantiene la AEC desconectada. La [licencia de WebRTC](https://webrtc.googlesource.com/src/+/refs/heads/main/LICENSE) permite redistribuir con condiciones, con [patentes de alcance limitado](https://webrtc.googlesource.com/src/+/refs/heads/main/PATENTS). La revisión comercial del binario y de sus dependencias sigue pendiente. No se integra AEC3 ni se inicia captura adicional.
 
+## F13 · rc.6C · a8e725e
+
+La [API de WebRTC](https://webrtc.googlesource.com/src/+/refs/heads/main/api/audio/audio_processing.h) recibe PCM en bloques de unos 10 ms. Se necesita alimentar ProcessReverseStream con la reproducción, relacionarla con la captura y comunicar el retardo mediante set_stream_delay_ms antes de ProcessStream. WindowsMicrophoneBackend sigue descartando QPC y carece de ese flujo sincronizado. Se detiene AEC3 sin activar captura adicional.
+
+La licencia BSD indicada arriba cubre el código WebRTC. El [grafo de AEC3](https://webrtc.googlesource.com/src/+/refs/heads/main/modules/audio_processing/aec3/BUILD.gn) incluye [Abseil bajo Apache-2.0](https://github.com/abseil/abseil-cpp/blob/master/LICENSE) y FFT Ooura. Quedan pendientes los avisos y licencias del grafo exacto, incluida Ooura, y de cualquier recurso adicional del binario seleccionado. No se seleccionaron pesos externos ni se autorizó redistribución del conjunto.
+
+En SyntheticClockAlignmentBenchmark, con la misma deriva corregida de +500 ppm de rc.6B, el prototipo **NLMS** obtuvo 42,58 dB de ERLE con el retardo exacto, 38,51 dB al subestimarlo 1 ms y −0,73 dB al sobreestimarlo 1 ms. El filtro causal puede añadir retardo pero no anticipar muestras. La regresión comprueba esa asimetría. Estos valores solo caracterizan la simulación local.
+
 ## Decisión de integración
 
 Para una futura referencia autorizada, observar las posiciones de ambos flujos respecto a QPC, extrapolarlas a una época común, medir el retardo efectivo y ajustar la razón lentamente. La referencia debe representar la señal que llega a cada salida, incluidos ganancia, buffers y retardo. Las fuentes múltiples con relojes y colas independientes requieren una respuesta y una referencia por camino o una combinación calibrada. Los ensayos de 4E cubren un camino lineal y un dispositivo simulado. Falta instrumentar la estimación de relojes y el retardo real y comprobar eco reverberante, saturación, doble voz difícil, referencia imprecisa y varias salidas.

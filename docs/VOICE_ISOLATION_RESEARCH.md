@@ -16,6 +16,33 @@ La cadena completa en Release procesó 1.000 paquetes estéreo de 10 ms a 48 kHz
 
 Para un futuro ensayo sin conexión se prioriza DeepFilterNet3. El [proyecto permite elegir MIT o Apache-2.0 para código y pesos del repositorio](https://github.com/Rikorose/DeepFilterNet#license). Quedan por validar el binario, dependencias transitivas, latencia y voz real autorizada. En RNNoise sigue sin acreditarse aquí la [redistribución de los pesos](https://github.com/xiph/rnnoise/issues/284). No se añadieron motores ni modelos.
 
+## F12 · rc.6C · a8e725e
+
+Se conservan el DSP convencional y las restricciones experimentales. Para integrar un motor se exige redistribución comercial acreditada del conjunto, ejecución local x64 y mejora demostrada con voz autorizada y ruido concurrente, midiendo también retardo y recursos. No hay binarios de inferencia ni modelos de estos candidatos en el proyecto. No se midieron motores externos ni inteligibilidad real.
+
+1. **DeepFilterNet3**. El [código y los pesos del repositorio](https://github.com/Rikorose/DeepFilterNet#license) admiten uso comercial bajo MIT conservando licencia y copyright. La [API C v0.5.6](https://github.com/Rikorose/DeepFilterNet/blob/v0.5.6/libDF/Cargo.toml) usa componentes de [tract](https://github.com/sonos/tract#license), cuyo trabajo original ofrece MIT o Apache-2.0. Falta autorizar la dependencia, fijar DLL y pesos por hash y revisar las licencias y avisos de cada componente realmente enlazado, incluido el runtime. Se detiene antes de incorporar dependencias.
+2. **RNNoise v0.2**. El [código BSD](https://github.com/xiph/rnnoise/blob/v0.2/COPYING) admite distribución comercial conservando avisos y descargo y sin atribuir respaldo. La [consulta sobre el modelo externo](https://github.com/xiph/rnnoise/issues/284) sigue sin confirmar esos derechos para los pesos. Se detiene antes de compilar y auditar la DLL.
+
+### DeepFilterNet3 · prueba de viabilidad del 14 de diciembre de 2026
+
+**Resultado bloqueado antes de ejecutar.** Única vía evaluada para la prueba aislada sin conexión, el ejecutable oficial de consola para procesar WAV en un proceso separado. La [versión v0.5.6](https://github.com/Rikorose/DeepFilterNet/releases/tag/v0.5.6) apunta a 978576a y [publica deep-filter-0.5.6-x86_64-pc-windows-msvc.exe](https://github.com/Rikorose/DeepFilterNet/releases/expanded_assets/v0.5.6) de 25,7 MB. El archivo no está en el proyecto. El entorno denegó las conexiones HTTPS a la API de versiones y al activo de GitHub. Se identificó el origen publicado, sin verificar los bytes, firma, hash ni correspondencia con el código fuente.
+
+- **Código y pesos.** La [licencia MIT de la versión](https://github.com/Rikorose/DeepFilterNet/blob/v0.5.6/LICENSE-MIT) permite venta y redistribución conservando copyright y permiso. El [README de v0.5.6](https://github.com/Rikorose/DeepFilterNet/blob/v0.5.6/README.md#license) menciona explícitamente el código. La declaración actual citada arriba incluye también los pesos. Falta identificar el modelo exacto del ejecutable y vincularlo a los pesos cubiertos antes de redistribuirlo.
+- **Auditoría parcial.** El [Cargo.lock de v0.5.6](https://github.com/Rikorose/DeepFilterNet/blob/v0.5.6/Cargo.lock#L4017-L4153) fija tract-onnx, tract-onnx-opl, tract-hir, tract-core, tract-data, tract-linalg, tract-nnef, tract-pulse y tract-pulse-opl en 0.19.16. El inventario del espacio de trabajo incluye componentes opcionales y de otros destinos. Por sí solo no acredita el conjunto enlazado, las licencias transitivas ni los avisos de distribución del ejecutable Windows.
+
+Para reanudar se necesita una copia local con procedencia e integridad contrastables, identificación de los pesos y desglose verificable de componentes y licencias de esa compilación. Se detuvo antes de obtener voz licenciada, generar mezclas o medir inferencia. Las cifras siguientes corresponden exclusivamente al DSP previo.
+
+### Comparación local en Release
+
+Ejecutar tras compilar con `dotnet test AudioControl.Tests -c Release --no-build --no-restore --filter FullyQualifiedName~FullChainBudgetAndSyntheticEndurance --logger "console;verbosity=detailed"`. Dos casos consecutivos, mismos efectos adicionales, 200 paquetes de calentamiento y 1.000 de 10 ms a 48 kHz estéreo por caso. CPU acumulada y RAM residente del proceso de pruebas, sensibles al entorno. El p95 mide cálculo por paquete y excluye dispositivos. Ambos bucles asignaron 0 B en el hilo medido.
+
+| Modo | p95 (ms) | CPU (ms) | RAM inicial → final (MiB) |
+| --- | ---: | ---: | ---: |
+| Convencional | 0,0838 | 78,12 | 108,62 → 108,46 |
+| Aislamiento | 0,1144 | 93,75 | 108,81 → 108,82 |
+
+Se reprodujeron las tres mezclas de rc.6B. La proyección convencional fue 83,85 % con teclado, 75,17 % con ventilador y 83,70 % con fondo variable. Con ruido solo, las variaciones de potencia convencional y con aislamiento fueron respectivamente −2,14 y −8,62 dB, −10,08 y −12,11 dB, −0,06 y −9,22 dB. La mejora con señal concurrente se limitó a 0,01–0,60 dB con aislamiento.
+
 ## Qué se intenta resolver
 
 La reducción convencional estima el fondo por banda. Un detector de actividad vocal (VAD) estima cuándo podría haber habla y una puerta usa esa decisión para controlar el nivel. Un supresor neuronal aprende a estimar la voz o una máscara frente al ruido. Un separador genera varias señales a partir de hablantes solapados. Para elegir a una persona concreta hace falta además un criterio de selección, por ejemplo una referencia autorizada. Ni la actividad por energía de 9D ni la periodicidad de 9F acreditan identidad.

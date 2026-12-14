@@ -105,7 +105,7 @@ public sealed class MicrophoneEchoReferenceTests(ITestOutputHelper output)
         Assert.Equal(actualRatio, measured.Value, 8);
 
         var render = Noise(Rate * 4 + 1024);
-        double Measure(double ratio)
+        double Measure(double ratio, int delay = 734)
         {
             var canceller = new MicrophoneEchoReference(Rate, 64);
             var capture = new float[BlockFrames];
@@ -120,7 +120,7 @@ public sealed class MicrophoneEchoReferenceTests(ITestOutputHelper output)
                 for (var i = 0; i < BlockFrames; i++)
                     capture[i] = (float)(EchoAt(render, (start + i) * actualRatio - 734, actualRatio) +
                         0.0008 * Math.Sin((start + i) * Math.Tau * 1733 / Rate));
-                canceller.Process(capture, result, new(start, start * ratio, ratio, 734));
+                canceller.Process(capture, result, new(start, start * ratio, ratio, delay));
                 if (start < Rate * 2) continue;
                 for (var i = 0; i < BlockFrames; i++)
                 {
@@ -133,8 +133,12 @@ public sealed class MicrophoneEchoReferenceTests(ITestOutputHelper output)
 
         var nominal = Measure(1);
         var aligned = Measure(measured.Value);
-        output.WriteLine(FormattableString.Invariant($"QPC +500 ppm ERLE nominal={nominal:F2} dB aligned={aligned:F2} dB"));
+        var early = Measure(measured.Value, 734 - Rate / 1000);
+        var late = Measure(measured.Value, 734 + Rate / 1000);
+        output.WriteLine(FormattableString.Invariant($"QPC +500 ppm ERLE nominal={nominal:F2} dB aligned={aligned:F2} dB delay-1ms={early:F2} dB delay+1ms={late:F2} dB"));
         Assert.True(aligned > 35 && aligned > nominal + 20);
+        // A causal filter can add missing delay, but cannot recover future samples.
+        Assert.True(early > 30 && early > late + 20);
     }
 
     [Fact]
