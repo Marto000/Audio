@@ -358,44 +358,50 @@
             </StackPanel>
             </ScrollViewer>
         </DockPanel>
-        <DockPanel Visibility="{Binding Compact, Converter={StaticResource BooleanVisibility}}" Margin="12">
-            <DockPanel DockPanel.Dock="Top">
-                <Button DockPanel.Dock="Right" Content="{Binding FullLabel}" Command="{Binding FullMode}" />
-                <TextBlock Text="{Binding CompactLabel}" Style="{StaticResource SectionTitleStyle}" />
-            </DockPanel>
-            <ContentControl DockPanel.Dock="Top" Content="{Binding Duplication}" ContentTemplate="{StaticResource DuplicationActivity}"
-                            Visibility="{Binding ShowDuplicationActivity, Converter={StaticResource BooleanVisibility}}" />
-            <Button DockPanel.Dock="Top" Content="{Binding Microphone.StopLabel}" Command="{Binding Microphone.Stop}"
-                    Visibility="{Binding Microphone.ShowActivity, Converter={StaticResource BooleanVisibility}}" />
-            <TextBlock DockPanel.Dock="Top" Text="{Binding AudioDevices.FavoritesEmpty}" Style="{StaticResource OptionalText}" />
-            <TextBlock DockPanel.Dock="Top" Text="{Binding AudioDevices.Defaults.Result}" Style="{StaticResource OptionalText}" />
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <ItemsControl ItemsSource="{Binding AudioDevices.Favorites}" RequestBringIntoView="KeepPointerPosition">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Border Style="{StaticResource CardStyle}">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" ToolTip="{Binding Details.Name}" />
-                                    <DockPanel>
-                                        <Button DockPanel.Dock="Right" Command="{Binding ToggleMute}" Content="{Binding MuteLabel}"
-                                                IsEnabled="{Binding CanMute}" AutomationProperties.Name="{Binding MuteAccessName}" />
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding VolumeLabel}" VerticalAlignment="Center" Margin="6,0" />
-                                        <Slider Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" SmallChange="1" LargeChange="5"
-                                                local:VolumeWheel.Enabled="True" IsEnabled="{Binding CanVolume}" AutomationProperties.Name="{Binding VolumeAccessName}"
-                                                Value="{Binding SliderValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                    </DockPanel>
-                                    <Button Content="{Binding DataContext.AudioDevices.Defaults.QuickOutputLabel, RelativeSource={RelativeSource AncestorType=Window}}"
-                                            Visibility="{Binding CanShowQuickOutput, Converter={StaticResource BooleanVisibility}}"
-                                            IsEnabled="{Binding DataContext.AudioDevices.Defaults.CanChange, RelativeSource={RelativeSource AncestorType=Window}}"
-                                            Command="{Binding MakeMainOutput}" HorizontalAlignment="Left" />
-                                    <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}" AutomationProperties.LiveSetting="Polite" />
-                                </StackPanel>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
-        </DockPanel>
+        <ContentControl Content="{Binding}" Visibility="{Binding Compact, Converter={StaticResource BooleanVisibility}}">
+            <ContentControl.ContentTemplate>
+                <DataTemplate>
+                    <DockPanel Margin="12">
+                        <DockPanel DockPanel.Dock="Top">
+                            <Button DockPanel.Dock="Right" Content="{Binding FullLabel}" Command="{Binding FullMode}" />
+                            <TextBlock Text="{Binding CompactLabel}" Style="{StaticResource SectionTitleStyle}" />
+                        </DockPanel>
+                        <ContentControl DockPanel.Dock="Top" Content="{Binding Duplication}" ContentTemplate="{StaticResource DuplicationActivity}"
+                                        Visibility="{Binding ShowDuplicationActivity, Converter={StaticResource BooleanVisibility}}" />
+                        <Button DockPanel.Dock="Top" Content="{Binding Microphone.StopLabel}" Command="{Binding Microphone.Stop}"
+                                Visibility="{Binding Microphone.ShowActivity, Converter={StaticResource BooleanVisibility}}" />
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding AudioDevices.FavoritesEmpty}" Style="{StaticResource OptionalText}" />
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding AudioDevices.Defaults.Result}" Style="{StaticResource OptionalText}" />
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding AudioDevices.Favorites}" RequestBringIntoView="KeepPointerPosition">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource CardStyle}">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" ToolTip="{Binding Details.Name}" />
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" Command="{Binding ToggleMute}" Content="{Binding MuteLabel}"
+                                                            IsEnabled="{Binding CanMute}" AutomationProperties.Name="{Binding MuteAccessName}" />
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding VolumeLabel}" VerticalAlignment="Center" Margin="6,0" />
+                                                    <Slider Minimum="0" Maximum="100" IsSnapToTickEnabled="True" TickFrequency="1" SmallChange="1" LargeChange="5"
+                                                            local:VolumeWheel.Enabled="True" IsEnabled="{Binding CanVolume}" AutomationProperties.Name="{Binding VolumeAccessName}"
+                                                            Value="{Binding SliderValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                </DockPanel>
+                                                <Button Content="{Binding DataContext.AudioDevices.Defaults.QuickOutputLabel, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        Visibility="{Binding CanShowQuickOutput, Converter={StaticResource BooleanVisibility}}"
+                                                        IsEnabled="{Binding DataContext.AudioDevices.Defaults.CanChange, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        Command="{Binding MakeMainOutput}" HorizontalAlignment="Left" />
+                                                <TextBlock Text="{Binding Error}" Style="{StaticResource OptionalText}" AutomationProperties.LiveSetting="Polite" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </DataTemplate>
+            </ContentControl.ContentTemplate>
+        </ContentControl>
         <DockPanel Visibility="{Binding NormalContent, Converter={StaticResource BooleanVisibility}}">
             <Border DockPanel.Dock="Left" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
                     BorderThickness="0,0,1,0">
@@ -457,23 +463,29 @@
                         </WrapPanel>
                         <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,8,0,20"
                                    Visibility="{Binding ShowDescription, Converter={StaticResource BooleanVisibility}}" Foreground="{DynamicResource MutedBrush}" />
-                        <Border Style="{StaticResource CardStyle}" Visibility="{Binding ValidationBuild, Converter={StaticResource BooleanVisibility}}">
-                            <StackPanel>
-                                <TextBlock Text="{Binding ValidationTitle}" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
-                                <TextBlock Text="{Binding ValidationStatus}" TextWrapping="Wrap" Margin="0,4" />
-                                <Expander Header="{Binding ValidationHelp}" Foreground="{DynamicResource TextBrush}">
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding ValidationGuide}" TextWrapping="Wrap" Margin="0,6" />
-                                        <WrapPanel>
-                                            <Button Content="{Binding ProfessionalLabel}" Command="{Binding UseProfessional}" />
-                                            <Button Content="{Binding MixerLabel}" Command="{Binding OpenMixer}" />
-                                            <Button Content="{Binding DuplicationLabel}" Command="{Binding OpenDuplication}" IsEnabled="{Binding Duplication.ValidationEnabled}" />
-                                            <Button Content="{Binding MicrophoneLabel}" Command="{Binding OpenMicrophone}" IsEnabled="{Binding Microphone.ValidationEnabled}" />
-                                        </WrapPanel>
-                                    </StackPanel>
-                                </Expander>
-                            </StackPanel>
-                        </Border>
+                        <ContentControl Content="{Binding}" Visibility="{Binding ValidationBuild, Converter={StaticResource BooleanVisibility}}">
+                            <ContentControl.ContentTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource CardStyle}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding ValidationTitle}" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
+                                            <TextBlock Text="{Binding ValidationStatus}" TextWrapping="Wrap" Margin="0,4" />
+                                            <Expander Header="{Binding ValidationHelp}" Foreground="{DynamicResource TextBrush}">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding ValidationGuide}" TextWrapping="Wrap" Margin="0,6" />
+                                                    <WrapPanel>
+                                                        <Button Content="{Binding ProfessionalLabel}" Command="{Binding UseProfessional}" />
+                                                        <Button Content="{Binding MixerLabel}" Command="{Binding OpenMixer}" />
+                                                        <Button Content="{Binding DuplicationLabel}" Command="{Binding OpenDuplication}" IsEnabled="{Binding Duplication.ValidationEnabled}" />
+                                                        <Button Content="{Binding MicrophoneLabel}" Command="{Binding OpenMicrophone}" IsEnabled="{Binding Microphone.ValidationEnabled}" />
+                                                    </WrapPanel>
+                                                </StackPanel>
+                                            </Expander>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ContentControl.ContentTemplate>
+                        </ContentControl>
                         <ContentControl Visibility="{Binding ShowHome, Converter={StaticResource BooleanVisibility}}">
                             <local:DevicesView DataContext="{Binding AudioDevices}" />
                         </ContentControl>

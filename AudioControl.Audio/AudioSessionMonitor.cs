@@ -163,6 +163,7 @@ public sealed class AudioSessionMonitor : IAudioSessionMonitor, IAudioSessionCon
 
             var inventory = new AudioSessionInventory([]);
             var peaks = NoPeaks;
+            var sample = new Dictionary<AudioSessionKey, int>();
             var measuring = false;
             Refresh();
             while (!token.IsCancellationRequested)
@@ -225,12 +226,15 @@ public sealed class AudioSessionMonitor : IAudioSessionMonitor, IAudioSessionCon
                 if (Interlocked.Exchange(ref meterDue, 0) != 0 && enabled && inventory.Sessions.Count != 0 &&
                     Volatile.Read(ref meterEnabled) != 0)
                 {
-                    var sample = source?.ReadPeaks() ?? NoPeaks;
+                    sample.Clear();
+                    source?.ReadPeaks(sample);
                     // Schedule from the end of the read, so a delayed write cannot cause a burst of meter updates.
                     timer.Change(MeterInterval, Timeout.InfiniteTimeSpan);
                     if (Volatile.Read(ref meterEnabled) != 0 && !SamePeaks(peaks, sample))
                     {
+                        // Published dictionaries belong to readers and must never be refilled.
                         peaks = sample;
+                        sample = new(sample.Count);
                         publish = true;
                     }
                 }
@@ -287,8 +291,15 @@ public sealed class AudioSessionMonitor : IAudioSessionMonitor, IAudioSessionCon
     private void Signal() => signals.Writer.TryWrite(0);
 
     private static bool SamePeaks(IReadOnlyDictionary<AudioSessionKey, int> first,
-        IReadOnlyDictionary<AudioSessionKey, int> second) =>
-        first.Count == second.Count && second.All(pair => first.TryGetValue(pair.Key, out var value) && value == pair.Value);
+        Dictionary<AudioSessionKey, int> second)
+    {
+        if (first.Count != second.Count)
+            return false;
+        foreach (var (key, peak) in second)
+            if (!first.TryGetValue(key, out var previous) || previous != peak)
+                return false;
+        return true;
+    }
 
     [DllImport("ole32.dll", ExactSpelling = true)]
     private static extern int CoInitializeEx(nint reserved, uint flags);
@@ -300,6 +311,6 @@ public sealed class AudioSessionMonitor : IAudioSessionMonitor, IAudioSessionCon
 internal interface IAudioSessionSource : IDisposable
 {
     AudioSessionInventory Read(IReadOnlyList<AudioSessionEndpoint> endpoints, bool forceEnumeration);
-    IReadOnlyDictionary<AudioSessionKey, int> ReadPeaks();
+    void ReadPeaks(Dictionary<AudioSessionKey, int> peaks);
     ISessionVolume? Resolve(AudioSessionTarget target) => null;
 }

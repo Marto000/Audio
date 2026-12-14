@@ -69,13 +69,10 @@ internal sealed class WindowsAudioSessionSource(IAudioProcessResolver resolver, 
         finally { Release(device); }
     }
 
-    public IReadOnlyDictionary<AudioSessionKey, int> ReadPeaks()
+    public void ReadPeaks(Dictionary<AudioSessionKey, int> peaks)
     {
-        var peaks = new Dictionary<AudioSessionKey, int>();
         foreach (var watch in endpoints.Values)
             watch.ReadPeaks(peaks);
-
-        return peaks;
     }
 
     public void Dispose()

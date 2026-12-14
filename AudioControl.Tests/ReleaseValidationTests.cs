@@ -35,8 +35,9 @@ public sealed partial class AudioEndpointViewModelTests
             try
             {
                 var root = Assert.IsType<Grid>(window.Content);
-                var panels = root.Children.OfType<DockPanel>().ToArray();
+                var panels = root.Children.Cast<UIElement>().ToArray();
                 Assert.Equal(3, panels.Length);
+                var compactHost = Assert.IsType<ContentControl>(panels[1]);
                 var compact = format == WindowFormat.Compact;
                 var ultra = format == WindowFormat.Ultra;
                 (format switch
@@ -63,6 +64,7 @@ public sealed partial class AudioEndpointViewModelTests
                     Assert.Equal(theme == shell.UseDark ? 20 : 244, Assert.IsType<SolidColorBrush>(window.Background).Color.R);
                     var panel = Assert.Single(panels, p => p.Visibility == Visibility.Visible);
                     Assert.Same(panels[ultra ? 0 : compact ? 1 : 2], panel);
+                    Assert.Equal(compact, VisualTreeHelper.GetChildrenCount(compactHost) > 0);
                     var buttons = VisibleButtons(panel).ToArray();
                     var required = ultra || compact ? new[] { shell.FullMode } :
                         new[] { shell.OpenHome, shell.OpenProfiles, shell.OpenMixer, shell.OpenSettings, shell.UltraMode };

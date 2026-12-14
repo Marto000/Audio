@@ -420,7 +420,6 @@ Estado técnico {7} · 0x{8:X8}</value></data>
   <data name="ShellLimitLabel" xml:space="preserve"><value>Volumen máximo (%)</value></data>
   <data name="ShellPolicyHint" xml:space="preserve"><value>Solo afecta a las acciones de AudioControl. Con el bloqueo, los perfiles y atajos omiten dispositivos que requieren ajustar el volumen. El silencio manual sigue disponible. El límite no proporciona protección auditiva.</value></data>
   <data name="ShellWheelHint" xml:space="preserve"><value>Ctrl + rueda sobre el control para ajustar el volumen</value></data>
-  <data name="ShellFormatLabel" xml:space="preserve"><value>Formato de ventana</value></data>
   <data name="ShellClearLabel" xml:space="preserve"><value>Borrar búsqueda</value></data>
   <data name="ShellAudioLabel" xml:space="preserve"><value>Control de volumen</value></data>
   <data name="SpanishName" xml:space="preserve"><value>Español</value></data>
@@ -441,7 +440,6 @@ Estado técnico {7} · 0x{8:X8}</value></data>
   <data name="DiagnosticsUnknown" xml:space="preserve"><value>Formato de mezcla</value></data>
   <data name="DiagnosticsBuffer" xml:space="preserve"><value>Búfer del flujo</value></data>
   <data name="DiagnosticsErrors" xml:space="preserve"><value>Errores</value></data>
-  <data name="DiagnosticsState" xml:space="preserve"><value>Estado</value></data>
   <data name="DiagnosticsPeak" xml:space="preserve"><value>Pico medido</value></data>
   <data name="DiagnosticsSessions" xml:space="preserve"><value>Sesiones</value></data>
   <data name="MainDevices" xml:space="preserve"><value>Dispositivos predeterminados</value></data>

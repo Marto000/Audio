@@ -90,7 +90,7 @@ public sealed class VolumePathTests(ITestOutputHelper output)
         public ISessionVolume? Resolve(AudioSessionTarget target) => session.ControlTarget == target ? this : null;
         public AudioSessionInventory Read(IReadOnlyList<AudioSessionEndpoint> endpoints, bool forceEnumeration) =>
             new([session with { VolumePercent = Percent }]);
-        public IReadOnlyDictionary<AudioSessionKey, int> ReadPeaks() => new Dictionary<AudioSessionKey, int>();
+        public void ReadPeaks(Dictionary<AudioSessionKey, int> peaks) { }
         public void Dispose() { }
     }
 }

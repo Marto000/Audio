@@ -1,5 +1,26 @@
 # Rendimiento de AudioControl · 9G y 10
 
+## rc.7 · Windows 11 x64 · 14 de diciembre de 2026
+
+Comparativa con 55d0d0c mediante `scripts/medir-escritorio.ps1 -Repeticiones 2`. Media de dos ejecuciones instrumentadas por versión, diez sesiones, 16 procesadores lógicos, ventanas de cinco segundos. El arranque incluye el primer renderizado. Las diferencias pequeñas pueden deberse a variación entre ejecuciones.
+
+| Medida | Base | rc.7 |
+| --- | ---: | ---: |
+| Arranque, primera / segunda ejecución (ms) | 2.023,1 / 1.060,7 | 2.006,5 / 941,2 |
+| Inicio, CPU (ms) | 335,94 | 335,94 |
+| Inicio, asignaciones (bytes) | 269.880 | 212.720 |
+| Mezclador, CPU (ms) | 148,44 | 140,62 |
+| Mezclador, asignaciones (bytes) | 716.836 | 674.648 |
+| Mezclador, RAM residente (MiB) | 192,71 | 191,48 |
+| Oculta, memoria privada (MiB) | 154,50 | 151,60 |
+| Oculta, RAM residente (MiB) | 183,61 | 183,87 |
+| ZIP comercial (bytes), rc.6B → rc.7 | 60.554.106 | 60.367.941 |
+| ZIP validación (bytes), rc.6B → rc.7 | 60.659.940 | 60.473.645 |
+
+Los medidores reutilizan el diccionario de trabajo hasta publicar una lectura distinta. Cada instantánea publicada conserva sus valores. El formato compacto y la guía de validación se cargan al mostrarse. Minimizada y oculta, ambas versiones registraron 0 ms de CPU, 936 bytes asignados y cero bytes de lectura y escritura por ventana. Las pruebas simuladas cubren la pausa del medidor, la retirada de suscripciones y la liberación de la fuente al cerrar. No se acredita estabilidad prolongada.
+
+La comparación de ZIP usa los archivos previos disponibles. Se aumentó la compresión con el SDK existente, sin recortar el runtime. Se conservan NAudio.Wasapi y su dependencia NAudio.Core 2.2.1 para Core Audio. El SDK de pruebas y xUnit siguen fuera de la distribución.
+
 ## Consolidación rc.4 · 14 de diciembre de 2026
 
 Prueba `VolumePathTests` aislada en Release. Cuarenta cambios consecutivos del Slider WPF de 30 a 69, separados por Task.Delay(10), con planificación real de Windows. Se cronometra desde SetCurrentValue hasta la llamada de escritura al puerto simulado. Incluye enlace, modelo de vista, temporizador, grupo de hilos con bloqueo y comprobaciones del controlador de endpoint o cola y trabajador de AudioSessionMonitor con SessionVolumeOperation. Sustituye el dispositivo y la sesión COM. Se omiten el evento físico, la activación COM real, el controlador y la reproducción. Se verifica el último valor y la escritura fuera del hilo de interfaz.

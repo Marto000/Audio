@@ -291,7 +291,7 @@ public sealed class AudioSessionControlTests
                     .Select(item => item.Snapshot()).ToArray());
             }
 
-            public IReadOnlyDictionary<AudioSessionKey, int> ReadPeaks() => new Dictionary<AudioSessionKey, int>();
+            public void ReadPeaks(Dictionary<AudioSessionKey, int> peaks) { }
             public void Dispose() => fixture.Disposals++;
         }
     }

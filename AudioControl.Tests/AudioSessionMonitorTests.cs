@@ -55,6 +55,10 @@ public sealed class AudioSessionMonitorTests
         var enabled = await Next(updates);
         Assert.Equal(33, Assert.Single(enabled.Peaks).Value);
         Assert.Same(initial.Inventory, enabled.Inventory);
+        source.Peak = 71;
+        var changed = await Next(updates);
+        Assert.Equal(71, Assert.Single(changed.Peaks).Value);
+        Assert.Equal(33, Assert.Single(enabled.Peaks).Value);
         Assert.Equal(1, source.Enumerations);
 
         monitor.SetMeteringEnabled(false);
@@ -175,10 +179,12 @@ public sealed class AudioSessionMonitorTests
             return new(Sessions.Where(session => endpoints.Any(endpoint => endpoint.Id == session.Key.EndpointId)).ToArray(), HasErrors);
         }
 
-        public IReadOnlyDictionary<AudioSessionKey, int> ReadPeaks()
+        public volatile int Peak = 33;
+
+        public void ReadPeaks(Dictionary<AudioSessionKey, int> peaks)
         {
             Interlocked.Increment(ref meterReads);
-            return new Dictionary<AudioSessionKey, int> { [new("a", "first")] = 33 };
+            peaks.Add(new("a", "first"), Peak);
         }
 
         public void Dispose()

@@ -420,7 +420,6 @@ Technical status {7} · 0x{8:X8}</value></data>
   <data name="ShellLimitLabel" xml:space="preserve"><value>Maximum volume (%)</value></data>
   <data name="ShellPolicyHint" xml:space="preserve"><value>Only affects AudioControl actions. When locked, profiles and shortcuts skip devices that require setting a level. Manual mute stays available. This limit does not provide hearing protection.</value></data>
   <data name="ShellWheelHint" xml:space="preserve"><value>Ctrl + scroll over a slider to adjust volume</value></data>
-  <data name="ShellFormatLabel" xml:space="preserve"><value>Window format</value></data>
   <data name="ShellClearLabel" xml:space="preserve"><value>Clear search</value></data>
   <data name="ShellAudioLabel" xml:space="preserve"><value>Volume control</value></data>
   <data name="SpanishName" xml:space="preserve"><value>Español</value></data>
@@ -441,7 +440,6 @@ Technical status {7} · 0x{8:X8}</value></data>
   <data name="DiagnosticsUnknown" xml:space="preserve"><value>Mix format</value></data>
   <data name="DiagnosticsBuffer" xml:space="preserve"><value>Stream buffer</value></data>
   <data name="DiagnosticsErrors" xml:space="preserve"><value>Errors</value></data>
-  <data name="DiagnosticsState" xml:space="preserve"><value>State</value></data>
   <data name="DiagnosticsPeak" xml:space="preserve"><value>Measured peak</value></data>
   <data name="DiagnosticsSessions" xml:space="preserve"><value>Sessions</value></data>
   <data name="MainDevices" xml:space="preserve"><value>Default devices</value></data>

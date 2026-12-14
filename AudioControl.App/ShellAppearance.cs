@@ -75,7 +75,6 @@ internal sealed partial class ShellViewModel
     public string LimitLabel => Translate("ShellLimitLabel");
     public string PolicyHint => Translate("ShellPolicyHint");
     public string WheelHint => Translate("ShellWheelHint");
-    public string FormatLabel => Translate("ShellFormatLabel");
     public string ClearLabel => Translate("ShellClearLabel");
     public string AudioLabel => Translate("ShellAudioLabel");
 

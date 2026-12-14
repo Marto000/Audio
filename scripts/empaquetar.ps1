@@ -170,35 +170,13 @@ try {
         }
     }
 
-    [string[]]$paths = Get-ChildItem -LiteralPath $payload -Recurse -File | ForEach-Object {
-        $_.FullName.Substring($payload.Length + 1).Replace('\', '/')
-    }
-    [Array]::Sort($paths, [StringComparer]::Ordinal)
-    $lines = foreach ($name in $paths) {
-        "$( (Get-FileHash -LiteralPath (Join-Path $payload $name)).Hash )  $name"
-    }
-    [IO.File]::WriteAllText((Join-Path $payload 'MANIFEST.sha256'), ($lines -join "`n") + "`n")
-
     $label = if ($Candidata) { "$version-$Candidata" } elseif ($Bloque) { "$version-$Bloque" } else { $version }
     if ($ValidacionExperimental) { $label += '-validation' }
     $zipName = "AudioControl-$label-win-x64.zip"
     $temporaryZip = Join-Path $work $zipName
-    $archive = [IO.Compression.ZipFile]::Open($temporaryZip, [IO.Compression.ZipArchiveMode]::Create)
-    try {
-        foreach ($name in @('MANIFEST.sha256') + $paths) {
-            $entry = $archive.CreateEntry($name, [IO.Compression.CompressionLevel]::Optimal)
-            $entry.LastWriteTime = [DateTimeOffset]::new(2000, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
-            $entry.ExternalAttributes = 0
-            $inputFile = [IO.File]::OpenRead((Join-Path $payload $name))
-            try {
-                $entryStream = $entry.Open()
-                try { $inputFile.CopyTo($entryStream) }
-                finally { $entryStream.Dispose() }
-            }
-            finally { $inputFile.Dispose() }
-        }
-    }
-    finally { $archive.Dispose() }
+    # El SDK fijado ofrece SmallestSize sin cambiar el formato ZIP ni el instalador.
+    & dotnet run --file scripts/CrearPaquete.cs -c Release -- $payload $temporaryZip
+    if ($LASTEXITCODE) { throw "Fallo al crear el ZIP." }
 
     $extracted = Join-Path $work 'verified'
     [IO.Compression.ZipFile]::ExtractToDirectory($temporaryZip, $extracted)
