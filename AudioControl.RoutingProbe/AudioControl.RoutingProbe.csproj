@@ -5,6 +5,12 @@
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(ValidationDistribution)' == 'true'">
+    <DefineConstants>$(DefineConstants);AUDIOCONTROL_VALIDATION</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(ValidationDistribution)' == 'true'">
+    <Compile Remove="VirtualMicrophoneProbe.cs;VirtualPairInventory.cs;ProbeOutput.cs" />
+  </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="AudioControl.Tests" />
     <ProjectReference Include="../AudioControl.Audio/AudioControl.Audio.csproj" />

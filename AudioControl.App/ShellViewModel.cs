@@ -60,6 +60,8 @@ internal sealed partial class ShellViewModel : INotifyPropertyChanged
         {
             if (args.PropertyName is nameof(Microphone.ShowActivity) or nameof(Microphone.ValidationEnabled))
                 PropertyChanged?.Invoke(this, new(nameof(ShowAdvancedTools)));
+            if (args.PropertyName == nameof(Duplication.ValidationEnabled))
+                PropertyChanged?.Invoke(this, new(nameof(ValidationStatus)));
             if (args.PropertyName == nameof(Duplication.IsActive))
                 PropertyChanged?.Invoke(this, new(nameof(ShowDuplicationActivity)));
         }
@@ -167,6 +169,14 @@ internal sealed partial class ShellViewModel : INotifyPropertyChanged
     public string StartupStatus => Translate(startupFailed || startupEnabled is null ? "StartupError" :
         startupEnabled.Value ? "StartupOn" : "StartupOff");
     public ICommand OpenMicrophone { get; }
+    public bool ValidationBuild => App.ValidationDistribution;
+    public string ValidationHelp => Translate("ValidationHelp");
+    public string ValidationTitle => Translate("ValidationTitle");
+    public string ValidationGuide => Translate("ValidationGuide");
+    public string ValidationStatus => string.Format(Translate("ValidationStatus"),
+        Translate(Mixer.RoutingEnabled ? "ValidationOn" : "ValidationOff"),
+        Translate(Duplication.ValidationEnabled ? "ValidationOn" : "ValidationOff"),
+        Translate(Microphone.ValidationEnabled ? "ValidationOn" : "ValidationOff"));
     public bool ShowExperimentalTools => !App.PublicDistribution;
     public bool ShowMicrophone => !Searching && ShowExperimentalTools && currentScreen == Screen.Microphone;
     public string MicrophoneLabel => Translate("MicrophoneSection");
@@ -286,6 +296,9 @@ internal sealed partial class ShellViewModel : INotifyPropertyChanged
 
     private bool Save(UserPreferences change)
     {
+        if (resetCommitted)
+            return false; // In particular, do not persist the old placement during Closing.
+
         try
         {
             store.Save(change);

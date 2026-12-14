@@ -72,6 +72,7 @@ internal sealed class MixerRoutingRow : INotifyPropertyChanged
     public ICommand Apply => apply;
     public string InspectLabel => translate("RoutingInspect");
     public string ApplyLabel => translate("RoutingApply");
+    public string RouteWarning => translate("ValidationRouting");
     public string OutputLabel => translate("RoutingOutput");
     public bool ShowInspect => identity is not null;
     public bool ShowTrial => routing.TrialEnabled && identity is not null && result?.CanWrite == true;

@@ -65,6 +65,10 @@ Confirm-Package $PSScriptRoot
 Write-Host 'Integridad del paquete verificada.'
 if (!$Instalar) { return }
 
+if (!$PSBoundParameters.ContainsKey('RaizInstalacion') -and
+    (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'app/AudioControl.RoutingProbe.exe'))) {
+    $RaizInstalacion = Join-Path $RaizInstalacion 'AudioControl.Validation'
+}
 $parent = [IO.Path]::GetFullPath($RaizInstalacion)
 for ($ancestor = [IO.DirectoryInfo]::new($parent); $ancestor; $ancestor = $ancestor.Parent) {
     if (Test-Path -LiteralPath $ancestor.FullName) {

@@ -450,4 +450,22 @@ Technical status {7} · 0x{8:X8}</value></data>
   <data name="ShellRecovery" xml:space="preserve"><value>Click the AudioControl tray icon or open its menu and choose Show. If hidden, expand the notification area.</value></data>
   <data name="ShellOutput" xml:space="preserve"><value>Output</value></data>
   <data name="ShellInput" xml:space="preserve"><value>Input</value></data>
+  <data name="FactoryLabel" xml:space="preserve"><value>Restore factory settings</value></data>
+  <data name="FactoryHint" xml:space="preserve"><value>This clears language, theme, mode, window, card, volume lock and limit preferences and this session’s experimental settings. Startup for this copy will be removed. AudioControl will stop duplication and capture on exit. Windows audio and routes will be preserved.</value></data>
+  <data name="FactoryDelete" xml:space="preserve"><value>Also delete my profiles, their shortcuts and saved effects</value></data>
+  <data name="FactoryErase" xml:space="preserve"><value>All profiles, including shortcuts and effects, will be permanently deleted.</value></data>
+  <data name="FactoryKeep" xml:space="preserve"><value>All profiles, shortcuts and saved effects will be kept.</value></data>
+  <data name="FactoryConfirm" xml:space="preserve"><value>Reset and close AudioControl? Reopen it to use the default settings.</value></data>
+  <data name="FactoryBusy" xml:space="preserve"><value>Wait for the current audio operation to finish and try again.</value></data>
+  <data name="FactoryUnreadable" xml:space="preserve"><value>Could not read preferences. The original file was kept to protect your profiles.</value></data>
+  <data name="FactoryFailed" xml:space="preserve"><value>Reset failed. Check permissions and startup settings. Your preferences were kept.</value></data>
+  <data name="FactoryStartupRecovery" xml:space="preserve"><value>Preferences were preserved, but startup could not be restored. Check Window and desktop.</value></data>
+  <data name="ValidationTitle" xml:space="preserve"><value>Experimental validation</value></data>
+  <data name="ValidationHelp" xml:space="preserve"><value>How to test the tools</value></data>
+  <data name="ValidationGuide" xml:space="preserve"><value>Launch this edition with --validate-experimental to enable testing. In Professional, inspect routing in Mixer, then choose a device or app in Duplication and set up to four copies at low volume. In Microphone, start local capture manually and compare the meters before and after effects. Developer adds diagnostics. Availability depends on the system and application.</value></data>
+  <data name="ValidationStatus" xml:space="preserve"><value>Routing ({0})   ·   Duplication ({1})   ·   Microphone ({2})</value></data>
+  <data name="ValidationOn" xml:space="preserve"><value>enabled for testing</value></data>
+  <data name="ValidationOff" xml:space="preserve"><value>off</value></data>
+  <data name="ValidationRouting" xml:space="preserve"><value>Apply changes this app’s output preference in Windows. Note the original route so you can restore it.</value></data>
+  <data name="ValidationLow" xml:space="preserve"><value>Start at low levels and check the destinations before starting duplication.</value></data>
 </root>

@@ -1,0 +1,31 @@
+AudioControl · Validación experimental local · Windows 11 x64
+
+Candidata sin firma. Verifica el SHA-256 de confianza, extrae el ZIP completo
+y ejecuta .\Instalar.ps1 desde esa carpeta para comprobar el manifiesto.
+Cierra otras copias. Para iniciar las pruebas en PowerShell usa
+
+.\app\AudioControl.App.exe --validate-experimental
+
+Sin argumentos los experimentos están desactivados. Para habilitar solo uno usa
+--validate-routing, --validate-duplication o --validate-microphone.
+--disable-routing, --disable-duplication y --disable-microphone tienen prioridad.
+No se inicia la captura automáticamente. Selecciona Profesional en Preferencias
+para ver controles avanzados o Desarrollador para ver diagnósticos.
+
+Usa niveles bajos y evita bucles. La duplicación incluye el árbol de procesos
+cuando el origen es una aplicación. Una ruta aplicada puede persistir en Windows.
+Anota la ruta anterior y restáurala después. Solo se admiten sistemas y aplicaciones
+acreditados para la escritura. El micrófono es local, sin grabación ni escucha.
+Detén las pruebas antes de salir. No instales controladores ni eleves permisos.
+
+Instalación opcional con .\Instalar.ps1 -Instalar. El destino predeterminado es
+%LOCALAPPDATA%\Programs\AudioControl.Validation\AudioControl. Al actualizar se
+conserva una copia anterior. Cierra la aplicación antes de actualizar o retirar
+la carpeta verificada. Los datos se guardan en %LOCALAPPDATA%\AudioControl.Validation.
+No distribuyas esta edición. Las licencias y avisos están en licencias.
+
+Unsigned local validation build. Check the trusted ZIP hash, extract all files,
+verify with .\Instalar.ps1 and use the command above. Tests are off by default.
+Use low levels, avoid loops and restore Windows routes after testing. App capture
+includes child processes. Microphone capture requires manual start and stays local.
+Exit before updating or removing this copy. Do not redistribute.

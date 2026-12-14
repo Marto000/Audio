@@ -33,5 +33,23 @@ public partial class MainWindow : Window
             current.Navigated += ResetPageScroll;
     }
 
+    private void ConfirmReset(object sender, RoutedEventArgs args)
+    {
+        if (DataContext is ShellViewModel shell && sender is System.Windows.Controls.Button button &&
+            shell.TryFactoryReset(button.CommandParameter is true, message =>
+                MessageBox.Show(this, message, shell.FactoryLabel, MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes))
+            Close();
+    }
+
+    private void KeepPointerPosition(object sender, RequestBringIntoViewEventArgs args)
+    {
+        // WPF can request the entire control on mouse focus, even for an already clickable edge.
+        // Leave keyboard navigation and explicit accessibility requests alone.
+        if (System.Windows.Input.Mouse.LeftButton == System.Windows.Input.MouseButtonState.Pressed &&
+            args.TargetObject is FrameworkElement { IsMouseOver: true, IsKeyboardFocusWithin: true })
+            args.Handled = true;
+    }
+
     private void ResetPageScroll() => PageScroll.ScrollToTop();
 }

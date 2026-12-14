@@ -27,6 +27,15 @@ public sealed class AudioDeviceMonitor : IAudioDeviceMonitor
         this.report = report;
     }
 
+    private Timer? levelRefresh;
+
+    // Own callbacks are filtered by context. Reconcile once after a burst of local readbacks.
+    internal void RefreshAfterLevelChange()
+    {
+        try { Volatile.Read(ref levelRefresh)?.Change(100, Timeout.Infinite); }
+        catch (ObjectDisposedException) { } // The observer has stopped.
+    }
+
     public void Refresh() => requests.Writer.TryWrite(true);
 
     public async IAsyncEnumerable<AudioDeviceSnapshot> WatchAsync(
@@ -59,6 +68,8 @@ public sealed class AudioDeviceMonitor : IAudioDeviceMonitor
         IAudioDeviceSource? source = null;
         Exception? unexpected = null;
         using var timer = new Timer(_ => Refresh());
+        using var levels = new Timer(_ => Refresh());
+        Volatile.Write(ref levelRefresh, levels);
         try
         {
             Refresh();
@@ -93,6 +104,7 @@ public sealed class AudioDeviceMonitor : IAudioDeviceMonitor
         catch (Exception error) { unexpected = error; }
         finally
         {
+            Volatile.Write(ref levelRefresh, null);
             try { source?.Dispose(); }
             finally { results.TryComplete(unexpected); }
         }

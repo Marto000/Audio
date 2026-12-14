@@ -197,7 +197,9 @@ public sealed partial class AudioEndpointViewModelTests
             await dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
             Assert.True(button.IsEnabled);
             button.Command.Execute(null);
-            Assert.False(button.IsEnabled);
+            Assert.True(button.IsEnabled);
+            button.Command.Execute(null); // The pending operation guards against reentry without moving focus.
+            Assert.Single(control.MuteRequests);
             row.Update(device with { DefaultRoles = AudioDeviceRoles.None }, Details);
             complete.SetResult();
             await row.FlushAsync();

@@ -34,10 +34,10 @@
                     <TextBlock Text="{Binding Mute}" />
                 </WrapPanel>
                 <Slider local:VolumeWheel.Enabled="True" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
-                        SmallChange="1" LargeChange="5" IsMoveToPointEnabled="True"
+                        SmallChange="1" LargeChange="5"
                         IsEnabled="{Binding CanVolume}" Value="{Binding SliderValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                         AutomationProperties.Name="{Binding VolumeAccessName}" AutomationProperties.HelpText="{Binding Volume}"
-                        PreviewMouseLeftButtonDown="ChooseMixedVolume" Margin="0,10,0,12"
+                        Margin="0,10,0,12"
                         Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource BorderBrush}">
                     <Slider.Template>
                         <ControlTemplate TargetType="Slider">
@@ -76,7 +76,7 @@
                     <Button Command="{Binding ResetVolume}" Content="{Binding ResetLabel}" Margin="0,0,0,4"
                             AutomationProperties.Name="{Binding ResetAccessName}" />
                 </WrapPanel>
-                <TextBlock Text="{Binding Pending}" Style="{StaticResource MixerNotice}" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock Text="{Binding Pending}" MinHeight="20" Foreground="{DynamicResource MutedBrush}" />
                 <TextBlock Text="{Binding Error}" Style="{StaticResource MixerNotice}" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
         </DataTemplate>
@@ -107,6 +107,8 @@
                     <Button Command="{Binding Apply}" Content="{Binding ApplyLabel}" Margin="0,0,0,4"
                             Visibility="{Binding ShowTrial, Converter={StaticResource MeterVisibility}}" />
                 </WrapPanel>
+                <TextBlock Text="{Binding RouteWarning}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
+                           Visibility="{Binding ShowTrial, Converter={StaticResource MeterVisibility}}" />
                 <TextBlock Text="{Binding Configured}" Style="{StaticResource MixerNotice}" />
                 <TextBlock Text="{Binding Effective}" Style="{StaticResource MixerNotice}" />
                 <TextBlock Text="{Binding Status}" Style="{StaticResource MixerNotice}" AutomationProperties.LiveSetting="Polite" />

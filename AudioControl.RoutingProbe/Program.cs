@@ -6,6 +6,10 @@ using AudioControl.RoutingProbe;
 if (args is ["--routing-ipc"] or ["--routing-ipc", "--trial"])
     return await RoutingHelper.RunAsync(args.Length == 2);
 
+#if AUDIOCONTROL_VALIDATION
+// The validation package ships only the isolated routing transport.
+return 2;
+#else
 if (args is ["--open-settings"])
 {
     try
@@ -84,3 +88,4 @@ namespace AudioControl.RoutingProbe
             launch(new ProcessStartInfo("ms-settings:apps-volume") { UseShellExecute = true });
     }
 }
+#endif

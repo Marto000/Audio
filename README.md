@@ -2,7 +2,16 @@
 
 Aplicación de escritorio propietaria para Windows 11 x64. **Inicio** permite cambiar la entrada y la salida principales, elegir dispositivos de comunicaciones y gestionar roles individuales. Conserva el control de volumen y silencio de las entradas y salidas activas compatibles. Los dispositivos inactivos están en secciones desplegables. El modo Desarrollador muestra los identificadores de Windows.
 
-## Candidata local 1.0.0-rc.3 · bloque 9G
+## Candidata local 1.0.0-rc.4 · consolidación
+
+Extrae cada ZIP de `artifacts/distribution` en una carpeta distinta. Cierra la otra copia. En PowerShell, desde la raíz de la carpeta extraída, inicia la edición elegida.
+
+| ZIP | Inicio |
+| --- | --- |
+| `AudioControl-1.0.0-rc.4-win-x64.zip` | `.\app\AudioControl.App.exe` |
+| `AudioControl-1.0.0-rc.4-validation-win-x64.zip` | `.\app\AudioControl.App.exe --validate-experimental` |
+
+La segunda edición mantiene perfiles y preferencias independientes en `%LOCALAPPDATA%\AudioControl.Validation` y omite el inicio automático. Sin argumentos no habilita experimentos. Puedes habilitar solo uno con `--validate-routing`, `--validate-duplication` o `--validate-microphone`. Tienen prioridad `--disable-routing`, `--disable-duplication` y `--disable-microphone`. El micrófono requiere inicio manual. Consulta [resultados y campaña reducida](docs/RC4.md).
 
 La candidata de Windows 11 x64 está preparada para el [bloque 10](docs/RELEASE_VALIDATION.md). Sigue sin firma ni autorización de publicación. Mantiene Marco premium, los dos idiomas, los temas y los tres modos y formatos. Las vistas secundarias se crean al abrirlas. Inicio y Mezclador actualizan solo sus medidores visibles. Las preferencias y los perfiles se conservan fuera del directorio instalado.
 
@@ -26,11 +35,12 @@ El botón de menú pliega la barra lateral. **Compacto** reduce los márgenes y 
 - Marca dispositivos como favoritos. **Siguiente salida favorita** recorre las salidas activas y visibles en su orden y solicita los roles principales. **Mostrar ocultos** permite recuperar una tarjeta con **Volver a mostrar**. Ocultar solo afecta al inventario y los selectores de Inicio. Se mantienen los nombres de las selecciones reales y las referencias en otras herramientas.
 - **Ctrl + rueda** cambia el volumen en dos puntos sobre el deslizador. Sin Ctrl se conserva el desplazamiento. Los grupos con niveles mixtos requieren elegir primero un valor explícito.
 - **Bloquear volumen** impide ajustes de nivel en AudioControl. El silencio manual permanece disponible. Perfiles y atajos omiten los dispositivos que requieren ajustar el nivel para evitar reactivarlos sin confirmarlo. El máximo acota los niveles solicitados, incluso en perfiles, atajos y mezclador. Al bajarlo se ajustan las ganancias locales de duplicación. No se corrigen continuamente los valores de Windows y se muestra el nivel real aunque supere el máximo. El límite no proporciona protección auditiva.
+- **Preferencias → Restablecer de fábrica** devuelve el español, tema claro, modo básico, ventana completa y valores iniciales de personalización y volumen de la aplicación. La casilla de eliminación de perfiles está desmarcada. Revisa el resumen y confirma o cancela. Al confirmar se retira el inicio automático de esta copia y se cierra AudioControl, incluida cualquier captura. Ábrelo de nuevo. Los registros y la configuración de audio de Windows se conservan.
 - **Restablecer apariencia** devuelve el tema al de Windows, la ventana al formato completo y el modo a básico. Quita alias, iconos personalizados, favoritos, orden y ocultación. Conserva idioma, perfiles, atajos, bloqueo, máximo y sonido.
 
 La configuración anterior se lee con valores predeterminados para los nuevos campos y se amplía al guardar. Los dispositivos se asocian al identificador de Windows. Las aplicaciones usan una huella SHA-256 del identificador de aplicación o de la ruta local normalizada. Los sonidos del sistema forman un grupo propio. Los grupos sin identidad estable no admiten personalización. Un cambio de identidad requiere personalizar de nuevo. No se hacen correspondencias por nombre ni por PID.
 
-Usa **Tab** para enfocar los controles. En un deslizador, las flechas cambian el volumen en un punto y **Re Pág**/**Av Pág** en cinco. Activa los botones de silencio con **Espacio**. El volumen se aplica tras una breve pausa. La lista refleja las notificaciones de Windows y **Actualizar** vuelve a consultar los dispositivos.
+Usa **Tab** para enfocar los controles. En un deslizador, las flechas cambian el volumen en un punto y **Re Pág**/**Av Pág** en cinco. Activa los botones de silencio con **Espacio**. El nivel cambia durante el arrastre, incluso fuera de la barra. Suelta el botón o pulsa **Esc** para terminar. La lista refleja las notificaciones de Windows y **Actualizar** vuelve a consultar los dispositivos.
 
 **Salida principal** y **Micrófono principal** solicitan juntos los roles Consola y Multimedia. Los selectores de comunicaciones y **Roles individuales** operan sobre un solo rol. En una tarjeta de salida activa, **Usar como salida principal** aplica ambos roles con una pulsación. Los encabezados muestran los dispositivos que informa Windows. Si los roles principales apuntan a dispositivos distintos, aparecen ambos.
 
@@ -202,7 +212,7 @@ Restauración bloqueada y Release correctos, con 166 pruebas superadas y sin fal
 
 ### Persistencia y compatibilidad (2C.3)
 
-El propietario confirmó las 20 comprobaciones físicas de 2C.3 y la auditoría externa de NuGet sin vulnerabilidades detectadas en los seis proyectos. El arranque ordinario permite el enrutamiento experimental de Chrome de escritorio en Windows 11 x64 26300.10248 tras consultar la salida y pulsar Aplicar prueba. Para comprobar esta habilitación, repite el procedimiento físico de Chrome sin argumento de validación y confirma que reiniciar AudioControl no modifica la política. Comprueba también el interruptor local y una aplicación incompatible. `--validate-routing` conserva la prueba explícita para Chrome de escritorio en Windows 11 x64 26300.10248. El auxiliar permite consultar otros procesos Win32 atribuibles en esa revisión y muestra que la escritura para esos productos sigue sin validar. La [matriz de compatibilidad](docs/AUDIO_ROUTING_RESEARCH.md#consolidación-y-matriz-de-2c3) distingue lecturas, escrituras verificadas y pruebas futuras.
+El propietario confirmó las 20 comprobaciones físicas de 2C.3 y la auditoría externa de NuGet sin vulnerabilidades detectadas en los seis proyectos. El arranque ordinario de desarrollo permite el enrutamiento experimental de Chrome de escritorio en Windows 11 x64 26300.10248 tras consultar la salida y pulsar Aplicar prueba. Para comprobar esta habilitación, repite el procedimiento físico de Chrome sin argumento de validación y confirma que reiniciar AudioControl no modifica la política. Comprueba también el interruptor local y una aplicación incompatible. `--validate-routing` conserva la prueba explícita para Chrome de escritorio en Windows 11 x64 26300.10248. El auxiliar permite consultar otros procesos Win32 atribuibles en esa revisión y muestra que la escritura para esos productos sigue sin validar. La [matriz de compatibilidad](docs/AUDIO_ROUTING_RESEARCH.md#consolidación-y-matriz-de-2c3) distingue lecturas, escrituras verificadas y pruebas futuras.
 
 Para desactivar localmente el enrutamiento privado, inicia con el argumento siguiente. La variable local `AUDIOCONTROL_DISABLE_ROUTING=1` tiene el mismo efecto y prevalece sobre el modo de validación. **Abrir mezclador de Windows** sigue disponible.
 
@@ -261,11 +271,13 @@ Si falla una salida, las copias sanas siguen funcionando y cada fila muestra su 
 
 ## Paquete local para Windows 11 x64
 
-Desde la raíz, ejecuta `./scripts/empaquetar.ps1`. Requiere el SDK fijado en `global.json` y acceso a los paquetes bloqueados o a una caché que los incluya. La versión de la aplicación y del runtime se definen en `Directory.Build.props`. El script genera en `artifacts/distribution` un ZIP autónomo sin firmar y su SHA-256. La reproducción usa Windows PowerShell, el mismo SDK, las versiones fijadas y el contenido de la entrega. `./scripts/empaquetar.ps1 -Candidata rc.3 -ProbarInstalacion` comprueba instalación, actualización, recuperación, rechazo de archivos ajenos y desinstalación en un directorio temporal.
+Desde la raíz, ejecuta `./scripts/empaquetar.ps1`. Requiere el SDK fijado en `global.json` y acceso a los paquetes bloqueados o a una caché que los incluya. La versión de la aplicación y del runtime se definen en `Directory.Build.props`. El script genera en `artifacts/distribution` un ZIP autónomo sin firmar y su SHA-256. La reproducción usa Windows PowerShell, el mismo SDK, las versiones fijadas y el contenido de la entrega. `./scripts/empaquetar.ps1 -Candidata rc.4 -ProbarInstalacion` comprueba instalación, actualización, recuperación, rechazo de archivos ajenos y desinstalación en un directorio temporal.
 
 Extrae todo el ZIP y abre `app/AudioControl.App.exe`, o ejecuta `./Instalar.ps1 -Instalar` desde la carpeta extraída. El instalador conserva la ruta de ejecución bajo `%LOCALAPPDATA%\Programs\AudioControl`, deja una copia de la versión anterior y mantiene fuera de esa ruta las preferencias y los perfiles. Si usas el modo portable con inicio automático, desactiva el inicio antes de mover la aplicación y vuelve a activarlo desde la ruta nueva. Para desinstalar, desactiva el inicio, cierra desde la bandeja y retira únicamente la instalación y las copias identificadas. Consulta `LEEME.txt` para recuperar una copia.
 
-La edición empaquetada deshabilita la duplicación, el micrófono experimental y el enrutamiento experimental por aplicación. El paquete omite el auxiliar RoutingProbe y las herramientas de pruebas. Sigue pendiente la validación en equipos limpios y la firma de distribución. La opción `-Candidata rc.3` etiqueta el ZIP y comprueba el bloqueo de los argumentos experimentales. [Campaña final unificada](docs/RELEASE_VALIDATION.md) [Publicación autónoma de .NET](https://learn.microsoft.com/en-us/dotnet/core/deploying/)
+Para generar el ZIP de validación añade `-ValidacionExperimental` al mismo comando. Su instalación predeterminada queda en `%LOCALAPPDATA%\Programs\AudioControl.Validation\AudioControl`.
+
+La edición convencional deshabilita la duplicación, el micrófono experimental y el enrutamiento experimental por aplicación. El paquete omite el auxiliar RoutingProbe y las herramientas de pruebas. Sigue pendiente la validación en equipos limpios y la firma de distribución. La opción `-Candidata rc.4` etiqueta el ZIP y los metadatos de producto y comprueba el bloqueo de los argumentos experimentales. [Campaña final unificada](docs/RELEASE_VALIDATION.md) [Publicación autónoma de .NET](https://learn.microsoft.com/en-us/dotnet/core/deploying/)
 
 ## Perfiles y escritorio
 

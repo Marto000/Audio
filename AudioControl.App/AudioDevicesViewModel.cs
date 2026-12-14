@@ -48,6 +48,8 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
 
     internal AudioDeviceSnapshot? Snapshot => snapshot;
     public event Action<AudioDeviceSnapshot>? SnapshotChanged;
+    internal bool HasPendingOperation => Defaults?.Busy == true || rows.Values.Any(row => row.HasPendingEdit) ||
+        retiring.Any(task => !task.IsCompleted);
 
     public PersonalizationViewModel Personalization { get; }
     public ICommand NextFavorite { get; }
@@ -139,10 +141,31 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
             {
                 await dispatcher.InvokeAsync(() =>
                 {
+                    var previous = snapshot;
                     snapshot = update;
                     SnapshotChanged?.Invoke(update);
+                    var levelsOnly = !refreshing && previous is not null && previous.Issues == update.Issues &&
+                        previous.Devices.Count == update.Devices.Count;
                     refreshing = false;
-                    UpdateLanguage();
+                    if (levelsOnly)
+                    {
+                        for (var i = 0; i < update.Devices.Count; i++)
+                        {
+                            var old = previous!.Devices[i];
+                            var next = update.Devices[i];
+                            if (old == next && (next.State != AudioDeviceState.Active || rows[next.Id].Matches(next)))
+                                continue;
+                            if (next.State != AudioDeviceState.Active ||
+                                old with { VolumePercent = next.VolumePercent, IsMuted = next.IsMuted } != next)
+                            {
+                                levelsOnly = false;
+                                break;
+                            }
+                            rows[next.Id].Update(next, CreateRow(next));
+                        }
+                    }
+                    if (!levelsOnly)
+                        UpdateLanguage();
                 }, DispatcherPriority.Background, token).Task.ConfigureAwait(false);
             }
         }
@@ -293,7 +316,7 @@ internal sealed class AudioDeviceSection : INotifyPropertyChanged
     public string Empty { get; private set; } = "";
     public string InactiveLabel { get; private set; } = "";
     public bool HasInactive => Inactive.Count > 0;
-    public IReadOnlyList<AudioEndpointRowViewModel> Active { get; private set; } = [];
+    public StableRows<AudioEndpointRowViewModel> Active { get; } = [];
     public IReadOnlyList<AudioDeviceRow> Inactive { get; private set; } = [];
 
     public void Update(string heading, string empty, string inactiveLabel,
@@ -302,8 +325,7 @@ internal sealed class AudioDeviceSection : INotifyPropertyChanged
         Heading = heading;
         Empty = empty;
         InactiveLabel = inactiveLabel;
-        if (!Active.SequenceEqual(active))
-            Active = active;
+        Active.Update(active);
         if (!Inactive.SequenceEqual(inactive))
             Inactive = inactive;
 

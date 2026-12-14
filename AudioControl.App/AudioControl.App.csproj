@@ -13,7 +13,8 @@
   </PropertyGroup>
   <PropertyGroup Condition="'$(PublicDistribution)' == 'true'">
     <SatelliteResourceLanguages>es;en</SatelliteResourceLanguages>
-    <DefineConstants>$(DefineConstants);AUDIOCONTROL_PUBLIC</DefineConstants>
+    <DefineConstants Condition="'$(ValidationDistribution)' != 'true'">$(DefineConstants);AUDIOCONTROL_PUBLIC</DefineConstants>
+    <DefineConstants Condition="'$(ValidationDistribution)' == 'true'">$(DefineConstants);AUDIOCONTROL_VALIDATION</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="Branding/principal.ico" />

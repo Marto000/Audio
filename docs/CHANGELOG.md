@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 1.0.0-rc.4 · 14 de diciembre de 2026
+
+- F01. El silencio conserva el foco, las filas y el desplazamiento durante las actualizaciones ordinarias.
+- F02 y F03. Escritura durante el arrastre en dispositivos, grupos y sesiones. Captura horizontal también para los niveles de duplicación.
+- F05. Restablecimiento confirmado con conservación predeterminada de perfiles y recuperación ante fallos de escritura.
+- Paquete local de validación con activación explícita, datos independientes y auxiliar limitado al enrutamiento. El paquete convencional conserva las restricciones. [Resultados y límites](RC4.md).
+
 ## Bloque 5 · perfiles y escritorio
 
 - Perfiles locales de volumen y silencio con roles predeterminados opcionales. Aplicación por perfil, atajo global o bandeja. Los dispositivos ausentes se omiten, los perfiles incompatibles se identifican y los fallos parciales se comunican por dispositivo.

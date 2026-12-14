@@ -1,5 +1,7 @@
 # Campaña final de AudioControl · bloque 10
 
+La candidata vigente es [rc.4](RC4.md). Sigue su campaña reducida. Se conserva debajo el registro de rc.3 y el protocolo ampliado para acreditaciones posteriores.
+
 **Candidata local 1.0.0-rc.3, Windows 11 x64, base 4d34cef.** La edición pública sigue sin firma y sin publicar. Estado inicial de la campaña del 13/12/2026 en la hoja de rc.3, con A1 superada, nueve casos pendientes y tres bloqueados. Ningún resultado físico nuevo.
 
 ## Evidencia automática y externa

@@ -1,5 +1,27 @@
 # Rendimiento de AudioControl · 9G y 10
 
+## Consolidación rc.4 · 14 de diciembre de 2026
+
+Prueba `VolumePathTests` aislada en Release. Cuarenta cambios consecutivos del Slider WPF de 30 a 69, separados por Task.Delay(10), con planificación real de Windows. Se cronometra desde SetCurrentValue hasta la llamada de escritura al puerto simulado. Incluye enlace, modelo de vista, temporizador, grupo de hilos con bloqueo y comprobaciones del controlador de endpoint o cola y trabajador de AudioSessionMonitor con SessionVolumeOperation. Sustituye el dispositivo y la sesión COM. Se omiten el evento físico, la activación COM real, el controlador y la reproducción. Se verifica el último valor y la escritura fuera del hilo de interfaz.
+
+| Trayecto | Escrituras rc.3 → rc.4 | Primera desde el inicio (ms) | Última desde su selección (ms) | Mediana y p95 de valores escritos rc.4 (ms) | CPU total del proceso de prueba (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Dispositivo | 1 → 21 | 736,5 → 31,2 | 129,2 → 44,1 | 15,6 y 31,2 | 359,4 → 140,6 |
+| Mezclador | 1 → 20 | 731,1 → 38,7 | 127,0 → 33,1 | 15,8 y 22,9 | 218,8 → 125,0 |
+
+La primera y la última escritura y el p95 quedaron por debajo de 50 ms en esta muestra. El Dispatcher no garantiza plazos. La CPU incluye el arnés y compilación en caliente, con duraciones de 748 → 678 ms y 743 → 636 ms. No se observa un aumento en esta comparación corta. Para repetir, usar `dotnet test AudioControl.Tests -c Release --no-restore --filter FullyQualifiedName~VolumePathTests --logger "console;verbosity=detailed"`. La medición de referencia se hizo antes de cambiar producción y de exigir escrituras intermedias en la prueba. Evidencia en `artifacts/phase10-before.log` y `phase10-after.log`.
+
+| Edición convencional | Referencia histórica | e1d862b en esta sesión | rc.4 |
+| --- | ---: | ---: | ---: |
+| CPU en reposo | 0,0016 % | 0,031 % | 0,028 % |
+| Memoria privada en reposo | 148,39 MiB | 155,46 MiB | 150,72 MiB |
+| Primer renderizado | 1,73 s | 2,00 s | 1,86 s |
+| Instalación | 133,25 MiB | 133,25 MiB | 133,26 MiB |
+
+`scripts/medir-escritorio.ps1 -MinutosReposo 1` en copias públicas instrumentadas con datos temporales, sin acciones de audio. Una muestra de 60 s oculta por versión, 16 procesadores lógicos, 10 y 11 sesiones respectivamente. Ambas escribieron 1.694 bytes durante el minuto. En la copia de referencia se observaron reintentos de lectura de nombre de dispositivo (COM 0xE000020B) y fallo de inicialización de bandeja en el entorno de prueba. La cifra histórica de reposo no se reprodujo en ninguna de las dos ejecuciones. La carga, cachés y sesiones difieren y no se infiere una mejora sostenida. La instalación de validación ocupa 133,52 MiB. Evidencia en `artifacts/phase10-rc3-desktop.log` y `phase10-desktop.log`.
+
+## Mediciones anteriores
+
 Comparación local del 13 de diciembre de 2026 entre `cb30b19` y 9G. Windows x64, 16 procesadores lógicos, SDK 10.0.402. Las cifras de CPU son porcentaje del equipo, calculado como 100 × incremento de tiempo de CPU del proceso / tiempo transcurrido / 16. Memoria privada y conjunto de trabajo al final de cada ventana, en MiB. Una pareja de ejecuciones con los mismos contadores y nueve sesiones existentes. No se estiman intervalos de confianza.
 
 ## Interfaz real instrumentada

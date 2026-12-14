@@ -7,8 +7,10 @@
     <AudioControlRuntimeVersion>10.0.16</AudioControlRuntimeVersion>
   </PropertyGroup>
   <PropertyGroup Condition="'$(PublicDistribution)' == 'true'">
-    <BaseIntermediateOutputPath>obj/public/</BaseIntermediateOutputPath>
-    <BaseOutputPath>bin/public/</BaseOutputPath>
+    <DistributionFolder>public</DistributionFolder>
+    <DistributionFolder Condition="'$(ValidationDistribution)' == 'true'">validation</DistributionFolder>
+    <BaseIntermediateOutputPath>obj/$(DistributionFolder)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin/$(DistributionFolder)/</BaseOutputPath>
     <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
     <NuGetLockFilePath>$(MSBuildProjectDirectory)/packages.public.lock.json</NuGetLockFilePath>
     <RuntimeFrameworkVersion>$(AudioControlRuntimeVersion)</RuntimeFrameworkVersion>

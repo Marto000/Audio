@@ -1,5 +1,9 @@
 # Dependencias y licencias
 
+## Consolidación rc.4 · 14 de diciembre de 2026
+
+Se reutiliza A1. No cambian los paquetes, las versiones ni el runtime. El bloqueo autónomo del auxiliar de validación coincide con el de la aplicación, con las mismas referencias y hashes. Solo se incluye su transporte de rutas por IPC, con las restricciones de [9C](AUDIO_ROUTING_RESEARCH.md). Se excluyen las herramientas de prueba de micrófono virtual. La edición convencional no incluye el auxiliar.
+
 ## Revisión del 13 de diciembre de 2026 · 9G
 
 Sin cambios de dependencias ni costes. El comando de auditoría directa y transitiva devolvió 3 al denegarse el socket a api.nuget.org. Como control adicional se extrajeron 15 pares únicos de paquete y versión de los diez archivos de bloqueo de seis proyectos. NuGet.Versioning del SDK contrastó cada versión con los intervalos de las páginas locales base y update. Cero coincidencias. Los identificadores de ambas páginas coinciden con el [índice de NuGet](https://api.nuget.org/v3/vulnerabilities/index.json) del 12 de diciembre a las 05:31:20 UTC. Es un cotejo de caché. En el bloque 10 el propietario confirmó que la auditoría externa de NuGet se completó en los seis proyectos sin vulnerabilidades detectadas en los orígenes consultados. Se registra por separado en [A1](RELEASE_VALIDATION.md). Las restauraciones bloqueadas de validación y empaquetado usaron caché y NuGetAudit=false solo en el proceso.

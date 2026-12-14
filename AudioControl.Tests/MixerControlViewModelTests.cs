@@ -180,6 +180,53 @@ public sealed class MixerControlViewModelTests
     });
 
     [Fact]
+    public Task SlowMixerCoalescesDuringDragAndPreservesTargetsAndExpandedSession() => OnDispatcher(async dispatcher =>
+    {
+        var first = Controllable("one");
+        var fake = new MixerService(first);
+        var mixer = Start(fake, dispatcher);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            await Until(() => mixer.Groups.Count == 1);
+            var row = mixer.Groups[0];
+            mixer.Personalization.Professional = true;
+            row.IsExpanded = true;
+            var view = new MixerView { DataContext = mixer };
+            Layout(view);
+            var session = Assert.Single(row.Sessions);
+            Slider SessionSlider() => Assert.Single(Find<Slider>(view), s => s.DataContext == session);
+            var before = SessionSlider();
+            row.DragTargets = row.Targets;
+            fake.BeforeNextResult = gate.Task;
+            row.SliderValue = 28;
+            await Until(() => fake.Operations.Count == 1);
+            fake.External(fake.Current[0], Controllable("late", "b"));
+            await Until(() => row.Sessions.Count == 2);
+            Layout(view);
+            Assert.Same(before, SessionSlider());
+            Assert.True(row.IsExpanded);
+            for (int i = 30; i <= 36; i++)
+            {
+                row.SliderValue = i;
+                await Task.Delay(20);
+            }
+            row.DragTargets = null;
+            Assert.Single(fake.Operations);
+            gate.SetResult();
+            await Until(() => row.Pending == "");
+            Assert.Equal(new int?[] { 28, 36 }, fake.Operations.Select(operation => operation.Percent));
+            Assert.All(fake.Operations, operation => Assert.Equal(first.ControlTarget, Assert.Single(operation.Targets)));
+            Assert.Equal(23, fake.Current[1].VolumePercent);
+        }
+        finally
+        {
+            gate.TrySetResult();
+            await mixer.StopAsync();
+        }
+    });
+
+    [Fact]
     public Task GroupShowsPartialResultsAndKeepsHealthyControlsAvailable() => OnDispatcher(async dispatcher =>
     {
         var first = Controllable("one");

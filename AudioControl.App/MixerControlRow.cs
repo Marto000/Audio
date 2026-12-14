@@ -27,6 +27,7 @@ internal abstract class MixerControlRow : MixerMeterRow
     }
 
     public IReadOnlyList<AudioSessionTarget> Targets { get; private set; } = [];
+    internal IReadOnlyList<AudioSessionTarget>? DragTargets { get; set; }
     public bool CanWrite => owner.CanWrite && Targets.Count > 0;
     public bool CanVolume => CanWrite && !owner.Policy.Locked;
     public ICommand ToggleMute => toggleMute;
@@ -41,8 +42,8 @@ internal abstract class MixerControlRow : MixerMeterRow
     public string MuteAccessName => AccessName(MuteLabel);
     public string ResetAccessName => AccessName(ResetLabel);
     public string VolumeAccessName => AccessName(volume.IsMixed ? Volume : Translate("AudioVolumeControl"));
-    public string Volume => string.Format(Translate("AudioVolume"), volume.IsMixed ? Translate("MixerMixed") :
-        volume.Value is int value ? $"{value} %" : Translate("AudioNotAvailable"));
+    public string Volume => string.Format(Translate("AudioVolume"), (draft ?? pendingVolume ?? volume.Value) is int value ?
+        $"{value} %" : volume.IsMixed ? Translate("MixerMixed") : Translate("AudioNotAvailable"));
     public string Mute => string.Format(Translate("AudioMute"), mute.IsMixed ? Translate("MixerMixed") :
         mute.Value is bool value ? Translate(value ? "AudioMuted" : "AudioUnmuted") : Translate("AudioNotAvailable"));
     public bool HasSliderValue => (draft ?? pendingVolume ?? volume.Value).HasValue;
@@ -55,7 +56,11 @@ internal abstract class MixerControlRow : MixerMeterRow
         get => draft ?? pendingVolume ?? volume.Value ?? 50;
         set
         {
-            if (CanVolume && (!HasSliderValue || value != SliderValue))
+            if (!CanVolume || (HasSliderValue && value == SliderValue))
+                return;
+            if (HasSliderValue && owner.Policy.Limit(value) == SliderValue)
+                Changed(nameof(SliderValue));
+            else
                 owner.RequestVolume(this, value);
         }
     }
@@ -89,6 +94,7 @@ internal abstract class MixerControlRow : MixerMeterRow
         draft = value;
         Changed(nameof(SliderValue));
         Changed(nameof(HasSliderValue));
+        Changed(nameof(Volume));
         Changed(nameof(Pending));
     }
 
@@ -109,6 +115,7 @@ internal abstract class MixerControlRow : MixerMeterRow
         if (number == volumeRequest)
         {
             pendingVolume = null;
+            Changed(nameof(Volume));
             Changed(nameof(SliderValue));
             Changed(nameof(HasSliderValue));
         }

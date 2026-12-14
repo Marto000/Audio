@@ -22,12 +22,24 @@ public partial class App : Application
         }
     }
 
+    internal static bool ValidationDistribution
+    {
+        get
+        {
+#if AUDIOCONTROL_VALIDATION
+            return true;
+#else
+            return false;
+#endif
+        }
+    }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         if (e.Args is ["--version"])
         {
-            Console.WriteLine(typeof(App).Assembly.GetName().Version!.ToString(3));
+            Console.WriteLine(System.Diagnostics.FileVersionInfo.GetVersionInfo(typeof(App).Assembly.Location).ProductVersion);
             Shutdown();
             return;
         }
@@ -39,8 +51,19 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args.Contains("--verify-validation-distribution", StringComparer.Ordinal))
+        {
+            var expectedRouting = Environment.GetEnvironmentVariable(RoutingEnrollment.DisableVariable) == "1"
+                ? RoutingAccess.Disabled : RoutingAccess.Experimental;
+            Shutdown(ValidationDistribution && ResolveStartupFeatures([]) == (RoutingAccess.Disabled, false, false) &&
+                features == (expectedRouting, true, true) &&
+                ResolveStartupFeatures(["--validate-experimental", "--disable-routing", "--disable-microphone",
+                    "--disable-duplication"]) == (RoutingAccess.Disabled, false, false) ? 0 : 1);
+            return;
+        }
+
         var directory = System.IO.Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AudioControl");
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), ValidationDistribution ? "AudioControl.Validation" : "AudioControl");
         var log = new LocalErrorLog(System.IO.Path.Combine(directory, "logs"));
         DispatcherUnhandledException += (_, args) => log.Write("ui.unhandled", args.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
@@ -57,7 +80,7 @@ public partial class App : Application
         var routingAccess = features.Routing;
         var routing = routingAccess == RoutingAccess.Disabled ? null :
             new RoutingProcessClient(routingAccess == RoutingAccess.Experimental);
-        var processCatalog = PublicDistribution ? null : new ProcessLoopbackCatalog((uint)Environment.ProcessId);
+        var processCatalog = features.Duplication ? new ProcessLoopbackCatalog((uint)Environment.ProcessId) : null;
         var duplicationEnabled = features.Duplication;
         var diagnostics = !duplicationEnabled ? null : Channel.CreateBounded<DuplicationDiagnostic>(new BoundedChannelOptions(32)
         {
@@ -119,12 +142,13 @@ public partial class App : Application
         WindowLayout.Attach(window, shell.Placement, shell.SavePlacement);
         shell.ResizeRequested += (width, height) => WindowLayout.Resize(window, width, height);
         var source = HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle());
+        var closing = false;
         WindowsProfileShortcuts? profileShortcuts = null;
         DesktopTray? tray = null;
 
         if (source is not null)
         {
-            profileShortcuts = new WindowsProfileShortcuts(source, shell.Profiles.StartApply);
+            profileShortcuts = new WindowsProfileShortcuts(source, id => { if (!closing) shell.Profiles.StartApply(id); });
             shell.Profiles.AttachShortcuts(profileShortcuts);
             try { tray = new DesktopTray(source, window, shell); }
             catch (Exception error) when (error is InvalidOperationException or System.Runtime.InteropServices.ExternalException)
@@ -132,9 +156,11 @@ public partial class App : Application
                 log.Write("tray.initialize", error);
             }
         }
-        shell.AttachDesktop(new WindowsStartupRegistration(), tray is null ? null : tray.Hide);
+        if (ValidationDistribution)
+            shell.SetTray(tray is null ? null : tray.Hide);
+        else
+            shell.AttachDesktop(new WindowsStartupRegistration(), tray is null ? null : tray.Hide);
 
-        var closing = false;
         async void CloseWindow(object? sender, System.ComponentModel.CancelEventArgs args)
         {
             args.Cancel = true;
@@ -143,6 +169,8 @@ public partial class App : Application
 
             closing = true;
             shell.SetWindowVisible(false);
+            if (window.Content is UIElement content)
+                content.IsEnabled = false;
             shell.Diagnostics.Clear();
             // Let WPF finish dispatching Closing before calling Close again.
             await System.Windows.Threading.Dispatcher.Yield();
@@ -150,9 +178,6 @@ public partial class App : Application
                 shell.OpenMicrophone.Execute(null);
             else if (duplication?.Snapshot.ResourcesInUse == true)
                 shell.OpenDuplication.Execute(null);
-            if (window.Content is UIElement content)
-                content.IsEnabled = false;
-
             void ReleaseDesktop(IDisposable? item)
             {
                 try { item?.Dispose(); }
@@ -193,15 +218,23 @@ public partial class App : Application
 
     private static (RoutingAccess Routing, bool Duplication, bool Microphone) ResolveStartupFeatures(string[] args)
     {
-        if (PublicDistribution)
+        return SelectFeatures(args, PublicDistribution, ValidationDistribution,
+            Environment.GetEnvironmentVariable(RoutingEnrollment.DisableVariable) == "1");
+    }
+
+    internal static (RoutingAccess Routing, bool Duplication, bool Microphone) SelectFeatures(
+        string[] args, bool isPublic, bool validation, bool routingDisabled)
+    {
+        if (isPublic)
             return (RoutingAccess.Disabled, false, false);
 
-        var routing = RoutingEnrollment.Resolve(
-            args.Contains("--disable-routing", StringComparer.Ordinal) ||
-                Environment.GetEnvironmentVariable(RoutingEnrollment.DisableVariable) == "1",
-            args.Contains("--validate-routing", StringComparer.Ordinal), RoutingEnrollment.NormalWritesApproved);
-        return (routing, args.Contains("--validate-duplication", StringComparer.Ordinal),
-            MicrophoneEngine.ValidationRequested(args));
+        bool Has(string option) => args.Contains(option, StringComparer.Ordinal);
+        var all = validation && Has("--validate-experimental");
+        var trial = all || Has("--validate-routing");
+        var routing = RoutingEnrollment.Resolve(routingDisabled || Has("--disable-routing") || (validation && !trial),
+            trial, RoutingEnrollment.NormalWritesApproved);
+        return (routing, !Has("--disable-duplication") && (all || Has("--validate-duplication")),
+            !Has("--disable-microphone") && (all || MicrophoneEngine.ValidationRequested(args)));
     }
 
     private void ApplyTheme(AppTheme theme) => ThemeManager.Apply(this, theme);

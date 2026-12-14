@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [switch]$ProbarInstalacion,
+    [switch]$ValidacionExperimental,
     [ValidatePattern('^rc\.[1-9][0-9]*$')]
     [string]$Candidata,
     [ValidatePattern('^[0-9]+[a-z]$')]
@@ -48,10 +49,20 @@ try {
 
     $project = 'AudioControl.App/AudioControl.App.csproj'
     $properties = @('-p:PublicDistribution=true', '-p:SelfContained=true')
+    $flavor = 'public'
+    $productVersion = if ($Candidata) { "$version-$Candidata" } else { $version }
+    $properties += "-p:InformationalVersion=$productVersion"
+    if ($ValidacionExperimental) {
+        $flavor = 'validation'
+        $properties += '-p:ValidationDistribution=true'
+        $helper = 'AudioControl.RoutingProbe/AudioControl.RoutingProbe.csproj'
+        & dotnet restore $helper -r win-x64 --locked-mode @properties
+        if ($LASTEXITCODE -ne 0) { throw 'Fallo en la restauracion bloqueada del auxiliar.' }
+    }
     & dotnet restore $project -r win-x64 --locked-mode @properties
     if ($LASTEXITCODE -ne 0) { throw 'Fallo en la restauracion bloqueada.' }
 
-    $assets = Get-Content -LiteralPath 'AudioControl.App/obj/public/project.assets.json' -Raw | ConvertFrom-Json
+    $assets = Get-Content -LiteralPath "AudioControl.App/obj/$flavor/project.assets.json" -Raw | ConvertFrom-Json
     $hashes = Get-Content -LiteralPath 'packaging/runtime-hashes.json' -Raw | ConvertFrom-Json
     $packs = @{}
     if ($hashes.runtimeVersion -ne $runtime) {
@@ -77,6 +88,17 @@ try {
     & dotnet publish $project -c Release -r win-x64 --no-restore @properties "-p:PathMap=$root=/_/AudioControl" -o $app
     if ($LASTEXITCODE -ne 0) { throw 'Fallo en la publicacion local.' }
 
+    $helperFiles = @('AudioControl.RoutingProbe.exe','AudioControl.RoutingProbe.dll',
+        'AudioControl.RoutingProbe.deps.json','AudioControl.RoutingProbe.runtimeconfig.json')
+    if ($ValidacionExperimental) {
+        $helperDir = Join-Path $work 'helper'
+        & dotnet publish $helper -c Release -r win-x64 --no-restore @properties "-p:PathMap=$root=/_/AudioControl" -o $helperDir
+        if ($LASTEXITCODE -ne 0) { throw 'Fallo en el auxiliar de enrutamiento.' }
+        foreach ($file in $helperFiles) {
+            Copy-Item -LiteralPath (Join-Path $helperDir $file) -Destination $app
+        }
+    }
+
     $dumpTool = Join-Path $app 'createdump.exe'
     if (Test-Path -LiteralPath $dumpTool) { Remove-Item -LiteralPath $dumpTool }
 
@@ -87,7 +109,9 @@ try {
     Copy-Item -LiteralPath (Join-Path $desktop 'LICENSE') -Destination (Join-Path $licenses 'NET-Desktop-LICENSE.txt')
     Copy-Item -LiteralPath $sdkNotices -Destination (Join-Path $licenses 'NET-Distribucion-ThirdPartyNotices.txt')
     Copy-Item -LiteralPath 'packaging/NAudio-LICENSE.txt' -Destination $licenses
-    Copy-Item -LiteralPath 'packaging/Instalar.ps1','packaging/LEEME.txt' -Destination $payload
+    Copy-Item -LiteralPath 'packaging/Instalar.ps1' -Destination $payload
+    $readme = if ($ValidacionExperimental) { 'packaging/VALIDACION.txt' } else { 'packaging/LEEME.txt' }
+    Copy-Item -LiteralPath $readme -Destination (Join-Path $payload 'LEEME.txt')
 
     foreach ($file in @('AudioControl.App.exe','AudioControl.App.dll','hostfxr.dll','hostpolicy.dll','coreclr.dll',
         'PresentationFramework.dll','NAudio.Wasapi.dll','NAudio.Core.dll','en/AudioControl.App.resources.dll')) {
@@ -103,13 +127,14 @@ try {
     }
     $identity = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $app 'AudioControl.App.exe'))
     if ($identity.ProductName -ne 'AudioControl' -or $identity.FileDescription -ne 'AudioControl' -or
-        $identity.ProductVersion -ne $version -or $identity.FileVersion -ne "$version.0") {
+        $identity.ProductVersion -ne $productVersion -or $identity.FileVersion -ne "$version.0") {
         throw 'Metadatos del ejecutable inesperados.'
     }
     foreach ($folder in Get-ChildItem -LiteralPath $app -Directory -Force) {
         if ($folder.Name -notin 'Branding','en','es') { throw "Directorio no previsto: $($folder.Name)" }
     }
     foreach ($file in Get-ChildItem -LiteralPath $payload -File -Recurse -Force) {
+        if ($ValidacionExperimental -and $file.DirectoryName -eq $app -and $file.Name -cin $helperFiles) { continue }
         if ($file.Name -match 'RoutingProbe|VirtualMicrophone|Tests\.|testhost|^xunit|^Microsoft\.TestPlatform|\.(pdb|csproj|nupkg|sys|inf|cat|msi|cab|cs|tmp|log|dmp|trx|onnx|ort|safetensors|pt|pth|wav|pcm|flac)$' -or
             ($file.Extension -ieq '.exe' -and $file.Name -ine 'AudioControl.App.exe')) {
             throw "Archivo excluido en el paquete: $($file.Name)"
@@ -155,6 +180,7 @@ try {
     [IO.File]::WriteAllText((Join-Path $payload 'MANIFEST.sha256'), ($lines -join "`n") + "`n")
 
     $label = if ($Candidata) { "$version-$Candidata" } elseif ($Bloque) { "$version-$Bloque" } else { $version }
+    if ($ValidacionExperimental) { $label += '-validation' }
     $zipName = "AudioControl-$label-win-x64.zip"
     $temporaryZip = Join-Path $work $zipName
     $archive = [IO.Compression.ZipFile]::Open($temporaryZip, [IO.Compression.ZipArchiveMode]::Create)
@@ -180,18 +206,25 @@ try {
     & $installer
 
     $exe = Join-Path $extracted 'app/AudioControl.App.exe'
-    if ((Invoke-PackageApplication $exe '--version') -ne $version) {
+    if ((Invoke-PackageApplication $exe '--version') -ne $productVersion) {
         throw 'El ejecutable autonomo no devolvio la version esperada.'
     }
-    $null = Invoke-PackageApplication $exe '--verify-public-distribution --validate-routing --validate-duplication --validate-microphone'
-    Write-Host 'Bloqueo de funciones experimentales verificado.'
+    if ($ValidacionExperimental) {
+        $null = Invoke-PackageApplication $exe '--verify-validation-distribution --validate-experimental'
+        Write-Host 'Activacion explicita y bloqueos de validacion verificados.'
+    }
+    else {
+        $null = Invoke-PackageApplication $exe '--verify-public-distribution --validate-routing --validate-duplication --validate-microphone --validate-experimental'
+        Write-Host 'Bloqueo de funciones experimentales verificado.'
+    }
 
     if ($ProbarInstalacion) {
         $testLocal = Join-Path $work 'install-test'
         $installation = Join-Path $testLocal 'Programs'
-        $preferences = Join-Path $testLocal 'AudioControl/preferences.json'
+        $data = if ($ValidacionExperimental) { 'AudioControl.Validation' } else { 'AudioControl' }
+        $preferences = Join-Path $testLocal "$data/preferences.json"
         $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $preferences))
-        [IO.File]::WriteAllText($preferences, '{"Language":"English","Theme":"Dark"}')
+        [IO.File]::WriteAllText($preferences, '{"Language":"English","Theme":"Dark","Profiles":[{"Id":"11111111-2222-3333-4444-555555555555","Name":"Test","Endpoints":[]}]}')
         $preferencesHash = (Get-FileHash -LiteralPath $preferences).Hash
         & $installer -Instalar -RaizInstalacion $installation
         & $installer -Instalar -RaizInstalacion $installation

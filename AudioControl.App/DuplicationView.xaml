@@ -10,6 +10,8 @@
             <StackPanel>
                 <TextBlock Text="{Binding Guidance}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
                            Margin="0,0,0,12" />
+                <TextBlock Text="{Binding LevelHint}" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}"
+                           Margin="0,0,0,8" Visibility="{Binding ValidationEnabled, Converter={StaticResource SourceModeVisibility}}" />
                 <Label Content="{Binding SourceModeLabel}" Target="{Binding ElementName=SourceMode}" Padding="0,0,0,4"
                        Foreground="{DynamicResource TextBrush}" />
                 <ComboBox x:Name="SourceMode" ItemsSource="{Binding SourceModes}" DisplayMemberPath="Name" SelectedValuePath="IsApplication"

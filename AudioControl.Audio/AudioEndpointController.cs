@@ -9,18 +9,20 @@ public sealed class AudioEndpointController : IAudioEndpointControl
 {
     private readonly Func<string, IAudioEndpointSession> open;
     private readonly Action refresh;
+    private readonly Action refreshLevel;
     private readonly Guid eventContext;
     private readonly Action<string, Exception> report;
     private readonly object writeGate = new();
 
     public AudioEndpointController(AudioDeviceMonitor monitor, Action<string, Exception> report)
-        : this(NativeEndpointSession.Open, monitor.Refresh, monitor.WriteContext, report) { }
+        : this(NativeEndpointSession.Open, monitor.Refresh, monitor.WriteContext, report) => refreshLevel = monitor.RefreshAfterLevelChange;
 
     internal AudioEndpointController(Func<string, IAudioEndpointSession> open, Action refresh,
         Guid eventContext, Action<string, Exception> report)
     {
         this.open = open;
         this.refresh = refresh;
+        refreshLevel = refresh;
         this.eventContext = eventContext;
         this.report = report;
     }
@@ -31,7 +33,7 @@ public sealed class AudioEndpointController : IAudioEndpointControl
             return Task.FromResult(new AudioWriteResult<int>(AudioWriteStatus.InvalidValue));
 
         return ApplyAsync<int>(id, _ => percent, "audio.volume.write", session => session.ReadVolume(),
-            (session, value, context) => session.WriteVolume(value, context), cancellationToken);
+            (session, value, context) => session.WriteVolume(value, context), cancellationToken, refreshLevel);
     }
 
     public Task<AudioWriteResult<bool>> SetMuteAsync(string id, bool muted, CancellationToken cancellationToken) =>
@@ -44,7 +46,7 @@ public sealed class AudioEndpointController : IAudioEndpointControl
 
     private Task<AudioWriteResult<T>> ApplyAsync<T>(string id, Func<T, T> selectValue, string operation,
         Func<IAudioEndpointSession, T?> read, Action<IAudioEndpointSession, T, Guid> write,
-        CancellationToken token) where T : struct
+        CancellationToken token, Action? reconcile = null) where T : struct
     {
         if (string.IsNullOrWhiteSpace(id))
             return Task.FromResult(new AudioWriteResult<T>(AudioWriteStatus.Unavailable));
@@ -79,7 +81,7 @@ public sealed class AudioEndpointController : IAudioEndpointControl
                                 report(operation + ".readback", error);
                                 return new AudioWriteResult<T>(AudioWriteStatus.Applied);
                             }
-                            finally { refresh(); }
+                            finally { (reconcile ?? refresh)(); }
                         }
                     }
 

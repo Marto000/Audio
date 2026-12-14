@@ -7,7 +7,7 @@ namespace AudioControl.App;
 
 internal sealed class AudioEndpointRowViewModel : INotifyPropertyChanged
 {
-    internal static readonly TimeSpan VolumeDelay = TimeSpan.FromMilliseconds(120);
+    internal static readonly TimeSpan VolumeDelay = TimeSpan.FromMilliseconds(18);
     private readonly IAudioEndpointControl control;
     private readonly Func<string, string> translate;
     private readonly Action<string, Exception> report;
@@ -39,7 +39,7 @@ internal sealed class AudioEndpointRowViewModel : INotifyPropertyChanged
         this.volumePolicy = volumePolicy ?? VolumePolicy.Unrestricted;
         this.translate = translate;
         this.report = report;
-        timer = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = VolumeDelay };
+        timer = new DispatcherTimer(DispatcherPriority.Input, dispatcher) { Interval = VolumeDelay };
         timer.Tick += (_, _) => CommitDraft();
         if (defaults is not null && device.Direction == AudioDirection.Output)
             MakeMainOutput = new UiCommand(() => defaults.RequestChange(device.Id, AudioDirection.Output,
@@ -47,7 +47,7 @@ internal sealed class AudioEndpointRowViewModel : INotifyPropertyChanged
 
         ToggleMute = new UiCommand(() =>
         {
-            if (CanMute)
+            if (CanMute && !muting)
                 muteTask = ChangeMuteAsync();
         });
     }
@@ -63,7 +63,8 @@ internal sealed class AudioEndpointRowViewModel : INotifyPropertyChanged
     public ICommand? MakeMainOutput { get; }
     public bool CanShowQuickOutput => MakeMainOutput is not null && !device.DefaultRoles.HasFlag(DefaultAudioDevicesViewModel.MainRoles);
     public bool CanVolume => !detached && !volumePolicy().Locked && device.State == AudioDeviceState.Active && !volumeUnsupported && device.VolumePercent.HasValue;
-    public bool CanMute => !detached && device.State == AudioDeviceState.Active && !muteUnsupported && !muting && device.IsMuted.HasValue;
+    public bool CanMute => !detached && device.State == AudioDeviceState.Active && !muteUnsupported && device.IsMuted.HasValue;
+    internal bool Matches(AudioDevice snapshot) => device == snapshot;
     public bool HasPendingEdit => draft.HasValue || muting;
     public string VolumeLabel => string.Format(translate("AudioVolume"), draft is int pending ? $"{pending} %" :
         FormatPercent(device.VolumePercent));
@@ -86,19 +87,28 @@ internal sealed class AudioEndpointRowViewModel : INotifyPropertyChanged
             if (!CanVolume || value is < 0 or > 100 || value == SliderValue)
                 return;
 
-            draft = volumePolicy().Limit(value);
+            var limited = volumePolicy().Limit(value);
+            if (limited == SliderValue)
+            {
+                Changed(nameof(SliderValue));
+                return;
+            }
+            draft = limited;
             revision++;
-            ready = false;
             error = null;
-            timer.Stop();
-            timer.Start();
-            Changed();
+            // Fixed window: further input replaces the pending value without postponing delivery.
+            if (!ready && !timer.IsEnabled)
+                timer.Start();
+            Changed(nameof(SliderValue));
+            Changed(nameof(VolumeLabel));
+            Changed(nameof(Error));
         }
     }
 
     public void Update(AudioDevice update, AudioDeviceRow details)
     {
-        observed++;
+        if (device.VolumePercent != update.VolumePercent)
+            observed++;
         if (device.IsMuted != update.IsMuted)
             muteObservation++;
         if (device == update && Details == details)
@@ -132,7 +142,8 @@ internal sealed class AudioEndpointRowViewModel : INotifyPropertyChanged
 
     public async Task FlushAsync()
     {
-        CommitDraft();
+        if (timer.IsEnabled || ready)
+            CommitDraft();
         await Task.WhenAll(volumeTask, muteTask);
     }
 
@@ -227,5 +238,5 @@ internal sealed class AudioEndpointRowViewModel : INotifyPropertyChanged
         status is AudioWriteStatus.Applied or AudioWriteStatus.Unchanged ? null : status;
 
     private string FormatPercent(int? percent) => percent is int value ? $"{value} %" : translate("AudioNotAvailable");
-    private void Changed() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
+    private void Changed(string? property = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
 }

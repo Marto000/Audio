@@ -59,6 +59,7 @@ internal sealed class DefaultAudioDevicesViewModel : INotifyPropertyChanged
     public string SettingsLabel => translate("DefaultOpenSettings");
     public string AdvancedLabel => translate("DefaultAdvanced");
     public string QuickOutputLabel => translate("DefaultQuickOutput");
+    internal bool Busy => busy;
     public bool CanChange => !closing && !busy && support == DefaultDeviceSupport.Available;
     public string Status => busy ? translate("DefaultWorking") : support switch
     {

@@ -450,4 +450,22 @@ Estado técnico {7} · 0x{8:X8}</value></data>
   <data name="ShellRecovery" xml:space="preserve"><value>Pulsa el icono de AudioControl en la bandeja o abre su menú y elige Mostrar. Si está oculto, despliega los iconos de la bandeja.</value></data>
   <data name="ShellOutput" xml:space="preserve"><value>Salida</value></data>
   <data name="ShellInput" xml:space="preserve"><value>Entrada</value></data>
+  <data name="FactoryLabel" xml:space="preserve"><value>Restablecer de fábrica</value></data>
+  <data name="FactoryHint" xml:space="preserve"><value>Se borrarán las preferencias de idioma, tema, modo, ventana, tarjetas, bloqueo, límite de volumen y ajustes experimentales de esta sesión. Se quitará el inicio automático de esta copia. AudioControl detendrá la duplicación y la captura al cerrarse. Se conservarán el audio y las rutas de Windows.</value></data>
+  <data name="FactoryDelete" xml:space="preserve"><value>Eliminar también mis perfiles, sus atajos y efectos guardados</value></data>
+  <data name="FactoryErase" xml:space="preserve"><value>Se eliminarán definitivamente todos los perfiles, incluidos sus atajos y efectos.</value></data>
+  <data name="FactoryKeep" xml:space="preserve"><value>Se conservarán todos los perfiles con sus atajos y efectos.</value></data>
+  <data name="FactoryConfirm" xml:space="preserve"><value>¿Restablecer y cerrar AudioControl? Vuelve a abrirlo para usar los valores iniciales.</value></data>
+  <data name="FactoryBusy" xml:space="preserve"><value>Espera a que termine el ajuste de audio en curso y vuelve a intentarlo.</value></data>
+  <data name="FactoryUnreadable" xml:space="preserve"><value>No se pudieron leer las preferencias. Se conservó el archivo original para proteger los perfiles.</value></data>
+  <data name="FactoryFailed" xml:space="preserve"><value>No se pudo completar el restablecimiento. Comprueba los permisos y el inicio automático. Se conservaron las preferencias.</value></data>
+  <data name="FactoryStartupRecovery" xml:space="preserve"><value>Se conservaron las preferencias, pero falló la recuperación del inicio automático. Revísalo en Ventana y escritorio.</value></data>
+  <data name="ValidationTitle" xml:space="preserve"><value>Validación experimental</value></data>
+  <data name="ValidationHelp" xml:space="preserve"><value>Cómo probar las herramientas</value></data>
+  <data name="ValidationGuide" xml:space="preserve"><value>Abre esta edición con --validate-experimental para habilitar las pruebas. En Profesional, consulta la ruta en el Mezclador, elige un dispositivo o aplicación en Duplicación y ajusta hasta cuatro copias a bajo volumen. En Micrófono, inicia la captura local manualmente y compara los medidores antes y después de los efectos. Desarrollador añade diagnósticos. La disponibilidad depende del equipo y de la aplicación.</value></data>
+  <data name="ValidationStatus" xml:space="preserve"><value>Rutas ({0})   ·   Duplicación ({1})   ·   Micrófono ({2})</value></data>
+  <data name="ValidationOn" xml:space="preserve"><value>prueba habilitada</value></data>
+  <data name="ValidationOff" xml:space="preserve"><value>sin habilitar</value></data>
+  <data name="ValidationRouting" xml:space="preserve"><value>Aplicar cambia la salida guardada en Windows para esta aplicación. Anota la ruta original para poder recuperarla.</value></data>
+  <data name="ValidationLow" xml:space="preserve"><value>Empieza con niveles bajos y comprueba los destinos antes de iniciar la copia.</value></data>
 </root>

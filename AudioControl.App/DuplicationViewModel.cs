@@ -77,6 +77,7 @@ internal sealed class DuplicationViewModel : INotifyPropertyChanged
     public string ActivityText => $"{translate("Duplication")} · {Status}";
     public string SynchronizationSummary => string.Format(translate("DuplicationSettingsSummary"),
         translate($"DuplicationProfile{LatencyProfile}"), translate(AutomaticCompensation ? "DuplicationAutomaticCompensation" : "DuplicationCompensationOff"));
+    public string LevelHint => translate("ValidationLow");
     public string DelayHint => translate("DuplicationDelayHint");
     public string SynchronizationLabel => translate("DuplicationSynchronization");
     public string ProfilesLabel => translate("DuplicationLatencyProfile");

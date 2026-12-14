@@ -21,6 +21,8 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
     private readonly Dictionary<AudioSessionKey, MixerSessionRow> sessionRows = new();
     private readonly List<Task> writes = [];
     private VolumeDraft? draft;
+    private Task levelWrite = Task.CompletedTask;
+    private bool waitingForWrite;
     private long requestNumber;
     private long lastNotice;
     private (int Succeeded, int Total) writeSummary;
@@ -74,11 +76,18 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
             Changed(nameof(WindowsMixerError));
         });
         control = monitor as IAudioSessionControl;
-        volumeTimer = new DispatcherTimer(DispatcherPriority.Background, dispatcher)
+        volumeTimer = new DispatcherTimer(DispatcherPriority.Input, dispatcher)
         {
             Interval = AudioEndpointRowViewModel.VolumeDelay
         };
-        volumeTimer.Tick += (_, _) => CommitDraft();
+        volumeTimer.Tick += (_, _) =>
+        {
+            volumeTimer.Stop();
+            if (levelWrite.IsCompleted)
+                CommitDraft();
+            else
+                waitingForWrite = true;
+        };
         this.translate = translate;
         this.report = report;
         this.dispatcher = dispatcher;
@@ -102,6 +111,7 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
     public event Action<IReadOnlyDictionary<AudioSessionKey, int>>? PeaksChanged;
     public ICommand Refresh { get; }
     public ICommand OpenWindowsMixer { get; }
+    internal bool RoutingEnabled => routing?.TrialEnabled == true;
     public string WindowsMixerLabel => translate("RoutingOpenSettings");
     public string WindowsMixerError => windowsMixerFailed ? translate("RoutingSettingsFailed") : "";
     public string SearchLabel => translate("MixerSearch");
@@ -114,7 +124,7 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
         ? translate(inventory.Sessions.Count == 0 ? "MixerNoSessions" : "MixerEmpty") : "";
     public IReadOnlyList<MixerEndpointOption> EndpointOptions { get; private set; } = [];
     public IReadOnlyList<MixerStateOption> StateOptions { get; private set; } = [];
-    public IReadOnlyList<MixerGroupRow> Groups { get; private set; } = [];
+    public StableRows<MixerGroupRow> Groups { get; } = [];
 
     public string Search
     {
@@ -364,11 +374,8 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
 
         var ordered = groups.OrderBy(group => group.Editor?.Rank ?? int.MaxValue)
             .ThenBy(group => group.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
-        if (!Groups.SequenceEqual(ordered))
-        {
-            Groups = ordered;
+        if (Groups.Update(ordered))
             Changed(nameof(Groups));
-        }
         Changed(nameof(Empty));
     }
 
@@ -404,6 +411,7 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
             row.RefreshVolumePolicy();
     }
 
+    internal bool HasPendingOperation => draft is not null || RoutingActivity.Writing || writes.Any(task => !task.IsCompleted);
     internal bool CanWrite => control is not null && !stopping;
 
     internal void RequestVolume(MixerControlRow row, int value, bool immediate = false)
@@ -414,14 +422,13 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
         if (draft is { } other && (other.Row != row || immediate))
             CommitDraft();
 
-        var targets = draft?.Targets ?? row.Targets;
+        var targets = draft?.Targets ?? row.DragTargets ?? row.Targets;
 
         draft = new(row, targets, Policy.Limit(value));
         row.SetDraft(draft.Percent);
-        volumeTimer.Stop();
         if (immediate)
             CommitDraft();
-        else
+        else if (!volumeTimer.IsEnabled && !waitingForWrite)
             volumeTimer.Start();
     }
 
@@ -437,6 +444,7 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
     internal void CommitDraft()
     {
         volumeTimer.Stop();
+        waitingForWrite = false;
         if (draft is not { } pending)
             return;
 
@@ -450,7 +458,21 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
     private void QueueWrite(MixerControlRow row, IReadOnlyList<AudioSessionTarget> targets, int? percent)
     {
         writes.RemoveAll(task => task.IsCompletedSuccessfully);
-        writes.Add(WriteAsync(row, targets, percent));
+        var task = WriteAsync(row, targets, percent);
+        writes.Add(task);
+        if (percent.HasValue)
+        {
+            levelWrite = task;
+            if (!task.IsCompleted)
+                _ = DrainAfterWriteAsync(task);
+        }
+    }
+
+    private async Task DrainAfterWriteAsync(Task task)
+    {
+        await task;
+        if (waitingForWrite && task == levelWrite)
+            CommitDraft();
     }
 
     private async Task WriteAsync(MixerControlRow row, IReadOnlyList<AudioSessionTarget> targets, int? percent)
@@ -617,7 +639,7 @@ internal sealed class MixerGroupRow(MixerViewModel owner, Func<string, string> t
     public string Count { get; private set; } = "";
     private BitmapSource? nativeIcon;
     public BitmapSource? Icon => Editor is { Icon: not ItemIcon.Automatic } ? null : nativeIcon;
-    public IReadOnlyList<MixerSessionRow> Sessions { get; private set; } = [];
+    public StableRows<MixerSessionRow> Sessions { get; } = [];
 
     public void Update(AudioSessionGroup model, string name, IReadOnlyList<MixerSessionRow> sessions,
         Func<AudioSession, string> endpointName, bool filtered)
@@ -633,8 +655,7 @@ internal sealed class MixerGroupRow(MixerViewModel owner, Func<string, string> t
         Scope = filtered && eligible.Length > 0 ? string.Format(Translate("MixerFilteredScope"), eligible.Length) : "";
         State = state.IsMixed ? Translate("MixerMixedState") : Translate($"MixerSession{state.Value}");
         Count = sessions.Count > 1 ? string.Format(Translate("MixerCount"), sessions.Count) : "";
-        if (!Sessions.SequenceEqual(sessions))
-            Sessions = sessions;
+        Sessions.Update(sessions);
         var bytes = model.Sessions.Select(session => session.Application?.Icon ?? default)
             .FirstOrDefault(candidate => !candidate.IsEmpty);
         if (!iconBytes.Equals(bytes))
