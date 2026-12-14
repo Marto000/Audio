@@ -60,6 +60,10 @@ internal sealed partial class ShellViewModel : INotifyPropertyChanged
         VolumePolicy ReadPolicy() => new(preferences.VolumeLocked, preferences.MaximumVolume);
         sessionPolicy = sessionMonitor as ISessionStartPolicy;
         ConfigureSessions();
+        GamingShortcut = preferences.GamingShortcut ?? "";
+        SaveGaming = new UiCommand(SaveGamingSettings);
+        GamingPosition = (int)Corner;
+        GamingOpacity = Math.Clamp(preferences.GamingOpacity, 45, 100);
         applyTheme(preferences.Theme);
         var defaults = new DefaultAudioDevicesViewModel(defaultControl, monitor.Refresh, WindowsSoundSettings.Open, Translate, report);
         AudioDevices = new AudioDevicesViewModel(monitor, control, Translate, report, dispatcher, defaults,
@@ -257,7 +261,7 @@ internal sealed partial class ShellViewModel : INotifyPropertyChanged
 
     private static readonly ResourceManager ItemStrings = new("AudioControl.App.Resources.Items", typeof(ShellViewModel).Assembly);
 
-    private string Translate(string key)
+    internal string Translate(string key)
     {
         var culture = CultureInfo.GetCultureInfo(preferences.Language == AppLanguage.English ? "en" : "es");
         return Strings.GetString(key, culture) ?? ItemStrings.GetString(key, culture) ?? key;

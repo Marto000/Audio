@@ -67,6 +67,7 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
     public string RefreshLabel => translate("AudioRefresh");
     public string FeaturedHeading => translate("AudioFeatured");
     public AudioEndpointRowViewModel? Featured { get; private set; }
+    public AudioEndpointRowViewModel? FeaturedInput { get; private set; }
     public string FeaturedEmpty => Featured is null && snapshot is not null &&
         !snapshot.Issues.HasFlag(AudioReadIssues.Unavailable) ? translate("AudioNoFeatured") : "";
     public string InterruptedError => interrupted ? translate("AudioWriteUnavailable") : "";
@@ -222,6 +223,9 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
 
         var multimedia = active.FirstOrDefault(device => device.Direction == AudioDirection.Output &&
             device.DefaultRoles.HasFlag(AudioDeviceRoles.Multimedia));
+        var input = active.FirstOrDefault(device => device.Direction == AudioDirection.Input &&
+            device.DefaultRoles.HasFlag(AudioDeviceRoles.Multimedia));
+        FeaturedInput = input is null ? null : rows[input.Id];
         Featured = multimedia is null ? null : rows[multimedia.Id];
         RefreshSections();
     }

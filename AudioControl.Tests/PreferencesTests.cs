@@ -20,7 +20,8 @@ public sealed class PreferencesTests : IDisposable
     public void SaveReplacesExistingPreferences()
     {
         Store.Save(new());
-        var changed = new UserPreferences(AppLanguage.English, AppTheme.Dark, EarGuard: true);
+        var changed = new UserPreferences(AppLanguage.English, AppTheme.Dark, EarGuard: true,
+            GamingShortcut: "Ctrl+Shift+F8", Corner: GamingCorner.BottomLeft, GamingOpacity: 74);
         Store.Save(changed);
 
         Assert.Equal(changed, Store.Load());

@@ -145,11 +145,25 @@ public partial class App : Application
         var closing = false;
         WindowsProfileShortcuts? profileShortcuts = null;
         DesktopTray? tray = null;
+        GamingWindow? gaming = null;
 
         if (source is not null)
         {
-            profileShortcuts = new WindowsProfileShortcuts(source, id => { if (!closing) shell.Profiles.StartApply(id); });
+            profileShortcuts = new WindowsProfileShortcuts(source, id =>
+            {
+                if (closing) return;
+                if (id == shell.GamingId)
+                {
+                    gaming ??= new GamingWindow(shell, profileShortcuts!);
+                    gaming.Toggle();
+                }
+                else if (id == shell.EscapeId)
+                    gaming?.Dismiss();
+                else
+                    shell.Profiles.StartApply(id);
+            });
             shell.Profiles.AttachShortcuts(profileShortcuts);
+            shell.AttachGaming(profileShortcuts);
             try { tray = new DesktopTray(source, window, shell); }
             catch (Exception error) when (error is InvalidOperationException or System.Runtime.InteropServices.ExternalException)
             {
@@ -168,6 +182,7 @@ public partial class App : Application
                 return;
 
             closing = true;
+            gaming?.Shutdown();
             sessionMonitor.ConfigureNewSessions(false, default);
             shell.SetWindowVisible(false);
             if (window.Content is UIElement content)

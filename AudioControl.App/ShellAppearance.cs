@@ -79,8 +79,12 @@ internal sealed partial class ShellViewModel
     public string ClearLabel => Translate("ShellClearLabel");
     public string AudioLabel => Translate("ShellAudioLabel");
 
-    private void UpdateMeters() => Mixer.SetVisible(windowVisible && !Compact && (Ultra || ShowHome || ShowMixer || ShowDiagnostics),
-        groups: NormalContent && ShowMixer, devices: Ultra || ShowHome);
+    private void UpdateMeters()
+    {
+        var main = windowVisible && !Compact;
+        Mixer.SetVisible(gamingVisible || main && (Ultra || ShowHome || ShowMixer || ShowDiagnostics),
+            groups: main && NormalContent && ShowMixer, devices: main && (Ultra || ShowHome));
+    }
 
     public void SavePlacement(WindowPlacement placement)
     {
@@ -103,6 +107,8 @@ internal sealed partial class ShellViewModel
         if (!Save(preferences.ResetAppearance()))
             return;
 
+        GamingPosition = (int)Corner;
+        GamingOpacity = preferences.GamingOpacity;
         Personalization.Reset();
         Navigate(Screen.Home);
         ResizeForFormat();

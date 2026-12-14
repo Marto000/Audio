@@ -415,7 +415,7 @@ Estado técnico {7} · 0x{8:X8}</value></data>
   <data name="ShellBasicLabel" xml:space="preserve"><value>Modo básico</value></data>
   <data name="ShellTopLabel" xml:space="preserve"><value>Siempre visible</value></data>
   <data name="ShellResetLabel" xml:space="preserve"><value>Restablecer apariencia</value></data>
-  <data name="ShellResetHint" xml:space="preserve"><value>Restablece tema, ventana, modo, alias, iconos, favoritos, orden y visibilidad. Conserva idioma, perfiles y ajustes de audio.</value></data>
+  <data name="ShellResetHint" xml:space="preserve"><value>Restablece tema, ventana, posición y opacidad de Gaming, modo, alias, iconos, favoritos, orden y visibilidad. Conserva idioma, perfiles y ajustes de audio.</value></data>
   <data name="ShellLockLabel" xml:space="preserve"><value>Bloquear volumen</value></data>
   <data name="ShellLimitLabel" xml:space="preserve"><value>Volumen máximo (%)</value></data>
   <data name="ShellPolicyHint" xml:space="preserve"><value>Solo afecta a las acciones de AudioControl. Con el bloqueo, los perfiles y atajos omiten dispositivos que requieren ajustar el volumen. El silencio manual sigue disponible. El límite no proporciona protección auditiva.</value></data>
@@ -451,7 +451,7 @@ Estado técnico {7} · 0x{8:X8}</value></data>
   <data name="ShellOutput" xml:space="preserve"><value>Salida</value></data>
   <data name="ShellInput" xml:space="preserve"><value>Entrada</value></data>
   <data name="FactoryLabel" xml:space="preserve"><value>Restablecer de fábrica</value></data>
-  <data name="FactoryHint" xml:space="preserve"><value>Se borrarán las preferencias de idioma, tema, modo, ventana, tarjetas, bloqueo, límite de volumen, SalvaOídos y ajustes experimentales de esta sesión. Se quitará el inicio automático de esta copia. AudioControl detendrá la duplicación y la captura al cerrarse. Se conservarán el audio y las rutas de Windows.</value></data>
+  <data name="FactoryHint" xml:space="preserve"><value>Se borrarán las preferencias de idioma, tema, modo, ventana, tarjetas, bloqueo, límite de volumen, SalvaOídos, Gaming y ajustes experimentales de esta sesión. Se quitará el inicio automático de esta copia. AudioControl detendrá la duplicación y la captura al cerrarse. Se conservarán el audio y las rutas de Windows.</value></data>
   <data name="FactoryDelete" xml:space="preserve"><value>Eliminar también mis perfiles, sus atajos y efectos guardados</value></data>
   <data name="FactoryErase" xml:space="preserve"><value>Se eliminarán definitivamente todos los perfiles, incluidos sus atajos y efectos.</value></data>
   <data name="FactoryKeep" xml:space="preserve"><value>Se conservarán todos los perfiles con sus atajos y efectos.</value></data>
@@ -475,4 +475,19 @@ Estado técnico {7} · 0x{8:X8}</value></data>
   <data name="MicSignal" xml:space="preserve"><value>Con señal</value></data>
   <data name="MicActive" xml:space="preserve"><value>Activos</value></data>
   <data name="MicInactive" xml:space="preserve"><value>Inactivos</value></data>
+  <data name="GamingTitle" xml:space="preserve"><value>Modo Gaming</value></data>
+  <data name="GamingHint" xml:space="preserve"><value>Abre y cierra el panel sin salir del juego. Escape lo cierra. La pantalla completa exclusiva puede ocultarlo.</value></data>
+  <data name="GamingKey" xml:space="preserve"><value>Atajo global (vacío para desactivar)</value></data>
+  <data name="GamingPosition" xml:space="preserve"><value>Posición</value></data>
+  <data name="GamingOpacity" xml:space="preserve"><value>Opacidad</value></data>
+  <data name="GamingSave" xml:space="preserve"><value>Guardar ajustes Gaming</value></data>
+  <data name="GamingSaved" xml:space="preserve"><value>Ajustes Gaming guardados.</value></data>
+  <data name="GamingClose" xml:space="preserve"><value>Cerrar panel (Escape)</value></data>
+  <data name="GamingApps" xml:space="preserve"><value>Aplicaciones con señal</value></data>
+  <data name="GamingEmpty" xml:space="preserve"><value>Esperando señal de audio…</value></data>
+  <data name="GamingTopRight" xml:space="preserve"><value>Superior derecha</value></data>
+  <data name="GamingTopLeft" xml:space="preserve"><value>Superior izquierda</value></data>
+  <data name="GamingBottomRight" xml:space="preserve"><value>Inferior derecha</value></data>
+  <data name="GamingBottomLeft" xml:space="preserve"><value>Inferior izquierda</value></data>
+  <data name="GamingEscapeBusy" xml:space="preserve"><value>Escape ocupado. Usa el atajo o el botón de cierre.</value></data>
 </root>

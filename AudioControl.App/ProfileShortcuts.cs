@@ -59,9 +59,10 @@ internal sealed class WindowsProfileShortcuts : IProfileShortcuts, IDisposable
 
     public bool Register(Guid profile, ProfileShortcut shortcut)
     {
-        if (bindings.Values.Any(value => value.Shortcut == shortcut) || nextId >= 0xBFFF)
+        if (bindings.Values.Any(value => value.Shortcut == shortcut) || (shortcut.Key != 0x1B && nextId >= 0xBFFF))
             return false;
-        var id = ++nextId;
+        // Reserve zero for Escape so opening the overlay does not exhaust registration IDs.
+        var id = shortcut.Key == 0x1B ? 0 : ++nextId;
         if (!RegisterHotKey(source.Handle, id, shortcut.Modifiers | 0x4000, shortcut.Key))
             return false;
         bindings.Add(id, (profile, shortcut));

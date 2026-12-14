@@ -312,9 +312,12 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
         Changed(nameof(Status));
     }
 
+    internal event Action<IReadOnlyDictionary<AudioSessionKey, int>>? MeterSample;
+
     private void ApplyPeaks(IReadOnlyDictionary<AudioSessionKey, int> values)
     {
         peaks = values;
+        MeterSample?.Invoke(values);
         if (showEndpoints)
             PeaksChanged?.Invoke(values);
         if (showGroups)
@@ -496,7 +499,7 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
             }
 
             var succeeded = operation.Results.Count(result => result.Succeeded);
-            if (row is MixerGroupRow)
+            if (row is MixerGroupRow or GamingRow)
                 row.ShowSummary(number, succeeded, operation.Results.Count);
             ShowWriteNotice(number, succeeded, operation.Results.Count);
         }
@@ -530,7 +533,7 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
 
     private sealed record VolumeDraft(MixerControlRow Row, IReadOnlyList<AudioSessionTarget> Targets, int Percent);
 
-    private string SessionName(AudioSession session)
+    internal string SessionName(AudioSession session)
     {
         if (session.IsSystemSound)
             return translate("MixerSystem");

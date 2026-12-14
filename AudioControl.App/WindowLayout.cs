@@ -104,6 +104,30 @@ internal static class WindowLayout
         }
     }
 
+    internal static void PositionGaming(Window window, nint foreground, GamingCorner corner)
+    {
+        if (!GetWindowRect(foreground, out var rect)) rect = default;
+        var monitor = MonitorFromRect(ref rect, 2);
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfoW(monitor, ref info)) return;
+        var handle = new WindowInteropHelper(window).EnsureHandle();
+        if (GetDpiForMonitor(monitor, 0, out var dpi, out _) != 0 || dpi <= 0)
+            dpi = GetDpiForWindow(handle);
+        var area = info.Work;
+        var target = GamingBounds(corner, area.Left, area.Top, area.Right, area.Bottom, dpi);
+        SetWindowPos(handle, 0, target.X, target.Y, target.Width, target.Height, 0x0004 | 0x0010);
+    }
+
+    internal static WindowPlacement GamingBounds(GamingCorner corner, int left, int top, int right, int bottom, int dpi)
+    {
+        var margin = Pixels(14, dpi);
+        var width = Math.Min(Pixels(362, dpi), right - left);
+        var height = Math.Min(Pixels(456, dpi), bottom - top);
+        var x = corner is GamingCorner.TopRight or GamingCorner.BottomRight ? right - width - margin : left + margin;
+        var y = corner is GamingCorner.BottomLeft or GamingCorner.BottomRight ? bottom - height - margin : top + margin;
+        return new(Math.Clamp(x, left, right - width), Math.Clamp(y, top, bottom - height), width, height, dpi);
+    }
+
     private static int Pixels(double size, int dpi) => (int)Math.Ceiling(size * dpi / 96d);
 
     private static void Place(Window window, nint handle, WindowPlacement placement)

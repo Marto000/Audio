@@ -415,7 +415,7 @@ Technical status {7} · 0x{8:X8}</value></data>
   <data name="ShellBasicLabel" xml:space="preserve"><value>Basic mode</value></data>
   <data name="ShellTopLabel" xml:space="preserve"><value>Always on top</value></data>
   <data name="ShellResetLabel" xml:space="preserve"><value>Reset appearance</value></data>
-  <data name="ShellResetHint" xml:space="preserve"><value>Resets theme, window, mode, aliases, icons, favorites, order and visibility. Keeps language, profiles and audio settings.</value></data>
+  <data name="ShellResetHint" xml:space="preserve"><value>Resets theme, window, Gaming position and opacity, mode, aliases, icons, favorites, order and visibility. Keeps language, profiles and audio settings.</value></data>
   <data name="ShellLockLabel" xml:space="preserve"><value>Lock volume</value></data>
   <data name="ShellLimitLabel" xml:space="preserve"><value>Maximum volume (%)</value></data>
   <data name="ShellPolicyHint" xml:space="preserve"><value>Only affects AudioControl actions. When locked, profiles and shortcuts skip devices that require setting a level. Manual mute stays available. This limit does not provide hearing protection.</value></data>
@@ -451,7 +451,7 @@ Technical status {7} · 0x{8:X8}</value></data>
   <data name="ShellOutput" xml:space="preserve"><value>Output</value></data>
   <data name="ShellInput" xml:space="preserve"><value>Input</value></data>
   <data name="FactoryLabel" xml:space="preserve"><value>Restore factory settings</value></data>
-  <data name="FactoryHint" xml:space="preserve"><value>This clears language, theme, mode, window, card, volume lock, limit and Ear Guard preferences and this session’s experimental settings. Startup for this copy will be removed. AudioControl will stop duplication and capture on exit. Windows audio and routes will be preserved.</value></data>
+  <data name="FactoryHint" xml:space="preserve"><value>This clears language, theme, mode, window, card, volume lock, limit, Gaming and Ear Guard preferences and this session’s experimental settings. Startup for this copy will be removed. AudioControl will stop duplication and capture on exit. Windows audio and routes will be preserved.</value></data>
   <data name="FactoryDelete" xml:space="preserve"><value>Also delete my profiles, their shortcuts and saved effects</value></data>
   <data name="FactoryErase" xml:space="preserve"><value>All profiles, including shortcuts and effects, will be permanently deleted.</value></data>
   <data name="FactoryKeep" xml:space="preserve"><value>All profiles, shortcuts and saved effects will be kept.</value></data>
@@ -475,4 +475,19 @@ Technical status {7} · 0x{8:X8}</value></data>
   <data name="MicSignal" xml:space="preserve"><value>With signal</value></data>
   <data name="MicActive" xml:space="preserve"><value>Active</value></data>
   <data name="MicInactive" xml:space="preserve"><value>Inactive</value></data>
+  <data name="GamingTitle" xml:space="preserve"><value>Gaming mode</value></data>
+  <data name="GamingHint" xml:space="preserve"><value>Toggle the panel while playing. Escape closes it. Exclusive full screen may hide it.</value></data>
+  <data name="GamingKey" xml:space="preserve"><value>Global shortcut (clear to disable)</value></data>
+  <data name="GamingPosition" xml:space="preserve"><value>Position</value></data>
+  <data name="GamingOpacity" xml:space="preserve"><value>Opacity</value></data>
+  <data name="GamingSave" xml:space="preserve"><value>Save Gaming settings</value></data>
+  <data name="GamingSaved" xml:space="preserve"><value>Gaming settings saved.</value></data>
+  <data name="GamingClose" xml:space="preserve"><value>Close panel (Escape)</value></data>
+  <data name="GamingApps" xml:space="preserve"><value>Apps with audio</value></data>
+  <data name="GamingEmpty" xml:space="preserve"><value>Waiting for audio…</value></data>
+  <data name="GamingTopRight" xml:space="preserve"><value>Top right</value></data>
+  <data name="GamingTopLeft" xml:space="preserve"><value>Top left</value></data>
+  <data name="GamingBottomRight" xml:space="preserve"><value>Bottom right</value></data>
+  <data name="GamingBottomLeft" xml:space="preserve"><value>Bottom left</value></data>
+  <data name="GamingEscapeBusy" xml:space="preserve"><value>Escape unavailable. Use the shortcut or close button.</value></data>
 </root>

@@ -6,6 +6,7 @@ namespace AudioControl.App;
 internal abstract class MixerControlRow : MixerMeterRow
 {
     private readonly MixerViewModel owner;
+    protected MixerViewModel Owner => owner;
     private readonly UiCommand toggleMute;
     private readonly UiCommand resetVolume;
     private string name = "";

@@ -196,6 +196,13 @@ internal sealed class SessionWatch : IDisposable, ISessionVolume
             throw new COMException("Audio session is no longer available.");
     }
 
+    // Do not collapse a quiet positive meter sample into digital silence.
+    internal static int? PeakPercent(float value)
+    {
+        var percent = AudioDeviceMonitor.ToPercent(value);
+        return percent is 0 && value > 0 ? 1 : percent;
+    }
+
     public int? ReadPeak()
     {
         if (meter is null || meterFailed || Value is not { State: not AudioStreamState.Expired } || process?.HasExited == true)
@@ -204,7 +211,7 @@ internal sealed class SessionWatch : IDisposable, ISessionVolume
         try
         {
             Check(meter.GetPeakValue(out var peak));
-            return AudioDeviceMonitor.ToPercent(peak);
+            return PeakPercent(peak);
         }
         catch (Exception error) when (AudioDeviceMonitor.IsReadFailure(error))
         {

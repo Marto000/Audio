@@ -106,6 +106,36 @@
                     </Border>
                     <Border Style="{StaticResource CardStyle}">
                         <StackPanel>
+                            <TextBlock Text="{Binding GamingTitle}" Style="{StaticResource SectionTitleStyle}" />
+                            <TextBlock Text="{Binding GamingHint}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+                            <WrapPanel Margin="0,8">
+                                <StackPanel Margin="0,0,14,0">
+                                    <TextBlock Text="{Binding GamingKeyLabel}" />
+                                    <TextBox Text="{Binding GamingShortcut, UpdateSourceTrigger=PropertyChanged}" MaxLength="32"
+                                             AutomationProperties.Name="{Binding GamingKeyLabel}" />
+                                </StackPanel>
+                                <StackPanel MinWidth="165">
+                                    <TextBlock Text="{Binding GamingPositionLabel}" />
+                                    <ComboBox SelectedIndex="{Binding GamingPosition, Mode=TwoWay}" AutomationProperties.Name="{Binding GamingPositionLabel}">
+                                        <ComboBoxItem Content="{Binding GamingCorners[0]}" />
+                                        <ComboBoxItem Content="{Binding GamingCorners[1]}" />
+                                        <ComboBoxItem Content="{Binding GamingCorners[2]}" />
+                                        <ComboBoxItem Content="{Binding GamingCorners[3]}" />
+                                    </ComboBox>
+                                </StackPanel>
+                            </WrapPanel>
+                            <DockPanel>
+                                <TextBlock Text="{Binding GamingOpacityLabel}" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding ElementName=OpacityControl, Path=Value, StringFormat={}{0:0}%}" />
+                                <Slider x:Name="OpacityControl" Minimum="45" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                                        Value="{Binding GamingOpacity, Mode=TwoWay}" Margin="12,0" AutomationProperties.Name="{Binding GamingOpacityLabel}" />
+                            </DockPanel>
+                            <Button Content="{Binding GamingSaveLabel}" Command="{Binding SaveGaming}" HorizontalAlignment="Left" Margin="0,8,0,0" />
+                            <TextBlock Text="{Binding GamingStatus}" Style="{StaticResource OptionalText}" AutomationProperties.LiveSetting="Polite" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
                             <DockPanel Margin="0,0,0,14">
                                 <TextBlock Text="&#xE767;" Style="{StaticResource FunctionIcon}" />
                                 <TextBlock Text="{Binding AudioLabel}" Style="{StaticResource SectionTitleStyle}" Margin="0" />
