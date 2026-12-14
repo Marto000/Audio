@@ -75,7 +75,7 @@ public sealed partial class AudioEndpointViewModelTests
             shell.UltraMode.Execute(null);
             await Layout();
             shell.OpenProfiles.Execute(null);
-            Assert.True(shell.Compact && shell.ShowProfiles);
+            Assert.True(shell.NormalContent && shell.ShowProfiles);
             shell.FullMode.Execute(null);
             shell.ResetAppearance.Execute(null);
             await Layout();

@@ -3,6 +3,11 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Foreground="{DynamicResource TextBrush}">
     <UserControl.Resources>
+        <CollectionViewSource x:Key="GroupedInputs" Source="{Binding Endpoints}">
+            <CollectionViewSource.GroupDescriptions>
+                <PropertyGroupDescription PropertyName="Category" />
+            </CollectionViewSource.GroupDescriptions>
+        </CollectionViewSource>
         <BooleanToVisibilityConverter x:Key="ShowParameters" />
     </UserControl.Resources>
     <StackPanel>
@@ -10,9 +15,20 @@
             <StackPanel>
                 <Label x:Name="EndpointLabel" Content="{Binding SelectorLabel}" Target="{Binding ElementName=EndpointSelector}"
                        Foreground="{DynamicResource TextBrush}" Padding="0,0,0,4" />
-                <ComboBox x:Name="EndpointSelector" ItemsSource="{Binding Endpoints}"
+                <ComboBox x:Name="EndpointSelector" ItemsSource="{Binding Source={StaticResource GroupedInputs}}" IsSynchronizedWithCurrentItem="False"
                           SelectedItem="{Binding Selected}" DisplayMemberPath="Name" IsEnabled="{Binding CanSelect}"
-                          FocusVisualStyle="{DynamicResource KeyboardFocus}" AutomationProperties.LabeledBy="{Binding ElementName=EndpointLabel}" />
+                          FocusVisualStyle="{DynamicResource KeyboardFocus}" AutomationProperties.LabeledBy="{Binding ElementName=EndpointLabel}">
+                    <ComboBox.GroupStyle>
+                        <GroupStyle>
+                            <GroupStyle.HeaderTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" Margin="6" />
+                                </DataTemplate>
+                            </GroupStyle.HeaderTemplate>
+                        </GroupStyle>
+                    </ComboBox.GroupStyle>
+                </ComboBox>
+                <TextBlock Text="{Binding Selected.Category}" Foreground="{DynamicResource AccentBrush}" />
                 <TextBlock Text="{Binding Availability}" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0"
                            TextWrapping="Wrap" />
                 <TextBlock Visibility="{Binding DataContext.Developer, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ShowParameters}}" Text="{Binding Format}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />

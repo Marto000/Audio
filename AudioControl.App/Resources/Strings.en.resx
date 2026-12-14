@@ -451,7 +451,7 @@ Technical status {7} · 0x{8:X8}</value></data>
   <data name="ShellOutput" xml:space="preserve"><value>Output</value></data>
   <data name="ShellInput" xml:space="preserve"><value>Input</value></data>
   <data name="FactoryLabel" xml:space="preserve"><value>Restore factory settings</value></data>
-  <data name="FactoryHint" xml:space="preserve"><value>This clears language, theme, mode, window, card, volume lock and limit preferences and this session’s experimental settings. Startup for this copy will be removed. AudioControl will stop duplication and capture on exit. Windows audio and routes will be preserved.</value></data>
+  <data name="FactoryHint" xml:space="preserve"><value>This clears language, theme, mode, window, card, volume lock, limit and Ear Guard preferences and this session’s experimental settings. Startup for this copy will be removed. AudioControl will stop duplication and capture on exit. Windows audio and routes will be preserved.</value></data>
   <data name="FactoryDelete" xml:space="preserve"><value>Also delete my profiles, their shortcuts and saved effects</value></data>
   <data name="FactoryErase" xml:space="preserve"><value>All profiles, including shortcuts and effects, will be permanently deleted.</value></data>
   <data name="FactoryKeep" xml:space="preserve"><value>All profiles, shortcuts and saved effects will be kept.</value></data>
@@ -468,4 +468,11 @@ Technical status {7} · 0x{8:X8}</value></data>
   <data name="ValidationOff" xml:space="preserve"><value>off</value></data>
   <data name="ValidationRouting" xml:space="preserve"><value>Apply changes this app’s output preference in Windows. Note the original route so you can restore it.</value></data>
   <data name="ValidationLow" xml:space="preserve"><value>Start at low levels and check the destinations before starting duplication.</value></data>
+  <data name="EarGuard" xml:space="preserve"><value>Ear Guard</value></data>
+  <data name="EarGuardHint" xml:space="preserve"><value>Set each new app session to 20% once. Volume lock and limit apply. Existing sessions are unchanged. Hearing protection is not guaranteed.</value></data>
+  <data name="EarGuardNotice" xml:space="preserve"><value>Ear Guard enabled. You can adjust the volume afterwards.</value></data>
+  <data name="FavoritesEmpty" xml:space="preserve"><value>No active favorites. In full view, mark favorite devices in Professional mode.</value></data>
+  <data name="MicSignal" xml:space="preserve"><value>With signal</value></data>
+  <data name="MicActive" xml:space="preserve"><value>Active</value></data>
+  <data name="MicInactive" xml:space="preserve"><value>Inactive</value></data>
 </root>

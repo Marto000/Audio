@@ -11,6 +11,35 @@ namespace AudioControl.Tests;
 public sealed class SessionWatchTests
 {
     [Fact]
+    public void EarGuardOnlyConsumesFreshApplicationTicketsOnce()
+    {
+        var policy = new SessionStartPolicy();
+        var native = new SimulatedControl();
+        using var watch = new SessionWatch(native, "instance", new SimulatedProcess(),
+            () => true, () => { }, Unexpected, _ => { });
+        var session = watch.Read(new("output", "instance:instance"), "Speakers");
+        Assert.Null(policy.Current);
+        policy.Configure(true, new(false, 100));
+        Assert.False(watch.ApplyStartLevel(policy, session));
+        watch.InitialSetting = policy.Current;
+        policy.Configure(false, new(false, 100));
+        policy.Configure(true, new(false, 100));
+        Assert.False(watch.ApplyStartLevel(policy, session));
+        watch.InitialSetting = policy.Current;
+        Assert.False(watch.ApplyStartLevel(policy, session with { IsSystemSound = true }));
+        Assert.Empty(native.VolumeWrites);
+        watch.InitialSetting = policy.Current;
+        Assert.True(watch.ApplyStartLevel(policy, session));
+        watch.SetVolume(0.65f);
+        Assert.False(watch.ApplyStartLevel(policy, session));
+        Assert.Equal(new[] { 0.2f, 0.65f }, native.VolumeWrites);
+        policy.Configure(true, new(false, 12));
+        Assert.Equal(12, policy.Current?.Percent);
+        policy.Configure(true, new(true, 100));
+        Assert.Null(policy.Current);
+    }
+
+    [Fact]
     public void OwnContextIsReconciledAndExternalCallbackDuringSetterStillMarksSessionDirty()
     {
         var native = new SimulatedControl();

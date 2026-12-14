@@ -302,7 +302,7 @@ public sealed class MicrophoneTests(ITestOutputHelper output)
     [Fact]
     public async Task WindowsLeaseExcludesOnlyAnotherMicrophoneSession()
     {
-        var backend = new Backend { UseWindowsLease = true };
+        var backend = new Backend { TestLease = $@"Local\AudioControl.Tests.{Guid.NewGuid():N}" };
         var first = new MicrophoneEngine(true, backend);
         var second = new MicrophoneEngine(true, backend);
         try
@@ -502,15 +502,15 @@ public sealed class MicrophoneTests(ITestOutputHelper output)
         public int Opens, Starts, Reads, Releases, LeaseReleases;
         public bool Malformed { get; init; }
         public byte[]? LastBuffer;
-        public bool UseWindowsLease { get; init; }
+        public string? TestLease { get; init; }
         public bool FailRead { get; set; }
         public MicrophoneError Failure { get; set; }
         public int Capacity { get; init; } = 8;
         public ManualResetEventSlim? OpenGate { get; init; }
         public ManualResetEventSlim? ReleaseGate { get; init; }
 
-        public IDisposable Acquire() => UseWindowsLease
-            ? new WindowsMicrophoneBackend().Acquire()
+        public IDisposable Acquire() => TestLease is { } name
+            ? new WindowsMicrophoneBackend.Lease(name)
             : new Cleanup(() => Interlocked.Increment(ref LeaseReleases));
 
         public IMicrophoneStream Open(string endpointId, CancellationToken cancellation)

@@ -20,7 +20,7 @@ public sealed class PreferencesTests : IDisposable
     public void SaveReplacesExistingPreferences()
     {
         Store.Save(new());
-        var changed = new UserPreferences(AppLanguage.English, AppTheme.Dark);
+        var changed = new UserPreferences(AppLanguage.English, AppTheme.Dark, EarGuard: true);
         Store.Save(changed);
 
         Assert.Equal(changed, Store.Load());

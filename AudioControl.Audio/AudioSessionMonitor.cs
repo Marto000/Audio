@@ -5,7 +5,7 @@ using AudioControl.Core;
 
 namespace AudioControl.Audio;
 
-public sealed class AudioSessionMonitor : IAudioSessionMonitor, IAudioSessionControl
+public sealed class AudioSessionMonitor : IAudioSessionMonitor, IAudioSessionControl, ISessionStartPolicy
 {
     private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan MeterInterval = TimeSpan.FromMilliseconds(125);
@@ -25,8 +25,16 @@ public sealed class AudioSessionMonitor : IAudioSessionMonitor, IAudioSessionCon
     private int meterEnabled;
     private int meterDue;
 
+    private readonly SessionStartPolicy starts = new();
+
     public AudioSessionMonitor(IAudioProcessResolver resolver, Action<string, Exception> report)
-        : this(changed => new WindowsAudioSessionSource(resolver, changed, report), report, initializeCom: true) { }
+    {
+        this.report = report;
+        initializeCom = true;
+        createSource = changed => new WindowsAudioSessionSource(resolver, changed, report, starts);
+    }
+
+    public void ConfigureNewSessions(bool enabled, VolumePolicy policy) => starts.Configure(enabled, policy);
 
     internal AudioSessionMonitor(Func<Action, IAudioSessionSource> createSource, Action<string, Exception> report,
         bool initializeCom = false)

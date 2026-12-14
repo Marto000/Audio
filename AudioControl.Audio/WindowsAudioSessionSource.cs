@@ -14,7 +14,7 @@ using IAudioSessionNotification = AudioControl.Audio.AudioSessionInterop.IAudioS
 namespace AudioControl.Audio;
 
 internal sealed class WindowsAudioSessionSource(IAudioProcessResolver resolver, Action changed,
-    Action<string, Exception> report) : IAudioSessionSource
+    Action<string, Exception> report, SessionStartPolicy starts) : IAudioSessionSource
 {
     private readonly CoreAudioInterop.IMMDeviceEnumerator enumerator = CreateEnumerator();
     private readonly Dictionary<string, EndpointWatch> endpoints = new(StringComparer.Ordinal);
@@ -34,7 +34,7 @@ internal sealed class WindowsAudioSessionSource(IAudioProcessResolver resolver, 
                 if (!endpoints.TryGetValue(output.Id, out var watch))
                 {
                     var id = output.Id;
-                    watch = new EndpointWatch(OpenManager(id), resolver, () => IsEndpointActive(id), changed, report);
+                    watch = new EndpointWatch(OpenManager(id), resolver, () => IsEndpointActive(id), changed, report, starts);
                     endpoints.Add(output.Id, watch);
                     watch.Refresh();
                 }
@@ -119,30 +119,39 @@ internal sealed class WindowsAudioSessionSource(IAudioProcessResolver resolver, 
         private readonly Action changed;
         private readonly Action<string, Exception> report;
         private readonly Dictionary<string, SessionWatch> sessions = new(StringComparer.Ordinal);
-        private readonly Channel<nint> arrivals = Channel.CreateBounded<nint>(256);
+        private readonly Channel<Arrival> arrivals = Channel.CreateBounded<Arrival>(256);
+        private readonly SessionStartPolicy starts;
         private int overflow;
         private readonly SessionArrival callback;
         private bool registered;
         private bool importFailed;
 
         public EndpointWatch(IAudioSessionManager2 manager, IAudioProcessResolver resolver, Func<bool> endpointActive, Action changed,
-            Action<string, Exception> report)
+            Action<string, Exception> report, SessionStartPolicy starts)
         {
+            this.starts = starts;
             this.manager = manager;
             this.resolver = resolver;
             this.endpointActive = endpointActive;
             this.changed = changed;
             this.report = report;
-            callback = new SessionArrival(arrivals.Writer, changed, () =>
+            callback = new SessionArrival(arrivals.Writer, starts, changed, () =>
             {
                 Interlocked.Exchange(ref overflow, 1);
                 changed();
             });
         }
 
+        private void DrainArrivals()
+        {
+            while (arrivals.Reader.TryRead(out var arrival))
+                Import(arrival.Pointer, arrival.Policy);
+        }
+
         public void Refresh()
         {
             importFailed = false;
+            DrainArrivals();
             if (!registered)
             {
                 try
@@ -183,8 +192,7 @@ internal sealed class WindowsAudioSessionSource(IAudioProcessResolver resolver, 
 
         public AudioSessionInventory Read(AudioSessionEndpoint output)
         {
-            while (arrivals.Reader.TryRead(out var pointer))
-                Import(pointer);
+            DrainArrivals();
 
             if (Interlocked.Exchange(ref overflow, 0) != 0)
                 Refresh();
@@ -197,6 +205,8 @@ internal sealed class WindowsAudioSessionSource(IAudioProcessResolver resolver, 
                 try
                 {
                     var value = watch.Read(new AudioSessionKey(output.Id, key), output.Name);
+                    if (watch.ApplyStartLevel(starts, value))
+                        value = watch.Read(value.Key, output.Name);
                     values.Add(value);
                     if (value.State is AudioStreamState.Expired || value.ProcessExited)
                         RemoveSession(key);
@@ -232,7 +242,7 @@ internal sealed class WindowsAudioSessionSource(IAudioProcessResolver resolver, 
             }
         }
 
-        private void Import(nint pointer)
+        private void Import(nint pointer, SessionStartPolicy.Setting? policy = null)
         {
             if (pointer == 0)
                 return;
@@ -258,6 +268,7 @@ internal sealed class WindowsAudioSessionSource(IAudioProcessResolver resolver, 
                     return;
 
                 var watch = new SessionWatch(session, instanceId, resolver, endpointActive, changed, report);
+                watch.InitialSetting = policy;
                 sessions.Add(key, watch);
                 instance = null; // Ownership transferred to the watch.
             }
@@ -294,8 +305,8 @@ internal sealed class WindowsAudioSessionSource(IAudioProcessResolver resolver, 
             }
             finally
             {
-                while (arrivals.Reader.TryRead(out var pointer))
-                    Marshal.Release(pointer);
+                while (arrivals.Reader.TryRead(out var arrival))
+                    Marshal.Release(arrival.Pointer);
 
                 try
                 {
@@ -307,8 +318,10 @@ internal sealed class WindowsAudioSessionSource(IAudioProcessResolver resolver, 
         }
     }
 
+    private readonly record struct Arrival(nint Pointer, SessionStartPolicy.Setting? Policy);
+
     [ComVisible(true), ClassInterface(ClassInterfaceType.None)]
-    private sealed class SessionArrival(ChannelWriter<nint> arrivals, Action changed, Action overflow) : IAudioSessionNotification
+    private sealed class SessionArrival(ChannelWriter<Arrival> arrivals, SessionStartPolicy starts, Action changed, Action overflow) : IAudioSessionNotification
     {
         public int OnSessionCreated(nint session)
         {
@@ -316,7 +329,7 @@ internal sealed class WindowsAudioSessionSource(IAudioProcessResolver resolver, 
                 return 0;
 
             Marshal.AddRef(session);
-            if (arrivals.TryWrite(session))
+            if (arrivals.TryWrite(new(session, starts.Current)))
                 changed();
             else
             {

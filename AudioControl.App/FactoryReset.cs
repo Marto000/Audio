@@ -48,6 +48,7 @@ internal sealed partial class ShellViewModel
 
             // Profiles include their shortcuts and optional processing presets.
             store.Save(new UserPreferences(Profiles: deleteProfiles ? null : current.Profiles));
+            sessionPolicy?.ConfigureNewSessions(false, default);
             resetCommitted = true;
             return true;
         }

@@ -11,7 +11,7 @@ public sealed partial class AudioEndpointViewModelTests
 {
     [Theory]
     [InlineData(WindowFormat.Full, 980, 720)]
-    [InlineData(WindowFormat.Compact, 620, 520)]
+    [InlineData(WindowFormat.Compact, 480, 360)]
     [InlineData(WindowFormat.Ultra, 480, 200)]
     public Task ReleaseShellMatrixIsAccessibleWithoutTouchingAudio(WindowFormat format, int width, int height) =>
         OnDispatcher(async dispatcher =>
@@ -36,7 +36,8 @@ public sealed partial class AudioEndpointViewModelTests
             {
                 var root = Assert.IsType<Grid>(window.Content);
                 var panels = root.Children.OfType<DockPanel>().ToArray();
-                Assert.Equal(2, panels.Length);
+                Assert.Equal(3, panels.Length);
+                var compact = format == WindowFormat.Compact;
                 var ultra = format == WindowFormat.Ultra;
                 (format switch
                 {
@@ -61,20 +62,20 @@ public sealed partial class AudioEndpointViewModelTests
                     Assert.Equal(language == shell.UseEnglish ? "en-US" : "es-ES", window.Language.IetfLanguageTag, true);
                     Assert.Equal(theme == shell.UseDark ? 20 : 244, Assert.IsType<SolidColorBrush>(window.Background).Color.R);
                     var panel = Assert.Single(panels, p => p.Visibility == Visibility.Visible);
-                    Assert.Same(panels[ultra ? 0 : 1], panel);
+                    Assert.Same(panels[ultra ? 0 : compact ? 1 : 2], panel);
                     var buttons = VisibleButtons(panel).ToArray();
-                    var required = ultra ? new[] { shell.FullMode } :
+                    var required = ultra || compact ? new[] { shell.FullMode } :
                         new[] { shell.OpenHome, shell.OpenProfiles, shell.OpenMixer, shell.OpenSettings, shell.UltraMode };
                     foreach (var command in required)
                     {
                         var button = Assert.Single(buttons, b => b.Command == command);
                         Assert.True(button.Focusable && button.IsTabStop && button.IsEnabled);
                         Assert.True(button.ActualWidth > 0 && button.ActualHeight > 0);
-                        Assert.False(string.IsNullOrWhiteSpace(ultra ? button.Content as string : AutomationProperties.GetName(button)));
+                        Assert.False(string.IsNullOrWhiteSpace(ultra || compact ? button.Content as string : AutomationProperties.GetName(button)));
                     }
-                    Assert.Equal(!ultra && shell.Developer, buttons.Any(b => b.Command == shell.OpenDiagnostics));
-                    Assert.Equal(!ultra && shell.Professional, buttons.Any(b => b.Command == shell.OpenMicrophone));
-                    Assert.Equal(!ultra && shell.Professional, buttons.Any(b => b.Command == shell.OpenDuplication));
+                    Assert.Equal(!ultra && !compact && shell.Developer, buttons.Any(b => b.Command == shell.OpenDiagnostics));
+                    Assert.Equal(!ultra && !compact && shell.Professional, buttons.Any(b => b.Command == shell.OpenMicrophone));
+                    Assert.Equal(!ultra && !compact && shell.Professional, buttons.Any(b => b.Command == shell.OpenDuplication));
                 }
                 Assert.False(shell.Microphone.ShowActivity || shell.Duplication.IsActive);
                 Assert.Empty(control.Writes);

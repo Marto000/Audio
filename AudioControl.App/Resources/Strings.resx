@@ -451,7 +451,7 @@ Estado técnico {7} · 0x{8:X8}</value></data>
   <data name="ShellOutput" xml:space="preserve"><value>Salida</value></data>
   <data name="ShellInput" xml:space="preserve"><value>Entrada</value></data>
   <data name="FactoryLabel" xml:space="preserve"><value>Restablecer de fábrica</value></data>
-  <data name="FactoryHint" xml:space="preserve"><value>Se borrarán las preferencias de idioma, tema, modo, ventana, tarjetas, bloqueo, límite de volumen y ajustes experimentales de esta sesión. Se quitará el inicio automático de esta copia. AudioControl detendrá la duplicación y la captura al cerrarse. Se conservarán el audio y las rutas de Windows.</value></data>
+  <data name="FactoryHint" xml:space="preserve"><value>Se borrarán las preferencias de idioma, tema, modo, ventana, tarjetas, bloqueo, límite de volumen, SalvaOídos y ajustes experimentales de esta sesión. Se quitará el inicio automático de esta copia. AudioControl detendrá la duplicación y la captura al cerrarse. Se conservarán el audio y las rutas de Windows.</value></data>
   <data name="FactoryDelete" xml:space="preserve"><value>Eliminar también mis perfiles, sus atajos y efectos guardados</value></data>
   <data name="FactoryErase" xml:space="preserve"><value>Se eliminarán definitivamente todos los perfiles, incluidos sus atajos y efectos.</value></data>
   <data name="FactoryKeep" xml:space="preserve"><value>Se conservarán todos los perfiles con sus atajos y efectos.</value></data>
@@ -468,4 +468,11 @@ Estado técnico {7} · 0x{8:X8}</value></data>
   <data name="ValidationOff" xml:space="preserve"><value>sin habilitar</value></data>
   <data name="ValidationRouting" xml:space="preserve"><value>Aplicar cambia la salida guardada en Windows para esta aplicación. Anota la ruta original para poder recuperarla.</value></data>
   <data name="ValidationLow" xml:space="preserve"><value>Empieza con niveles bajos y comprueba los destinos antes de iniciar la copia.</value></data>
+  <data name="EarGuard" xml:space="preserve"><value>SalvaOídos</value></data>
+  <data name="EarGuardHint" xml:space="preserve"><value>Ajusta una sola vez al 20 % cada nueva sesión de aplicación. Respeta el bloqueo y el límite. No afecta a sesiones abiertas ni garantiza protección auditiva.</value></data>
+  <data name="EarGuardNotice" xml:space="preserve"><value>SalvaOídos activado. Puedes ajustar el volumen después.</value></data>
+  <data name="FavoritesEmpty" xml:space="preserve"><value>No hay favoritos activos. En formato completo, marca tus dispositivos favoritos en modo Profesional.</value></data>
+  <data name="MicSignal" xml:space="preserve"><value>Con señal</value></data>
+  <data name="MicActive" xml:space="preserve"><value>Activos</value></data>
+  <data name="MicInactive" xml:space="preserve"><value>Inactivos</value></data>
 </root>

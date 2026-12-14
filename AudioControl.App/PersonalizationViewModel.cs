@@ -67,6 +67,12 @@ internal sealed class PersonalizationViewModel : INotifyPropertyChanged
         }
     }
 
+    internal AudioDeviceSnapshot WithAliases(AudioDeviceSnapshot snapshot) => snapshot with
+    {
+        Devices = snapshot.Devices.Select(device => Device(device.Id) is { Alias.Length: > 0 } editor
+            ? device with { Name = editor.Display(device.Name ?? translate("AudioUnnamed")) } : device).ToArray()
+    };
+
     public ItemEditor Device(string id) => Editor(ItemAppearance.DeviceKey(id));
     public ItemEditor? Application(AudioSessionGroupKey group) =>
         ItemAppearance.ApplicationKey(group) is { } key ? Editor(key) : null;

@@ -368,8 +368,9 @@ internal sealed class MixerViewModel : INotifyPropertyChanged
             groups.Add(row);
         }
 
+        var routeLabels = routing is null ? routingOutputs : Personalization.WithAliases(new(routingOutputs)).Devices;
         foreach (var (key, row) in rows)
-            row.Routing?.Update(allGroups[key].Sessions, routingOutputs, routingTopologyComplete,
+            row.Routing?.Update(allGroups[key].Sessions, routeLabels, routingTopologyComplete,
                 inventory?.Revision ?? 0, inventory?.HasErrors != true);
 
         var ordered = groups.OrderBy(group => group.Editor?.Rank ?? int.MaxValue)

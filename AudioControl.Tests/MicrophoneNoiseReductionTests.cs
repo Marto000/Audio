@@ -40,7 +40,7 @@ public sealed class MicrophoneNoiseReductionTests(ITestOutputHelper output)
         var usefulGain = usefulAfter * 2 / measuredFrames / 0.12;
         output.WriteLine(FormattableString.Invariant(
             $"sampleRate={rate}, noiseAttenuation={attenuation:F2} dB, usefulAmplitude={usefulGain * 100:F2}%"));
-        Assert.InRange(attenuation, -15, -6);
+        Assert.InRange(attenuation, -15, -9.5);
         Assert.InRange(usefulGain, 0.89, 1.05);
     }
 

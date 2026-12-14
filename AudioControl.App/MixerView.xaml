@@ -76,7 +76,6 @@
                     <Button Command="{Binding ResetVolume}" Content="{Binding ResetLabel}" Margin="0,0,0,4"
                             AutomationProperties.Name="{Binding ResetAccessName}" />
                 </WrapPanel>
-                <TextBlock Text="{Binding Pending}" MinHeight="20" Foreground="{DynamicResource MutedBrush}" />
                 <TextBlock Text="{Binding Error}" Style="{StaticResource MixerNotice}" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
         </DataTemplate>

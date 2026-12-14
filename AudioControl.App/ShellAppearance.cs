@@ -18,7 +18,7 @@ internal sealed partial class ShellViewModel
     public bool Compact => preferences.Format == WindowFormat.Compact;
     public double MinimumWidth => Ultra ? 350 : SidebarExpanded ? 580 : 460;
     public double MinimumHeight => Ultra ? 160 : 300;
-    public bool NormalContent => !Ultra;
+    public bool NormalContent => !Ultra && !Compact;
     public bool SidebarExpanded => !preferences.SidebarCollapsed;
     public bool Searching => !Personalization.Browsing;
     public bool ShowDescription => !Compact && !Searching;
@@ -79,8 +79,8 @@ internal sealed partial class ShellViewModel
     public string ClearLabel => Translate("ShellClearLabel");
     public string AudioLabel => Translate("ShellAudioLabel");
 
-    private void UpdateMeters() => Mixer.SetVisible(windowVisible && (Ultra || ShowHome || ShowMixer || ShowDiagnostics),
-        groups: !Ultra && ShowMixer, devices: Ultra || ShowHome);
+    private void UpdateMeters() => Mixer.SetVisible(windowVisible && !Compact && (Ultra || ShowHome || ShowMixer || ShowDiagnostics),
+        groups: NormalContent && ShowMixer, devices: Ultra || ShowHome);
 
     public void SavePlacement(WindowPlacement placement)
     {
@@ -93,6 +93,7 @@ internal sealed partial class ShellViewModel
         if (!Save(preferences with { Format = format, SidebarCollapsed = format != WindowFormat.Full, Placement = null }))
             return;
 
+        Personalization.Search = "";
         UpdateMeters();
         ResizeForFormat();
     }
@@ -112,7 +113,7 @@ internal sealed partial class ShellViewModel
         var (width, height) = preferences.Format switch
         {
             WindowFormat.Ultra => (480, 200),
-            WindowFormat.Compact => (620, 520),
+            WindowFormat.Compact => (480, 360),
             _ => (980, 720)
         };
         ResizeRequested?.Invoke(width, height);

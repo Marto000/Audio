@@ -25,6 +25,7 @@ internal sealed class SessionWatch : IDisposable, ISessionVolume
     private readonly string? sessionId;
     private readonly uint? processId;
     private readonly bool system;
+    private readonly bool applicationSession;
     private readonly bool multiProcess;
     private bool meterFailed;
     private bool allowRegistration = true;
@@ -56,7 +57,9 @@ internal sealed class SessionWatch : IDisposable, ISessionVolume
         var hr = control.GetProcessId(out var pid);
         processId = hr >= 0 ? pid : null;
         multiProcess = hr > 0;
-        system = control.IsSystemSoundsSession() == 0;
+        var kind = control.IsSystemSoundsSession();
+        system = kind == 0;
+        applicationSession = kind == 1; // S_FALSE. Never auto-adjust a failed classification.
         if (!system && !multiProcess && processId is > 0 &&
             control.GetState(out var state) >= 0 && state != AudioSessionState.AudioSessionStateExpired)
         {
@@ -66,6 +69,15 @@ internal sealed class SessionWatch : IDisposable, ISessionVolume
                 report("audio.sessions.process", error);
             }
         }
+    }
+
+    // Only OnSessionCreated supplies this ticket. Enumeration, retries and reconnects never do.
+    internal SessionStartPolicy.Setting? InitialSetting;
+    internal bool ApplyStartLevel(SessionStartPolicy starts, AudioSession session)
+    {
+        if (!applicationSession || InitialSetting is null)
+            return false;
+        return starts.ApplyOnce(ref InitialSetting, session, this, report);
     }
 
     public bool EventsRegistered { get; private set; }

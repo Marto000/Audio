@@ -8,7 +8,7 @@ public sealed record UserPreferences(AppLanguage Language = AppLanguage.Spanish,
     AudioProfile[]? Profiles = null, ItemAppearance[]? Items = null,
     WindowPlacement? Placement = null, WindowFormat Format = WindowFormat.Full,
     bool Professional = false, bool SidebarCollapsed = false, bool AlwaysOnTop = false,
-    bool VolumeLocked = false, int MaximumVolume = 100, bool Developer = false)
+    bool VolumeLocked = false, int MaximumVolume = 100, bool Developer = false, bool EarGuard = false)
 {
     public UserPreferences ResetAppearance() => this with
     {

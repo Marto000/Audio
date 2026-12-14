@@ -77,6 +77,19 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
     public string Reduction => snapshot.Processing.GainReductionDb <= 0 ? "" :
         string.Format(translate("MicrophoneReduction"), snapshot.Processing.GainReductionDb);
     public string OutputSaturation => snapshot.Processing.OutputClipped ? translate("MicrophoneOutputClipped") : "";
+    private bool developer;
+    internal bool Developer
+    {
+        get => developer;
+        set
+        {
+            if (developer == value) return;
+            developer = value;
+            if (lastInventory is not null) SetEndpoints(lastInventory);
+        }
+    }
+
+    private bool HasSignal => snapshot.State == MicrophoneState.Capturing && snapshot.Peak > 0;
     public IReadOnlyList<Endpoint> Endpoints { get; private set; } = [];
     public Endpoint? Selected
     {
@@ -135,7 +148,12 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
                 !string.IsNullOrWhiteSpace(device.Id))
             .GroupBy(device => device.Id, StringComparer.OrdinalIgnoreCase)
             .Select(group => new Endpoint(group.Key, group.First().Name ?? translate("MicrophoneUnnamed"),
-                group.Count() == 1 ? group.First().State : AudioDeviceState.Unknown)).ToArray();
+                group.Count() == 1 ? group.First().State : AudioDeviceState.Unknown))
+            .Where(item => Developer || item.State is AudioDeviceState.Active or AudioDeviceState.Disabled or AudioDeviceState.Unknown)
+            .Select(item => item with { Category = translate(item.State != AudioDeviceState.Active ? "MicInactive" :
+                HasSignal && StringComparer.OrdinalIgnoreCase.Equals(id, item.Id) ? "MicSignal" : "MicActive") })
+            .OrderBy(item => item.State != AudioDeviceState.Active)
+            .ThenByDescending(item => HasSignal && item.Id == id).ToArray();
         var current = items.FirstOrDefault(item => StringComparer.OrdinalIgnoreCase.Equals(item.Id, id));
         if (id is not null && snapshot.State is (MicrophoneState.Preparing or MicrophoneState.Capturing))
         {
@@ -195,7 +213,10 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
     internal void Refresh()
     {
         var previous = snapshot;
+        var signal = HasSignal;
         snapshot = engine?.Snapshot ?? default;
+        if (signal != HasSignal && lastInventory is not null)
+            SetEndpoints(lastInventory);
         if (!closed && snapshot.ResourcesInUse)
             timer.Start();
         else
@@ -322,5 +343,8 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
 
     private void Notify(string? property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
 
-    public sealed record Endpoint(string Id, string Name, AudioDeviceState State);
+    public sealed record Endpoint(string Id, string Name, AudioDeviceState State)
+    {
+        public string Category { get; init; } = "";
+    }
 }

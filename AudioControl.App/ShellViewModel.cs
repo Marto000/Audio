@@ -19,6 +19,25 @@ internal sealed partial class ShellViewModel : INotifyPropertyChanged
     private Screen currentScreen;
     private bool windowVisible;
     private bool saveFailed;
+    private readonly ISessionStartPolicy? sessionPolicy;
+    private bool earNotice;
+    public string EarGuardLabel => Translate("EarGuard");
+    public string EarGuardHint => Translate("EarGuardHint");
+    public string EarGuardNotice => earNotice ? Translate("EarGuardNotice") : "";
+    public bool EarGuard
+    {
+        get => preferences.EarGuard;
+        set
+        {
+            if (value == EarGuard || !Save(preferences with { EarGuard = value }))
+                return;
+            earNotice = value;
+            PropertyChanged?.Invoke(this, new(nameof(EarGuardNotice)));
+        }
+    }
+
+    private void ConfigureSessions() => sessionPolicy?.ConfigureNewSessions(EarGuard,
+        new(preferences.VolumeLocked, preferences.MaximumVolume));
     private readonly Action<string, Exception> report;
     private IStartupRegistration? startup;
     private bool? startupEnabled;
@@ -39,6 +58,8 @@ internal sealed partial class ShellViewModel : INotifyPropertyChanged
         Personalization = new PersonalizationViewModel(preferences.Items ?? [],
             items => Save(preferences with { Items = items }), Translate) { Professional = Professional };
         VolumePolicy ReadPolicy() => new(preferences.VolumeLocked, preferences.MaximumVolume);
+        sessionPolicy = sessionMonitor as ISessionStartPolicy;
+        ConfigureSessions();
         applyTheme(preferences.Theme);
         var defaults = new DefaultAudioDevicesViewModel(defaultControl, monitor.Refresh, WindowsSoundSettings.Open, Translate, report);
         AudioDevices = new AudioDevicesViewModel(monitor, control, Translate, report, dispatcher, defaults,
@@ -50,11 +71,24 @@ internal sealed partial class ShellViewModel : INotifyPropertyChanged
         AudioDevices.SnapshotChanged += Mixer.SetEndpoints;
         Duplication = new DuplicationViewModel(duplication, Translate, dispatcher, processCatalog, volumePolicy: ReadPolicy);
         Microphone = new MicrophoneViewModel(microphone, Translate, dispatcher);
+        AudioDevices.SetDeveloper(Developer);
+        Microphone.Developer = Developer;
         if (ShowExperimentalTools)
         {
             Mixer.InventoryChanged += Duplication.SetInventory;
-            AudioDevices.SnapshotChanged += Duplication.SetEndpoints;
-            AudioDevices.SnapshotChanged += Microphone.SetEndpoints;
+            void UpdateTools(AudioDeviceSnapshot snapshot)
+            {
+                var display = Personalization.WithAliases(snapshot);
+                Duplication.SetEndpoints(display);
+                Microphone.SetEndpoints(display);
+            }
+            AudioDevices.SnapshotChanged += UpdateTools;
+            Personalization.AppearanceChanged += () =>
+            {
+                if (AudioDevices.Snapshot is { } current)
+                    UpdateTools(current);
+                Diagnostics?.Clear();
+            };
         }
         void SyncToolNavigation(object? sender, PropertyChangedEventArgs args)
         {
@@ -74,8 +108,8 @@ internal sealed partial class ShellViewModel : INotifyPropertyChanged
         OpenSettings = new UiCommand(() => Navigate(Screen.Settings));
         OpenProfiles = new UiCommand(() =>
         {
-            if (Ultra)
-                SetFormat(WindowFormat.Compact);
+            if (Ultra || Compact)
+                SetFormat(WindowFormat.Full);
             Navigate(Screen.Profiles);
         });
         Profiles = new ProfileViewModel(preferences.Profiles, new AudioProfileService(control, defaultControl, report, volumePolicy: ReadPolicy),
@@ -107,7 +141,7 @@ internal sealed partial class ShellViewModel : INotifyPropertyChanged
                 Navigated?.Invoke();
             }
         };
-        Diagnostics = new DiagnosticsViewModel(Translate, inspect, () => AudioDevices.Snapshot, () => Mixer.Inventory,
+        Diagnostics = new DiagnosticsViewModel(Translate, inspect, () => AudioDevices.Snapshot is { } current ? Personalization.WithAliases(current) : null, () => Mixer.Inventory,
             () => Mixer.Peaks, Duplication, Microphone, () => ShowExperimentalTools, () => Developer);
         UseBasic = new UiCommand(() => SelectMode(false, false));
         UseProfessional = new UiCommand(() => SelectMode(true, false));
@@ -241,6 +275,7 @@ internal sealed partial class ShellViewModel : INotifyPropertyChanged
             Diagnostics.Clear();
         Personalization.Search = "";
         currentScreen = screen;
+        earNotice = false;
         UpdateMeters();
         Refresh();
         Navigated?.Invoke();
@@ -308,7 +343,15 @@ internal sealed partial class ShellViewModel : INotifyPropertyChanged
             var languageChanged = preferences.Language != change.Language;
             var modeChanged = preferences.Developer != change.Developer;
             var policyChanged = preferences.VolumeLocked != change.VolumeLocked || preferences.MaximumVolume != change.MaximumVolume;
+            var guardChanged = preferences.EarGuard != change.EarGuard;
             preferences = change;
+            if (guardChanged || policyChanged)
+                ConfigureSessions();
+            if (modeChanged)
+            {
+                AudioDevices.SetDeveloper(Developer);
+                Microphone.Developer = Developer;
+            }
             Personalization.Professional = Professional;
             if (modeChanged)
                 OpenDiagnostics.UpdateAvailability();

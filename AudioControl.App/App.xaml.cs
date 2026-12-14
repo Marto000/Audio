@@ -168,6 +168,7 @@ public partial class App : Application
                 return;
 
             closing = true;
+            sessionMonitor.ConfigureNewSessions(false, default);
             shell.SetWindowVisible(false);
             if (window.Content is UIElement content)
                 content.IsEnabled = false;

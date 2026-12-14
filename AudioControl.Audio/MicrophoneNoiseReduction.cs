@@ -100,7 +100,7 @@ internal sealed class MicrophoneNoiseReduction
         {
             framesUntilUpdate = updateFrames;
             var rotate = ++minimumUpdates == MinimumWindowUpdates;
-            low.Update(rotate);
+            low.Update(rotate, Isolating ? 0.8 : 0.88);
             middle.Update(rotate);
             high.Update(rotate);
             if (rotate)
@@ -181,7 +181,8 @@ internal sealed class MicrophoneNoiseReduction
                 power = 0;
         }
 
-        public void Update(bool rotate)
+        private int onsetHold;
+        public void Update(bool rotate, double depth = 0.8)
         {
             minimum = Math.Min(minimum, power);
             var baseline = Math.Min(minimum, previousMinimum);
@@ -197,7 +198,9 @@ internal sealed class MicrophoneNoiseReduction
             var weight = estimate <= noise ? 0.18 : noise > PowerEpsilon && estimate > 3 * noise ? 0.005 : 0.045;
             noise += (estimate - noise) * weight;
             var fraction = Math.Clamp((noise / Math.Max(power, PowerEpsilon) - 0.14) / 0.72, 0, 1);
-            Target = 0.8 * fraction * fraction * (3 - 2 * fraction);
+            // Protect syllable tails for 60 ms after a clear onset. Keep the isolation path independent.
+            onsetHold = Rising ? 6 : Math.Max(0, onsetHold - 1);
+            Target = depth * fraction * fraction * (3 - 2 * fraction);
             if (noise < PowerEpsilon)
                 noise = 0;
             if (Target == 0 && Amount < PowerEpsilon)
@@ -206,7 +209,7 @@ internal sealed class MicrophoneNoiseReduction
 
         public void Advance(double attenuationWeight, double recoveryWeight, double onsetWeight)
         {
-            if (Rising)
+            if (Rising || onsetHold > 0)
                 Amount -= Amount * onsetWeight;
             else
                 Follow(Target, attenuationWeight, recoveryWeight);

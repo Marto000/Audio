@@ -45,6 +45,11 @@ public sealed record AudioSessionInventory(IReadOnlyList<AudioSession> Sessions,
 }
 public sealed record AudioMixerSnapshot(AudioSessionInventory Inventory, IReadOnlyDictionary<AudioSessionKey, int> Peaks);
 
+public interface ISessionStartPolicy
+{
+    void ConfigureNewSessions(bool enabled, VolumePolicy policy);
+}
+
 public interface IAudioSessionMonitor
 {
     IAsyncEnumerable<AudioMixerSnapshot> WatchAsync(CancellationToken token);

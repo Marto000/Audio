@@ -32,7 +32,7 @@ internal sealed class WindowsMicrophoneBackend : IMicrophoneBackend
     private static readonly Guid Pcm = new("00000001-0000-0010-8000-00AA00389B71");
     private static readonly Guid Float = new("00000003-0000-0010-8000-00AA00389B71");
 
-    public IDisposable Acquire() => new Lease();
+    public IDisposable Acquire() => new Lease(LeaseName);
 
     public IMicrophoneStream Open(string endpointId, CancellationToken cancellation)
     {
@@ -49,12 +49,13 @@ internal sealed class WindowsMicrophoneBackend : IMicrophoneBackend
         }
     }
 
-    private sealed class Lease : IDisposable
+    internal sealed class Lease : IDisposable
     {
-        private readonly Mutex mutex = new(false, LeaseName);
+        private readonly Mutex mutex;
 
-        public Lease()
+        internal Lease(string name)
         {
+            mutex = new(false, name);
             try
             {
                 if (!mutex.WaitOne(0))

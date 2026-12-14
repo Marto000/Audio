@@ -143,7 +143,7 @@ internal sealed class DiagnosticsViewModel : INotifyPropertyChanged
             {
                 report.AppendLine($"{session.Application?.Name ?? session.DisplayName ?? Missing} · PID {session.ProcessId?.ToString() ?? Missing} · {translate("MixerSession" + session.State)}");
                 report.AppendLine(Levels(session.VolumePercent, session.IsMuted));
-                report.AppendLine($"{session.EndpointName} · {session.Key.EndpointId}");
+                report.AppendLine($"{inventory?.Devices.FirstOrDefault(d => d.Id == session.Key.EndpointId)?.Name ?? session.EndpointName} · {session.Key.EndpointId}");
                 report.AppendLine($"{session.SessionId ?? Missing} · {session.InstanceId ?? session.Key.InstanceKey}");
                 report.AppendLine($"{translate("DiagnosticsPeak")} · {(levels.TryGetValue(session.Key, out var peak) ? peak + " %" : Missing)}");
             }

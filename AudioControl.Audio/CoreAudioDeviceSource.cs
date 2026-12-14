@@ -130,7 +130,8 @@ internal sealed class CoreAudioDeviceSource : IAudioDeviceSource
         });
 
         string? name = null;
-        TryRead("audio.device.name", () => name = ReadName(device));
+        // A stale unplugged endpoint can keep its ID and state but lose its property store.
+        TryRead("audio.device.name", () => name = ReadName(device), NameFailure(state));
         int? percent = null;
         bool? muted = null;
         if (state == AudioDeviceState.Active)
@@ -188,6 +189,10 @@ internal sealed class CoreAudioDeviceSource : IAudioDeviceSource
             throw;
         }
     }
+
+    internal static AudioReadIssues NameFailure(AudioDeviceState state) =>
+        state is AudioDeviceState.Disabled or AudioDeviceState.Disconnected or AudioDeviceState.NotPresent
+            ? AudioReadIssues.None : AudioReadIssues.PartialData | AudioReadIssues.Polling;
 
     private static string? ReadName(CoreAudioInterop.IMMDevice device)
     {

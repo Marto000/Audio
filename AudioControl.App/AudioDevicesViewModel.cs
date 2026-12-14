@@ -52,6 +52,14 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
         retiring.Any(task => !task.IsCompleted);
 
     public PersonalizationViewModel Personalization { get; }
+    private bool developer;
+    public void SetDeveloper(bool value)
+    {
+        developer = value;
+        RefreshSections();
+    }
+    public StableRows<AudioEndpointRowViewModel> Favorites { get; } = [];
+    public string FavoritesEmpty => Favorites.Count == 0 ? translate("FavoritesEmpty") : "";
     public ICommand NextFavorite { get; }
     public string NextFavoriteLabel => translate("NextFavorite");
     public bool CanSwitchFavorite => FavoriteOutputs().Any(device => device.Id != Featured?.Details.Id);
@@ -256,6 +264,9 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
 
     private void RefreshSections()
     {
+        Favorites.Update((snapshot?.Devices ?? []).Where(d => d.State == AudioDeviceState.Active &&
+            Personalization.Device(d.Id) is { Favorite: true, Hidden: false }).Select(d => rows[d.Id])
+            .OrderBy(row => row.Editor?.Rank).ThenBy(row => row.Name).ToArray());
         UpdateSection(Sections[0], AudioDirection.Output, "AudioOutputs", "AudioNoOutputs");
         UpdateSection(Sections[1], AudioDirection.Input, "AudioInputs", "AudioNoInputs");
         Changed();
@@ -274,7 +285,9 @@ internal sealed class AudioDevicesViewModel : INotifyPropertyChanged
             .ToArray();
 
         var active = devices.Where(device => device.State == AudioDeviceState.Active).Select(device => rows[device.Id]).ToArray();
-        var inactive = devices.Where(device => device.State != AudioDeviceState.Active).Select(CreateRow).ToArray();
+        var inactive = devices.Where(device => device.State != AudioDeviceState.Active &&
+            (direction != AudioDirection.Input || developer || device.State == AudioDeviceState.Disabled))
+            .Select(CreateRow).ToArray();
         var readFailures = AudioReadIssues.Unavailable | AudioReadIssues.PartialData;
         var showEmpty = snapshot is not null && (snapshot.Issues & readFailures) == 0 && active.Length == 0;
         section.Update(translate(heading), showEmpty ? translate(empty) : "",

@@ -2,16 +2,16 @@
 
 Aplicación de escritorio propietaria para Windows 11 x64. **Inicio** permite cambiar la entrada y la salida principales, elegir dispositivos de comunicaciones y gestionar roles individuales. Conserva el control de volumen y silencio de las entradas y salidas activas compatibles. Los dispositivos inactivos están en secciones desplegables. El modo Desarrollador muestra los identificadores de Windows.
 
-## Candidata local 1.0.0-rc.4 · consolidación
+## Candidata local 1.0.0-rc.5 · consolidación
 
 Extrae cada ZIP de `artifacts/distribution` en una carpeta distinta. Cierra la otra copia. En PowerShell, desde la raíz de la carpeta extraída, inicia la edición elegida.
 
 | ZIP | Inicio |
 | --- | --- |
-| `AudioControl-1.0.0-rc.4-win-x64.zip` | `.\app\AudioControl.App.exe` |
-| `AudioControl-1.0.0-rc.4-validation-win-x64.zip` | `.\app\AudioControl.App.exe --validate-experimental` |
+| `AudioControl-1.0.0-rc.5-win-x64.zip` | `.\app\AudioControl.App.exe` |
+| `AudioControl-1.0.0-rc.5-validation-win-x64.zip` | `.\app\AudioControl.App.exe --validate-experimental` |
 
-La segunda edición mantiene perfiles y preferencias independientes en `%LOCALAPPDATA%\AudioControl.Validation` y omite el inicio automático. Sin argumentos no habilita experimentos. Puedes habilitar solo uno con `--validate-routing`, `--validate-duplication` o `--validate-microphone`. Tienen prioridad `--disable-routing`, `--disable-duplication` y `--disable-microphone`. El micrófono requiere inicio manual. Consulta [resultados y campaña reducida](docs/RC4.md).
+La segunda edición mantiene perfiles y preferencias independientes en `%LOCALAPPDATA%\AudioControl.Validation` y omite el inicio automático. Sin argumentos no habilita experimentos. Puedes habilitar solo uno con `--validate-routing`, `--validate-duplication` o `--validate-microphone`. Tienen prioridad `--disable-routing`, `--disable-duplication` y `--disable-microphone`. El micrófono requiere inicio manual. Consulta [resultados y campaña reducida](docs/RC5.md).
 
 La candidata de Windows 11 x64 está preparada para el [bloque 10](docs/RELEASE_VALIDATION.md). Sigue sin firma ni autorización de publicación. Mantiene Marco premium, los dos idiomas, los temas y los tres modos y formatos. Las vistas secundarias se crean al abrirlas. Inicio y Mezclador actualizan solo sus medidores visibles. Las preferencias y los perfiles se conservan fuera del directorio instalado.
 
@@ -29,7 +29,9 @@ La identidad oficial **A3.2 Marco premium** usa `principal.ico` en el ejecutable
 
 Para recuperar la ventana, busca el marco con cinco barras en el área de notificación de Windows, incluidos los iconos ocultos. El símbolo se muestra claro sobre la bandeja oscura y oscuro sobre la clara, independientemente del tema de AudioControl. Pulsa una vez, haz doble clic o usa su menú **Mostrar AudioControl**. También puedes enfocar la bandeja con **Win + B**, seleccionar el icono con las flechas y pulsar Intro.
 
-El botón de menú pliega la barra lateral. **Compacto** reduce los márgenes y pliega la navegación. **Ultracompacto** conserva la salida multimedia, sus controles y el cambio entre favoritas. Usa **Completo** para volver. Puedes mantener la ventana siempre visible. Al cerrar se recuerdan posición, tamaño y maximización. Al volver se ajustan al área de trabajo y la escala disponibles.
+SalvaOídos está desactivado inicialmente. En Configuración puedes activarlo para ajustar una vez al 20 % las sesiones de aplicación nuevas identificadas por Windows mientras AudioControl está en ejecución. Respeta el bloqueo y el límite de volumen. No garantiza protección auditiva.
+
+El botón de menú pliega la barra lateral. **Compacto** muestra los dispositivos favoritos activos y visibles con sus controles esenciales. **Ultracompacto** conserva la salida multimedia, sus controles y el cambio entre favoritas. Usa **Completo** para volver. Puedes mantener la ventana siempre visible. Al cerrar se recuerdan posición, tamaño y maximización. Al volver se ajustan al área de trabajo y la escala disponibles.
 
 - En una tarjeta, abre **Personalizar** o usa el menú contextual. El alias conserva el original como referencia. Elige un icono interno y una posición de 1 a 9999, o bien 0 para el orden automático. Usa **Ctrl + F** para buscar dispositivos y aplicaciones por nombre o alias y **Esc** para limpiar.
 - Marca dispositivos como favoritos. **Siguiente salida favorita** recorre las salidas activas y visibles en su orden y solicita los roles principales. **Mostrar ocultos** permite recuperar una tarjeta con **Volver a mostrar**. Ocultar solo afecta al inventario y los selectores de Inicio. Se mantienen los nombres de las selecciones reales y las referencias en otras herramientas.
@@ -271,13 +273,13 @@ Si falla una salida, las copias sanas siguen funcionando y cada fila muestra su 
 
 ## Paquete local para Windows 11 x64
 
-Desde la raíz, ejecuta `./scripts/empaquetar.ps1`. Requiere el SDK fijado en `global.json` y acceso a los paquetes bloqueados o a una caché que los incluya. La versión de la aplicación y del runtime se definen en `Directory.Build.props`. El script genera en `artifacts/distribution` un ZIP autónomo sin firmar y su SHA-256. La reproducción usa Windows PowerShell, el mismo SDK, las versiones fijadas y el contenido de la entrega. `./scripts/empaquetar.ps1 -Candidata rc.4 -ProbarInstalacion` comprueba instalación, actualización, recuperación, rechazo de archivos ajenos y desinstalación en un directorio temporal.
+Desde la raíz, ejecuta `./scripts/empaquetar.ps1`. Requiere el SDK fijado en `global.json` y acceso a los paquetes bloqueados o a una caché que los incluya. La versión de la aplicación y del runtime se definen en `Directory.Build.props`. El script genera en `artifacts/distribution` un ZIP autónomo sin firmar y su SHA-256. La reproducción usa Windows PowerShell, el mismo SDK, las versiones fijadas y el contenido de la entrega. `./scripts/empaquetar.ps1 -Candidata rc.5 -ProbarInstalacion` comprueba instalación, actualización, recuperación, rechazo de archivos ajenos y desinstalación en un directorio temporal.
 
 Extrae todo el ZIP y abre `app/AudioControl.App.exe`, o ejecuta `./Instalar.ps1 -Instalar` desde la carpeta extraída. El instalador conserva la ruta de ejecución bajo `%LOCALAPPDATA%\Programs\AudioControl`, deja una copia de la versión anterior y mantiene fuera de esa ruta las preferencias y los perfiles. Si usas el modo portable con inicio automático, desactiva el inicio antes de mover la aplicación y vuelve a activarlo desde la ruta nueva. Para desinstalar, desactiva el inicio, cierra desde la bandeja y retira únicamente la instalación y las copias identificadas. Consulta `LEEME.txt` para recuperar una copia.
 
 Para generar el ZIP de validación añade `-ValidacionExperimental` al mismo comando. Su instalación predeterminada queda en `%LOCALAPPDATA%\Programs\AudioControl.Validation\AudioControl`.
 
-La edición convencional deshabilita la duplicación, el micrófono experimental y el enrutamiento experimental por aplicación. El paquete omite el auxiliar RoutingProbe y las herramientas de pruebas. Sigue pendiente la validación en equipos limpios y la firma de distribución. La opción `-Candidata rc.4` etiqueta el ZIP y los metadatos de producto y comprueba el bloqueo de los argumentos experimentales. [Campaña final unificada](docs/RELEASE_VALIDATION.md) [Publicación autónoma de .NET](https://learn.microsoft.com/en-us/dotnet/core/deploying/)
+La edición convencional deshabilita la duplicación, el micrófono experimental y el enrutamiento experimental por aplicación. El paquete omite el auxiliar RoutingProbe y las herramientas de pruebas. Sigue pendiente la validación en equipos limpios y la firma de distribución. La opción `-Candidata rc.5` etiqueta el ZIP y los metadatos de producto y comprueba el bloqueo de los argumentos experimentales. [Campaña final unificada](docs/RELEASE_VALIDATION.md) [Publicación autónoma de .NET](https://learn.microsoft.com/en-us/dotnet/core/deploying/)
 
 ## Perfiles y escritorio
 
