@@ -34,6 +34,9 @@ public partial class App : Application
         }
     }
 
+    internal static bool NeuralAvailable { get; } = ValidationDistribution &&
+        System.IO.Directory.Exists(System.IO.Path.Combine(AppContext.BaseDirectory, "F12"));
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -44,6 +47,14 @@ public partial class App : Application
             return;
         }
 
+#if AUDIOCONTROL_VALIDATION
+        if (e.Args is ["--f12-worker"])
+        {
+            try { DeepFilterNative.Start(); Shutdown(0); }
+            catch (Exception) { Shutdown(1); }
+            return;
+        }
+#endif
         var features = ResolveStartupFeatures(e.Args);
         if (e.Args.Contains("--verify-public-distribution", StringComparer.Ordinal))
         {
@@ -96,7 +107,7 @@ public partial class App : Application
                 log.WriteDuplication(item);
         }) : Task.CompletedTask;
         var microphoneEnabled = features.Microphone;
-        var microphone = microphoneEnabled ? new MicrophoneEngine(true) : null;
+        var microphone = microphoneEnabled ? new MicrophoneEngine(true, NeuralAvailable) : null;
         var shell = new ShellViewModel(store, ApplyTheme, monitor, control, defaultControl, sessionMonitor, log.Write,
             Dispatcher, routing, duplication, processCatalog, microphone, EndpointInspector.Read);
         void PowerModeChanged(object sender, PowerModeChangedEventArgs args)

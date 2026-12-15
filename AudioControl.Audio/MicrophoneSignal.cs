@@ -8,10 +8,10 @@ namespace AudioControl.Audio;
 internal readonly record struct MicrophonePacket(int Frames, int Bytes, bool Silent = false,
     bool Discontinuity = false, int Occupied = 0, bool TimestampError = false);
 
-internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity)
+internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity, bool neuralAvailable = false)
 {
     private readonly double scale = Math.ScaleB(1, 1 - format.ValidBits);
-    private readonly MicrophoneProcessingChain chain = new(format.SampleRate, format.Channels);
+    private readonly MicrophoneProcessingChain chain = new(format.SampleRate, format.Channels, neuralAvailable: neuralAvailable);
     private Levels input;
     private Levels output;
     private long samples;
@@ -56,7 +56,7 @@ internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity)
             return;
         }
 
-        chain.Configure(settings);
+        chain.Configure(settings, !packet.Silent);
         activityEvaluated = settings.HasActivity;
         if (settings.HasEffects || settings.HasActivity || chain.FadingOut)
             MeasureProcessed(buffer, packet, settings.HasEffects || chain.FadingOut);
@@ -155,6 +155,7 @@ internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity)
             WindowAudioMilliseconds = samples * 1000d / (format.Channels * format.SampleRate),
             MaxPacketMilliseconds = maxPacketMilliseconds, SanitizedSamples = sanitizedSamples,
             TimestampErrors = timestampErrors,
+            Suppression = chain.Suppression,
             Processing = new(output.Rms(samples), output.Peak, output.Clipped, activityEvaluated,
                 activityDetected, reductionGain < 1 ? -20 * Math.Log10(reductionGain) : 0)
             {

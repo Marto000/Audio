@@ -8,6 +8,8 @@ public sealed record MicrophoneProcessingSettings
     public double HighPassHz { get; init; } = 80;
     public double GateDepthDb { get; init; } = 18;
     public double GateHoldMs { get; init; } = 140;
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public SuppressionMode Suppression { get; init; }
     public bool NoiseReductionEnabled { get; init; }
     public double NoiseIntensity { get; init; } = 0.6;
     public bool VoiceIsolationEnabled { get; init; }
@@ -41,6 +43,8 @@ public sealed record MicrophoneProcessingSettings
         GateHoldMs = Clamp(GateHoldMs, 40, 500, Default.GateHoldMs),
         NoiseIntensity = Clamp(NoiseIntensity, 0, 1, Default.NoiseIntensity),
         VoiceIsolationIntensity = Clamp(VoiceIsolationIntensity, 0.1, 1, Default.VoiceIsolationIntensity),
+        Suppression = !VoiceIsolationEnabled && NoiseReductionEnabled && Enum.IsDefined(Suppression)
+            ? Suppression : SuppressionMode.Conventional,
         NoiseReductionEnabled = NoiseReductionEnabled && !VoiceIsolationEnabled,
         ActivityThresholdDb = Clamp(ActivityThresholdDb, -65, -20, Default.ActivityThresholdDb),
         ManualGainDb = Clamp(ManualGainDb, -18, 18, Default.ManualGainDb),

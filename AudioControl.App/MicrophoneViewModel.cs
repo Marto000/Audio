@@ -39,6 +39,34 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
     public IReadOnlyList<MicrophoneEffectOption> Effects { get; }
     public bool ValidationEnabled => !closed && engine?.Enabled == true;
     public bool CanProcess => ValidationEnabled && processing is not null;
+    public bool CanSelectSuppression => CanProcess && App.NeuralAvailable;
+    public string SuppressionLabel => translate("SuppressionLabel");
+    public string ConventionalLabel => translate("SuppressionConventional");
+    public string NeuralLabel => translate("SuppressionNeural");
+    public string AutomaticLabel => translate("SuppressionAutomatic");
+    public int SuppressionIndex
+    {
+        get => (int)Settings.Suppression;
+        set
+        {
+            if (!CanSelectSuppression || value == SuppressionIndex || !Enum.IsDefined((SuppressionMode)value)) return;
+            LoadProcessing(Settings with
+            {
+                Suppression = (SuppressionMode)value, NoiseReductionEnabled = true, VoiceIsolationEnabled = false,
+                NoiseIntensity = Settings.NoiseReductionEnabled ? Settings.NoiseIntensity : 0.8
+            });
+        }
+    }
+
+    public string SuppressionHint => translate(snapshot.State == MicrophoneState.Capturing
+        ? snapshot.Suppression switch
+        {
+            SuppressionStatus.Neural => "SuppressionNativeActive",
+            SuppressionStatus.Dsp => "SuppressionDspActive",
+            SuppressionStatus.Fallback => "SuppressionBackup",
+            SuppressionStatus.Unsupported => "SuppressionUnsupported",
+            _ => "SuppressionHint"
+        } : "SuppressionHint");
     public string IsolationLabel => translate("MicrophoneIsolation");
     public string IsolationHint => translate("MicrophoneIsolationHint");
     public string IsolationLevel => string.Format(translate("MicrophoneIsolationLevel"), IsolationPercent);
@@ -238,6 +266,7 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
             Notify(nameof(Error));
             Notify(nameof(Guidance));
             Notify(nameof(CanProcess));
+            Notify(nameof(CanSelectSuppression));
             Notify(nameof(ValidationEnabled));
             Notify(nameof(Recovery));
             ResetEffects.UpdateAvailability();
@@ -252,6 +281,8 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
         Notify(nameof(Peak));
         Notify(nameof(Levels));
         Notify(nameof(Details));
+        if (previous.Suppression != snapshot.Suppression || previous.State != snapshot.State)
+            Notify(nameof(SuppressionHint));
         if (previous.Processing != snapshot.Processing)
         {
             Notify(nameof(OutputPeak));
@@ -281,6 +312,8 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
             return;
         var previous = Settings;
         processing!.UpdateProcessing(settings);
+        if (previous.Suppression != Settings.Suppression)
+            Notify(nameof(SuppressionIndex));
         if (previous.VoiceIsolationEnabled != IsolationEnabled)
             Notify(nameof(IsolationEnabled));
         if (previous.VoiceIsolationIntensity != Settings.VoiceIsolationIntensity)

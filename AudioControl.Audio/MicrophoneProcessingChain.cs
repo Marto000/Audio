@@ -4,7 +4,7 @@ using AudioControl.Core;
 namespace AudioControl.Audio;
 
 // Owned by one capture worker. Samples are borrowed for one frame and never retained here.
-internal sealed class MicrophoneProcessingChain(int sampleRate, int channels, IMicrophoneActivityEstimator? estimator = null)
+internal sealed class MicrophoneProcessingChain(int sampleRate, int channels, IMicrophoneActivityEstimator? estimator = null, bool neuralAvailable = false)
 {
     private readonly MicrophoneHighPass highPass = new(sampleRate);
     private readonly MicrophoneNoiseReduction noise = new(sampleRate, channels);
@@ -23,8 +23,24 @@ internal sealed class MicrophoneProcessingChain(int sampleRate, int channels, IM
     public double GateGain => activity.GateGain;
     public double AutomaticGain => dynamics.AutomaticGain;
 
-    public void Configure(MicrophoneProcessingSettings next)
+    private NeuralStream? neural;
+    private bool running;
+    public SuppressionStatus Suppression => settings.Suppression == SuppressionMode.Conventional
+        ? SuppressionStatus.Off : !neuralAvailable || sampleRate != 48000 || channels != 1
+        ? SuppressionStatus.Unsupported : neural?.Status ?? SuppressionStatus.Fallback;
+
+    private void StopNeural()
     {
+        neural?.Dispose();
+        neural = null;
+    }
+
+    public void Configure(MicrophoneProcessingSettings next, bool audible = true)
+    {
+        if (!audible || !next.NoiseReductionEnabled || next.VoiceIsolationEnabled)
+            StopNeural();
+        else if (neuralAvailable && sampleRate == 48000 && channels == 1 && next.Suppression != SuppressionMode.Conventional)
+            neural ??= new NeuralStream(running);
         if (ReferenceEquals(settings, next))
             return;
 
@@ -49,6 +65,8 @@ internal sealed class MicrophoneProcessingChain(int sampleRate, int channels, IM
 
     public void Reset()
     {
+        StopNeural();
+        running = false;
         highPass.Reset();
         noise.Reset();
         activity.Reset();
@@ -58,6 +76,8 @@ internal sealed class MicrophoneProcessingChain(int sampleRate, int channels, IM
     // WASAPI silence must not replay samples from the filter memories. Keep envelope timing.
     public void ClearSamples()
     {
+        StopNeural();
+        running = false;
         highPass.ClearSamples();
         noise.ClearSamples();
     }
@@ -65,11 +85,15 @@ internal sealed class MicrophoneProcessingChain(int sampleRate, int channels, IM
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Process(Span<double> frame)
     {
+        running = true;
         if (settings.HighPassEnabled || !highPass.Bypassed)
             highPass.Process(frame);
+        double raw = neural is null ? 0 : frame[0];
         if (noise.Isolating || settings.NoiseReductionEnabled || !noise.IsBypassed)
             noise.Process(frame, noise.Isolating ? settings.VoiceIsolationIntensity :
                 settings.NoiseReductionEnabled ? settings.NoiseIntensity : 0, smoothBypass: true);
+        if (neural is not null)
+            frame[0] = neural.Process(raw, frame[0], settings.Suppression);
         if (activityEnabled || !activity.GateSettled)
             activity.Process(frame);
         if (effectsEnabled)

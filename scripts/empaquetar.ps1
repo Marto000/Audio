@@ -2,6 +2,7 @@
 param(
     [switch]$ProbarInstalacion,
     [switch]$ValidacionExperimental,
+    [switch]$F12,
     [ValidatePattern('^rc\.[1-9][0-9]*[A-Z]?(\.[1-9][0-9]*)?$')]
     [string]$Candidata,
     [ValidatePattern('^[0-9]+[a-z]$')]
@@ -9,6 +10,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($F12 -and !$ValidacionExperimental) { throw 'F12 requiere validacion experimental.' }
 if ($Candidata -and $Bloque) { throw 'Usa una etiqueta de bloque o una candidata.' }
 
 function Invoke-PackageApplication([string]$Executable, [string]$Arguments) {
@@ -130,7 +132,26 @@ try {
         $identity.ProductVersion -ne $productVersion -or $identity.FileVersion -ne "$version.0") {
         throw 'Metadatos del ejecutable inesperados.'
     }
+    if ($F12) {
+        & "$PSScriptRoot/validar-voces-f12.ps1" -SoloResultados -Automatico
+        $base = Join-Path $root 'artifacts/deepfilternet'
+        $native = Join-Path $app 'F12'
+        $null = [IO.Directory]::CreateDirectory($native)
+        $null = [IO.Directory]::CreateDirectory("$licenses/F12/licenses")
+        function Copy-VerifiedF12($source, $destination, $expected) {
+            Copy-Item -LiteralPath $source -Destination $destination
+            if ((Get-FileHash -LiteralPath $destination).Hash -ne $expected) { throw "SHA-256 F12: $source" }
+        }
+        Copy-VerifiedF12 "$base/minimal-target/x86_64-pc-windows-msvc/release/df.dll" "$native/df.dll" 'FCC68A1AB2EF9E1F718C2E4CBBA368842957379997F3F9FC5C33A6B18C795E66'
+        Copy-VerifiedF12 "$base/source/models/DeepFilterNet3_onnx.tar.gz" "$native/DeepFilterNet3_onnx.tar.gz" 'C94D91F70911001C946E0FABB4AA9ADC37045F45A03B56008CB0C8244CB63616'
+        foreach ($line in Get-Content "$PSScriptRoot/f12-minimal/notices.sha256") {
+            if ($line -notmatch '^([A-F0-9]{64})  ((?:licenses/)?[a-zA-Z0-9.-]+\.(?:txt|html))$') { throw 'Aviso F12 incorrecto.' }
+            Copy-VerifiedF12 "$base/minimal/notices/$($Matches[2])" "$licenses/F12/$($Matches[2])" $Matches[1]
+        }
+        [IO.File]::AppendAllText("$payload/LEEME.txt", "`r`nF12 experimental: mono 48 kHz, 70 ms. Requiere VCRUNTIME140.dll x64 instalado. Sin salida virtual. Consulte licencias/F12.`r`n")
+    }
     foreach ($folder in Get-ChildItem -LiteralPath $app -Directory -Force) {
+        if ($F12 -and $folder.Name -ceq 'F12') { continue }
         if ($folder.Name -notin 'Branding','en','es') { throw "Directorio no previsto: $($folder.Name)" }
     }
     foreach ($file in Get-ChildItem -LiteralPath $payload -File -Recurse -Force) {
@@ -172,6 +193,7 @@ try {
 
     $label = if ($Candidata) { "$version-$Candidata" } elseif ($Bloque) { "$version-$Bloque" } else { $version }
     if ($ValidacionExperimental) { $label += '-validation' }
+    if ($F12) { $label += '-F12' }
     $zipName = "AudioControl-$label-win-x64.zip"
     $temporaryZip = Join-Path $work $zipName
     # El SDK fijado ofrece SmallestSize sin cambiar el formato ZIP ni el instalador.

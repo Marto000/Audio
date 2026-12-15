@@ -35,17 +35,162 @@ Se conservan el DSP convencional y las restricciones experimentales. Para integr
 | Importaciones | ADVAPI32, KERNEL32, bcrypt, ntdll, VCRUNTIME140 y contratos UCRT de matemáticas, ejecución, E/S, configuración regional y memoria. VCRUNTIME140.dll x64 local 14.52.37025.0. Sin exportaciones ni tabla de carga diferida. No se empaquetó el runtime de C++. |
 | Dependencias estáticas | 59 identificadores únicos de paquete y versión en rutas ASCII del EXE, entre ellos hound 3.5.0, rubato 0.14.1, realfft 3.3.0, rustfft 6.1.0, ndarray 0.15.6 y tract-onnx/core/pulse 0.19.16. Ni las cadenas ni [Cargo.lock](https://github.com/Rikorose/DeepFilterNet/blob/v0.5.6/Cargo.lock) determinan por sí solos todo el código enlazado y sus avisos. |
 
-**Licencias.** La [MIT de la versión](https://github.com/Rikorose/DeepFilterNet/blob/v0.5.6/LICENSE-MIT) permite venta y redistribución del código conservando copyright y permiso. El [README etiquetado](https://github.com/Rikorose/DeepFilterNet/blob/v0.5.6/README.md#license) menciona código y el [actual](https://github.com/Rikorose/DeepFilterNet#license) incluye expresamente pesos. Falta contrastar los bytes del modelo con el archivo cubierto y completar la auditoría transitiva.
+**Licencias.** La [MIT de la versión](https://github.com/Rikorose/DeepFilterNet/blob/v0.5.6/LICENSE-MIT) permite venta y redistribución del código conservando copyright y permiso. El [README etiquetado](https://github.com/Rikorose/DeepFilterNet/blob/v0.5.6/README.md#license) menciona código y el [actual](https://github.com/Rikorose/DeepFilterNet#license) incluye expresamente pesos. El contraste posterior de los pesos se recoge en el apartado de la API C.
 
 **Flujo continuo.** El [programa de consola](https://github.com/Rikorose/DeepFilterNet/blob/v0.5.6/libDF/src/bin/enhance_wav.rs#L118-L166) carga el WAV completo, reserva la salida y escribe al finalizar. Su bucle interno no proporciona un canal PCM bidireccional. El [motor](https://github.com/Rikorose/DeepFilterNet/blob/v0.5.6/libDF/src/tract.rs#L291-L295) usa la mayor de las dos anticipaciones, ambas de dos saltos. Con la configuración incrustada, (960 − 480 + 2 × 480) / 48.000 equivale a 30 ms de retardo teórico antes de cómputo y transporte. No es latencia medida. El EXE no sirve para la cadena continua.
 
-**Pasos para reanudar**
+### F12 · API C nativa · base 550333b
 
-1. Desde un equipo con acceso a GitHub, descargar independientemente el activo oficial y el [modelo etiquetado](https://github.com/Rikorose/DeepFilterNet/blob/v0.5.6/models/DeepFilterNet3_onnx.tar.gz). Comparar ambos mediante `Get-FileHash -Algorithm SHA256` con los valores anteriores. Conservar evidencia del origen y confirmar la licencia del modelo si hay diferencias.
-2. Obtener del proveedor el inventario de componentes de la compilación x64 con versiones, características, licencias y avisos, o producir una compilación trazable desde fuente fijada. Verificar los términos de los componentes nativos antes de copiarlos.
-3. Tras verificar procedencia y licencias, comparar WAV autorizados con ruido sintético frente al DSP. Para tiempo real se necesita una compilación x64 auditada de la [API C persistente](https://github.com/Rikorose/DeepFilterNet/blob/v0.5.6/libDF/src/capi.rs), con estado conservado entre bloques. Medir calidad, retardo, p95/p99 frente al salto de 10 ms, CPU y RAM, y probar retorno al DSP ante fallo antes de habilitarla.
+#### Dictamen vigente · integración experimental F12
 
-**Referencia actual.** Release, 50 pruebas dirigidas correctas. En la repetición aislada de FullChainBudgetAndSyntheticEndurance, convencional / aislamiento dieron p95 de 0,0949 / 0,1157 ms, CPU de 78,12 / 93,75 ms por 10 s y RAM residente final del proceso de 108,74 / 109,14 MiB. Se reprodujeron las mezclas sintéticas de rc.6B. Sin mediciones neuronales ni de voz real.
+Solo en el ZIP de validación F12, con activación explícita de micrófono. El modo convencional sigue siendo el predeterminado. Neuronal mantiene DeepFilterNet3 a 6 dB con mezcla adaptativa. Automático estima la energía de ruido de banda ancha a partir de las muestras recibidas, entra en ruta neuronal con relación potencia total/fondo inferior a 7 y vuelve al DSP a partir de 15. Suaviza el cambio en diez bloques. En ambiente limpio aplica DSP con ganancia limitada según la energía residual. La inferencia sigue activa en segundo plano en automático para conservar contexto. Esta preferencia por DSP no implica ahorro de CPU.
+
+Los perfiles guardan el modo. Activar aislamiento de voz o desactivar reducción restablece convencional. Solo se procesa mono a 48 kHz con F12. Otros formatos conservan DSP. El indicador ES/EN distingue respaldo, ruta neuronal, DSP y formato no admitido. Se miden niveles en la cadena local sin salida virtual.
+
+| LibriSpeech | Mejora auto / aislamiento a 5 dB | A 15 dB | Proyección auto a 5 / 15 dB | Bloques DSP a 15 dB |
+| --- | ---: | ---: | ---: | ---: |
+| 1089 | +3,65 / +1,19 dB | +1,57 / +0,46 dB | 91,67 / 97,52 % | 88,4 % |
+| 121 | +3,88 / +1,65 dB | +1,89 / +1,04 dB | 92,77 / 97,75 % | 83,7 % |
+| 1221 | +4,13 / +0,84 dB | +0,29 / −0,81 dB | 94,65 / 94,52 % | 91,2 % |
+
+Con la grabación original la mejora fue +4,21 y +1,45 dB. Prueba directa de selección con intensidad DSP 80 %, sin preámbulo de ruido, retardo nativo 30 ms y p99 máximo de cálculo 0,733 ms. Pasaron los mínimos y la comparación individual en los seis escenarios independientes. La ruta neuronal manual conserva los resultados y limitaciones del ensayo anterior. Estos datos no acreditan calidad perceptiva ni generalización a otros fondos.
+
+El auxiliar de la edición experimental valida SHA-256 antes de aceptar audio. El mezclador recibe tramas por dos colas de cuatro elementos. El retardo es de 70 ms (entrada 10, modelo 30, transporte y fundido 30). Se conserva esa alineación al volver a convencional hasta desactivar el efecto o reiniciar la cadena. Al faltar respuestas se entrega DSP y tras tres fallos consecutivos se interrumpen los reintentos. La prueba del ZIP con cierre forzado obtuvo 204 bloques de ruta adaptativa, 189 de respaldo y siete en transición. Se descartaron 170 solicitudes sin perder salidas. p99 del mezclador 0,053 ms. También se ensayaron los tres modos en la cadena empaquetada y se rechazaron DLL y pesos alterados por separado. Sin captura física.
+
+Con los artefactos auditados y los registros originales disponibles, usar desde la raíz los siguientes comandos. Para volver a medir con los WAV existentes sustituir `-SoloResultados -Automatico` por `-MedirAutomatico`. El ZIP incluye solo el motor, pesos y avisos necesarios además de la distribución experimental. Requiere VCRUNTIME140 x64 instalado. La restauración bloqueada produjo NU1900 por falta de conexión a NuGet. No cambiaron las dependencias.
+
+```powershell
+dotnet build AudioControl.slnx -c Release --no-restore
+.\scripts\validar-voces-f12.ps1 -SoloResultados -Automatico
+.\scripts\empaquetar.ps1 -ValidacionExperimental -F12
+.\scripts\validar-paquete-f12.ps1 -Zip .\artifacts\distribution\AudioControl-1.0.0-validation-F12-win-x64.zip -Sha256 A90174FEBD50D601C602760CB98667F7E2D922A89F852AB78D526F8C33919E16
+```
+
+El hash corresponde a la entrega ensayada. Para otra compilación se debe contrastar su propia huella.
+
+#### Antecedentes · calibración progresiva y recuperación
+
+**Resultado anterior del modo neuronal sin selector.** Las seis mezclas de LibriSpeech cumplen los mínimos de regresión. Para decidir la integración se aplicó la misma comparación con aislamiento que a `voz.wav`, por hablante y nivel. F12 gana en los tres casos a 5 dB y uno de tres a 15 dB. En este último nivel, la media de mejora (+0,38 frente a +0,23 dB) incluye una pérdida del aislamiento con 1221 y oculta dos resultados desfavorables a F12. El DSP y los perfiles actuales siguen intactos. Sin controles nuevos, distribución ni ZIP.
+
+| Hablante | 5 dB F12 / aislamiento | 15 dB F12 / aislamiento | Proyección F12 a 5 / 15 dB | p99 F12 a 5 / 15 dB |
+| --- | ---: | ---: | ---: | ---: |
+| 1089 | +3,58 / +1,19 dB | +0,42 / +0,46 dB | 91,97 / 99,89 % | 0,6602 / 0,4887 ms |
+| 121 | +3,76 / +1,65 dB | +0,48 / +1,04 dB | 93,30 / 99,79 % | 0,6498 / 0,4869 ms |
+| 1221 | +4,13 / +0,84 dB | +0,23 / −0,81 dB | 94,65 / 99,73 % | 0,6929 / 0,6559 ms |
+
+La correlación confirmó 1.440 muestras de retardo en las seis mezclas. La proyección mide la componente alineada con la señal de referencia, no la inteligibilidad. F12 consumió 1.109–1.641 ms de CPU por 41 s frente a 63–125 ms del aislamiento. RAM del proceso con F12 de 157–187 MiB. El siguiente objetivo es evitar la pérdida de mejora con habla poco contaminada, especialmente en 121.
+
+Para evaluar los registros existentes sin ejecutar la DLL, FFmpeg ni las pruebas, usar `powershell -NoProfile -File .\scripts\validar-voces-f12.ps1 -SoloResultados`. El comando devuelve un error si faltan resultados, fallan mínimos o alguna diferencia frente al aislamiento no es positiva. Los registros históricos no incluyen hashes de DLL y WAV. El script los registra en nuevas mediciones.
+
+Los SHA-256 de la DLL y los pesos locales coinciden con los ensayados. El bloqueo coincide con el de la auditoría mínima y se conservan los avisos de los 137 paquetes. Una entrega futura debe acompañar el código y los pesos con sus avisos, las modificaciones, licencias de terceros y biblioteca estándar Rust. Se mantiene VCRUNTIME140 como requisito instalado. FFmpeg, las grabaciones y los registros quedan fuera del producto.
+
+La ruta mínima estima el ruido de banda ancha con la energía suavizada de las segundas diferencias, limita los transitorios y aumenta gradualmente la mezcla. El cálculo usa solo el audio recibido. El arnés recorta al primer bloque audible y coloca la cola de ruido al final. Verifica los primeros 200 ms contra la entrada retardada muestra a muestra, el retardo por correlación, proyección global ≥90 %, mejora positiva y p99 inferior a 10 ms. Son mínimos de regresión. Para aceptar el cambio se compara además con el aislamiento en cada nivel. Pendientes los fondos con poco contenido de alta frecuencia y la escucha perceptiva.
+
+| voz.wav | Mejora adaptativa / aislamiento | Proyección adaptativa | p99 nativo |
+| --- | ---: | ---: | ---: |
+| 5 dB | +4,07 / +0,78 dB | 94,35 % | 0,563 ms |
+| 15 dB | +0,40 / +0,67 dB | 99,76 % | 0,553 ms |
+
+Supresión en la cola de ruido de 6,16 dB y retardo nativo de 30 ms. Medición directa, separada del ensayo de recuperación.
+
+El ensayo sintético con reloj de 10 ms mueve el arranque, las tuberías, el plazo y el reinicio fuera del mezclador. Dos colas preasignadas de cuatro tramas descartan entradas en saturación y respuestas caducadas. La reserva de una respuesta permite fundir a DSP en 10 ms y volver en 40 ms. Ambas rutas llevan seis bloques de retardo total (60 ms). Se verificó la correlación frente a bloques vecinos antes y después del reinicio y la igualdad muestra a muestra del respaldo. Una respuesta omitida provocó un vencimiento a 150 ms. De 400 bloques hubo 310 en ruta adaptativa, 83 DSP y siete en transición. Se descartaron 65 solicitudes de inferencia, sin omitir salidas. El mezclador tardó 0,0354 ms p99 y 0,7354 ms máximo, sin contar el DSP. El incremento máximo atribuible al fundido fue 0,000029 a escala unitaria. En el escalón artificial de 0,5 fue 0,001042 por muestra. Estos resultados no acreditan continuidad física.
+
+**Reproducción con voces independientes.** Se utilizaron los registros de [LibriSpeech test-clean de Panayotov y colaboradores](https://www.openslr.org/12/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). No se usó la muestra no comercial 33711. En Windows con FFmpeg en PATH y la DLL mínima verificada, ejecutar desde la raíz. El script comprueba la [suma publicada](https://www.openslr.org/resources/12/md5sum.txt), concatena y remuestrea hasta 40 s de los hablantes 1089, 121 y 1221. Guarda hashes y registros por hablante en `artifacts/deepfilternet/librispeech`. Omitir `-ConRed` si ya se dispone del archivo en ese directorio.
+
+```powershell
+dotnet build AudioControl.Tests -c Release --no-restore
+$sha = 'FCC68A1AB2EF9E1F718C2E4CBBA368842957379997F3F9FC5C33A6B18C795E66'
+.\scripts\validar-voces-f12.ps1 -ConRed -Sha256 $sha
+```
+
+#### Antecedentes · DLL mínima x64 · 14/12/2026
+
+**Solo pruebas.** El DSP sigue activo. El modelo necesita en este ensayo un segundo inicial de ruido conocido. A 15 dB no supera al aislamiento (+0,54 frente a +0,55 dB). Una grabación no acredita calidad perceptiva general. La recuperación mantiene una espera de hasta dos segundos y un arranque síncrono. Faltan pruebas de arranque con habla, otros hablantes y recuperación sin bloquear la captura. Sin integración ni ZIP.
+
+El candidato `candidate-433af066ba3a428588a8644bc141a9be` tenía ocho vulnerabilidades globales. Solo RUSTSEC-2026-0650 y 0659 alcanzaban la API C por serde_json. El proyecto independiente elimina el cargador SafeTensors de tract-nnef, el modelo embebido, las transformaciones y el registro opcional. Actualiza la cadena de flate2 y cambia anymap2 por anymap3 en liquid-core. Con la misma base RustSec del 11/12, 141 → 137 dependencias x64 (103 normales, 34 de compilación o macros), cero vulnerabilidades y cero advertencias sin exclusiones. La revisión no cubre avisos posteriores.
+
+La adaptación inicializa los tensores, usa copia al escribir para los compartidos y limita las vistas a los búferes contiguos. Quedan conversiones nativas de pares f32 a Complex32 y la frontera C con punteros. El arnés rechaza tamaños incorrectos, alias, llamadas desde otro hilo y sesiones liberadas. No se ha demostrado ausencia de errores de memoria. Compilación Release con advertencias de Rust. SHA-256 ensayado `FCC68A1AB2EF9E1F718C2E4CBBA368842957379997F3F9FC5C33A6B18C795E66`.
+
+| Entrada | Mejora | Proyección | p99 de cálculo | CPU / 41 s | RAM del proceso |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 5 dB | +4,26 dB | 92,74 % | 0,588 ms | 1.344 ms | 201,65 MiB |
+| 15 dB | +0,54 dB | 99,80 % | 0,833 ms | 1.797 ms | 220,57 MiB |
+
+Misma voz, mezcla y proyección que en el ensayo anterior. Supresión de 5,95 dB y retardo de 30 ms en ambos casos. En el ensayo separado con fallo inducido hubo 134 respuestas y 26 bloques DSP, p99 de 0,776 ms con transporte en respuestas útiles.
+
+En `artifacts/deepfilternet/minimal` se generan `tree.txt`, `rustsec.json`, `licenses.csv` y `notices`. Se verificaron los archivos de los paquetes y los pesos. Se conserva MIT para código y modelo, los avisos de Rust, Unicode y las modificaciones locales. nom-language usa la licencia raíz de nom 8.0.0 de la misma revisión. Se comprobó con dumpbin la dependencia de VCRUNTIME140.dll además de Windows y UCRT. Se usa el runtime instalado. No se autoriza empaquetar el runtime ni la voz.
+
+Con el candidato indicado, la fuente original del modelo, la caché local de Cargo, Rust 1.100.1 MSVC x64 y la base local ya preparados, ejecutar desde la raíz. Sin `-Build` solo se prepara y audita. Usar el hash de la compilación revisada si difiere del ensayado.
+
+```powershell
+.\scripts\f12-minimal.ps1 -Build
+dotnet build AudioControl.Tests -c Release --no-restore
+$sha = 'FCC68A1AB2EF9E1F718C2E4CBBA368842957379997F3F9FC5C33A6B18C795E66'
+.\scripts\probar-deepfilter.ps1 -Minima -Sha256 $sha -Voz .\artifacts\deepfilternet\voz.wav
+.\scripts\probar-deepfilter.ps1 -Minima -Sha256 $sha -Recuperacion
+```
+
+#### Antecedentes · DLL original
+
+
+Se verificó el árbol limpio de `artifacts/deepfilternet/source`, origen Rikorose/DeepFilterNet, etiqueta v0.5.6, revisión `978576aa8400552a4ce9730838c635aa30db5e61`. El modelo de esa revisión coincide byte a byte por SHA-256 con el gzip del EXE anterior. Se conserva la opción MIT para el código y los pesos del repositorio con los avisos correspondientes. La voz incluida (Freesound 33711) figura como CC BY-NC 3.0 en `assets/README.md`. Queda excluida.
+
+**Compilación local verificada.** Rust y Cargo 1.100.1 MSVC x64, `--release --locked --offline`. El script compila únicamente la biblioteca con `capi` y sin características predeterminadas. Rust rechazó la inferencia de tipos en time 0.3.28 (E0282). El script verifica el archivo original y anota el tipo de la colección en una copia aislada mediante la opción paths de Cargo. La revisión, el registro y Cargo.lock permanecen intactos. Es una compilación con modificación local, no una reproducción binaria del original. Hubo advertencias de Rust. SHA-256 de la DLL ensayada `CE227CBE1E0EC2B9C77F8215942139FF542531EE6562A97C81F624EF30FF65D6`. Cada compilación genera su propio comprobante.
+
+**Decisión de aceptación.** Conservar el DSP. La DLL no entra en AudioControl ni en un ZIP. Hay vulnerabilidades abiertas y el ensayo de recuperación no acredita continuidad en tiempo real. Los ensayos siguientes no activan el micrófono. Los fuentes externos, binarios, avisos generados y muestras permanecen en `artifacts/deepfilternet`, fuera de Git.
+
+#### Voz y atenuación adaptativa
+
+Se usaron los primeros 40 s de `voz.wav` facilitado para la evaluación (mono PCM16, 48 kHz, SHA-256 `C1EDCA0940FBFC2598C5EC2230B9FEF25832BB9E17A213322453C6D35BE78016`). No hay licencia adjunta para redistribuir la grabación. Se excluye de las entregas. Es una sola muestra. La proyección de amplitud y la reducción del error cuadrático no establecen inteligibilidad perceptiva.
+
+Se anteponen dos segundos de ruido variable, semilla 992. Se escala el ruido a la relación señal/ruido indicada durante la voz. La variante adaptativa estima el fondo durante el primer segundo, suaviza la potencia de entrada y mezcla gradualmente el resultado neuronal limitado a 6 dB con la entrada retardada 1.440 muestras. No consulta la voz limpia ni la relación señal/ruido objetivo para elegir la mezcla. El paso directo alineado mantiene la inferencia activa. El límite nativo 0 se verificó aparte con igualdad exacta, pero saltaría a retardo cero si se conmutase en vivo.
+
+| Entrada | Motor | Mejora | Proyección | p99 de cálculo | CPU en 41 s | RAM del proceso |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 5 dB | Convencional | +0,09 dB | 99,33 % | 0,049 ms | 125 ms | 136,80 MiB |
+| 5 dB | Aislamiento | +0,74 dB | 98,92 % | 0,056 ms | 156 ms | 145,21 MiB |
+| 5 dB | Adaptativo | +4,26 dB | 92,74 % | 0,901 ms | 1.844 ms | 199,57 MiB |
+| 15 dB | Convencional | +0,20 dB | 99,52 % | 0,032 ms | 78 ms | 171,99 MiB |
+| 15 dB | Aislamiento | +0,55 dB | 99,24 % | 0,038 ms | 125 ms | 179,88 MiB |
+| 15 dB | Adaptativo | +0,54 dB | 99,80 % | 0,857 ms | 1.891 ms | 218,49 MiB |
+
+La correlación confirmó 30 ms de retardo nativo y cero en DSP. El adaptativo dejó pasar la entrada en 85 y 2.821 de los 4.000 bloques de voz, respectivamente. Sin límite, DFN3 dio +3,39 y −8,74 dB. El límite fijo de 12 dB dio +4,82 y −6,31 dB. La RAM incluye el proceso y los casos anteriores de cada serie. El p99 excluye transporte y dispositivos. Falta validar el arranque sin un segundo de ruido conocido, otros hablantes y fondos cambiantes.
+
+**Recuperación aislada.** El auxiliar x64 de pruebas carga la DLL y los pesos verificados con estado persistente, procesa bloques mono de 480 muestras y responde por tuberías privadas. El padre mantiene el DSP convencional con tres bloques de retardo. En 160 bloques se interrumpió el hijo en el 80 y se reinició en el 100. Se observaron 134 respuestas nativas útiles y 26 bloques de respaldo, incluidos los dos arranques. p99 de transporte e inferencia de 0,887 ms en las respuestas útiles. El ensayo usa límite fijo de 6 dB. La espera al iniciar y el plazo de dos segundos para detectar un bloqueo impiden emplear este protocolo directamente en un hilo de captura. No se acredita recuperación sin cortes.
+
+#### Seguridad y distribución
+
+Base local RustSec `9af89d8dc6de67777f9d58b78106c8add835ea2b` del 11/12/2026, cargo-audit 0.23.0, Windows x86_64. Se verificaron los SHA-256 de los 129 archivos del grafo. El informe íntegro `capi-rustsec.json` conserva los 14 hallazgos de vulnerabilidad del espacio de trabajo y sus advertencias. El cruce por nombre y versión de `capi-findings.csv` arroja seis vulnerabilidades y siete advertencias en el grafo C, sin exclusiones de avisos.
+
+| Componente | Dictamen para esta DLL y objetivo |
+| --- | --- |
+| bytes 1.4.0, RUSTSEC-2026-0007 | No se encontró uso directo de BytesMut::reserve en los lectores inspeccionados. Fijar 1.11.1. |
+| tar 0.4.40, RUSTSEC-2026-0067 y 0068 | El modelo fijado por hash se lee en memoria sin extracción a disco. El lector sí interpreta cabeceras PAX. Fijar 0.4.45. |
+| time 0.3.28, RUSTSEC-2026-0009 | Solo compilación vía liquid. La anotación local no corrige el análisis RFC 2822. Fijar 0.3.47. |
+| tract-nnef 0.19.16, RUSTSEC-2026-0217 | La API carga ONNX, no ofrece modelos NNEF arbitrarios. La rama 0.21 corregida restringe time a versiones anteriores a 0.3.42. Evaluar tract 0.22.2 y su ndarray compatible. |
+| transpose 0.2.2, RUSTSEC-2023-0080 | Dependencia de rustfft. Las dimensiones son fijas en el ensayo. Corregir el desbordamiento en 0.2.3. |
+| Advertencias | Revisar anyhow 1.0.103, memmap2 desde 0.9.11 y rand 0.8.6 por avisos de seguridad. El grafo actual no activa log de rand. ahash 0.7.6 retirado, candidato 0.7.8. adler, anymap2 y paste sin mantenimiento. No se sustituyen automáticamente. |
+
+**Candidato separado.** Cargo resolvió en una copia los cambios precisos de bytes, transpose, anyhow, rand y ahash. El bloqueo parcial baja de 14 a 12 vulnerabilidades globales, pero aún no se han obtenido todos los archivos. No es una DLL corregida. La actualización restante se detuvo por falta de anymap3 y denegación del socket a crates.io. No se modificó el checkout original. La rama nueva puede requerir adaptar la API de tract. Revisar todo cambio transitivo y los avisos antes de compilar. El script externo no ejecuta la biblioteca ni reemplaza binarios.
+
+**Avisos.** `notices/THIRD-PARTY.txt` reúne DeepFilterNet, los pesos, la modificación local y los 129 componentes, incluidas las 50 dependencias exclusivas de compilación o macros. Se incorporaron los avisos de [RealFFT](https://github.com/HEnquist/realfft/blob/master/LICENSE) y [crunchy](https://github.com/eira-fransham/crunchy/blob/master/LICENSE) publicados por sus autores, y la opción Apache-2.0 para half. Se adjuntan los avisos y licencias de la biblioteca estándar Rust. Hay que regenerarlos para cada grafo nuevo. El uso local de VCRUNTIME140.dll no concede [derechos de redistribución](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files?view=msvc-170). No se incluye dicho runtime.
+
+#### Reproducción histórica de la DLL original
+
+Con el SDK, Rust MSVC x64, cargo-audit, la caché y la base indicados, ejecutar en un equipo con acceso a crates.io y GitHub el siguiente comando. Crea una copia nueva bajo `artifacts/deepfilternet/candidate-*`. Si falla, conservar la salida. Revisar `lock.diff`, `capi-dependencies.txt` y `rustsec.json` cuando finalice la resolución. La auditoría devuelve error mientras haya vulnerabilidades, incluidas las del espacio de trabajo completo.
+
+```powershell
+powershell -NoProfile -File .\scripts\preparar-seguridad-f12.ps1 -ConRed
+```
+
+Para reproducir el ensayo de la DLL original, compilar primero los tests si su binario no está actualizado. El auxiliar se compila desde una copia aislada para evitar que el SDK sustituya el bloqueo de los tests. La auditoría final es local y debe señalar el bloqueo actual.
+
+```powershell
+dotnet build AudioControl.Tests -c Release --no-restore
+powershell -NoProfile -File .\scripts\probar-deepfilter.ps1 -Voz .\artifacts\deepfilternet\voz.wav
+powershell -NoProfile -File .\scripts\probar-deepfilter.ps1 -Recuperacion
+powershell -NoProfile -File .\scripts\auditar-deepfilter.ps1
+```
 
 ### Comparación local en Release
 

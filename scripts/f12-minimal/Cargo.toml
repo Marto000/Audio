@@ -1,0 +1,39 @@
+[package]
+name = "deep_filter"
+version = "0.5.6"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+autobins = false
+
+[workspace]
+resolver = "2"
+
+[lib]
+name = "df"
+crate-type = ["cdylib"]
+
+[features]
+capi = ["tract"]
+tract = []
+
+[dependencies]
+anyhow = "=1.0.103"
+flate2 = "=1.1.10"
+itertools = "=0.10.5"
+log = "=0.4.20"
+ndarray = "=0.16.1"
+num-complex = "=0.4.4"
+realfft = "=3.3.0"
+rust-ini = "=0.19.0"
+tar = { version = "=0.4.45", default-features = false }
+tract-core = "=0.22.2"
+tract-onnx = "=0.22.2"
+tract-pulse = "=0.22.2"
+
+[patch.crates-io]
+tract-nnef = { path = "vendor/tract-nnef-0.22.2" }
+liquid-core = { path = "vendor/liquid-core-0.26.11" }
+
+[profile.release]
+lto = "thin"
+strip = "symbols"

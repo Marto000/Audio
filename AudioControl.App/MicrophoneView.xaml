@@ -70,6 +70,16 @@
         <Border Style="{DynamicResource CardStyle}">
             <StackPanel>
                 <StackPanel Visibility="{Binding CanProcess, Converter={StaticResource ShowParameters}}" Margin="0,0,0,12">
+                    <StackPanel Margin="0,0,0,12" Visibility="{Binding CanSelectSuppression, Converter={StaticResource ShowParameters}}">
+                        <TextBlock Text="{Binding SuppressionLabel}" TextWrapping="Wrap" />
+                        <ComboBox SelectedIndex="{Binding SuppressionIndex, Mode=TwoWay}" Margin="0,4"
+                                  AutomationProperties.Name="{Binding SuppressionLabel}" AutomationProperties.HelpText="{Binding SuppressionHint}">
+                            <ComboBoxItem Content="{Binding ConventionalLabel}" />
+                            <ComboBoxItem Content="{Binding NeuralLabel}" />
+                            <ComboBoxItem Content="{Binding AutomaticLabel}" />
+                        </ComboBox>
+                        <TextBlock Text="{Binding SuppressionHint}" TextWrapping="Wrap" />
+                    </StackPanel>
                     <CheckBox x:Name="VoiceIsolation" IsChecked="{Binding IsolationEnabled, Mode=TwoWay}"
                               AutomationProperties.Name="{Binding IsolationLabel}" AutomationProperties.HelpText="{Binding IsolationHint}"
                               Foreground="{DynamicResource TextBrush}" FocusVisualStyle="{DynamicResource KeyboardFocus}">

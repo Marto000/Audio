@@ -26,6 +26,7 @@ public readonly record struct MicrophoneSnapshot(
     public long TimestampErrors { get; init; }
     public double WindowAudioMilliseconds { get; init; }
     public double MaxPacketMilliseconds { get; init; }
+    public SuppressionStatus Suppression { get; init; }
     public MicrophoneProcessingMetrics Processing { get; init; }
     public bool ResourcesInUse => State is MicrophoneState.Preparing or MicrophoneState.Capturing
         or MicrophoneState.Stopping or MicrophoneState.ReleasePending;

@@ -6,7 +6,7 @@ using Xunit.Abstractions;
 
 namespace AudioControl.Tests;
 
-public sealed class MicrophoneVoiceIsolationTests(ITestOutputHelper output)
+public sealed partial class MicrophoneVoiceIsolationTests(ITestOutputHelper output)
 {
     private const int Rate = 48000;
     private static readonly MicrophoneProcessingSettings Isolation = new() { VoiceIsolationEnabled = true };

@@ -17,6 +17,7 @@
     <DefineConstants Condition="'$(ValidationDistribution)' == 'true'">$(DefineConstants);AUDIOCONTROL_VALIDATION</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="DeepFilterNative.cs" Condition="'$(ValidationDistribution)' != 'true'" />
     <Resource Include="Branding/principal.ico" />
     <None Update="Branding/principal.ico;Branding/bandeja-*.ico"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

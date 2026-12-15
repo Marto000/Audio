@@ -498,4 +498,13 @@ Technical status {7} · 0x{8:X8}</value></data>
   <data name="GamingInputDown" xml:space="preserve"><value>Microphone volume down</value></data>
   <data name="GamingInputMute" xml:space="preserve"><value>Toggle microphone mute</value></data>
   <data name="GamingReturn" xml:space="preserve"><value>Could not confirm focus returned to the game. Select it with Alt+Tab or from the taskbar.</value></data>
+  <data name="SuppressionLabel" xml:space="preserve"><value>Noise suppression mode</value></data>
+  <data name="SuppressionConventional" xml:space="preserve"><value>Conventional (DSP)</value></data>
+  <data name="SuppressionNeural" xml:space="preserve"><value>Neural (DeepFilterNet3)</value></data>
+  <data name="SuppressionAutomatic" xml:space="preserve"><value>Automatic (DSP and neural)</value></data>
+  <data name="SuppressionHint" xml:space="preserve"><value>Automatic favors DSP in quiet conditions. Neural and automatic require 48 kHz mono and add 70 ms. Selecting either enables noise reduction.</value></data>
+  <data name="SuppressionNativeActive" xml:space="preserve"><value>Neural path active · 70 ms</value></data>
+  <data name="SuppressionDspActive" xml:space="preserve"><value>Low noise · DSP active · 70 ms</value></data>
+  <data name="SuppressionBackup" xml:space="preserve"><value>Backup DSP · The neural engine is starting or unavailable.</value></data>
+  <data name="SuppressionUnsupported" xml:space="preserve"><value>Backup DSP · 48 kHz mono required.</value></data>
 </root>

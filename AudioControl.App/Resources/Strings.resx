@@ -498,4 +498,13 @@ Estado técnico {7} · 0x{8:X8}</value></data>
   <data name="GamingInputDown" xml:space="preserve"><value>Bajar micrófono</value></data>
   <data name="GamingInputMute" xml:space="preserve"><value>Silenciar o activar micrófono</value></data>
   <data name="GamingReturn" xml:space="preserve"><value>No se pudo confirmar el retorno al juego. Selecciónalo con Alt+Tab o desde la barra de tareas.</value></data>
+  <data name="SuppressionLabel" xml:space="preserve"><value>Modo de reducción de ruido</value></data>
+  <data name="SuppressionConventional" xml:space="preserve"><value>Convencional (DSP)</value></data>
+  <data name="SuppressionNeural" xml:space="preserve"><value>Neuronal (DeepFilterNet3)</value></data>
+  <data name="SuppressionAutomatic" xml:space="preserve"><value>Automático (DSP y neuronal)</value></data>
+  <data name="SuppressionHint" xml:space="preserve"><value>Automático prioriza el DSP con poco ruido. Neuronal y automático requieren mono a 48 kHz y añaden 70 ms. Seleccionarlos activa la reducción de ruido.</value></data>
+  <data name="SuppressionNativeActive" xml:space="preserve"><value>Ruta neuronal activa · 70 ms</value></data>
+  <data name="SuppressionDspActive" xml:space="preserve"><value>Ruido bajo · DSP activo · 70 ms</value></data>
+  <data name="SuppressionBackup" xml:space="preserve"><value>DSP de respaldo · El motor neuronal se está iniciando o no responde.</value></data>
+  <data name="SuppressionUnsupported" xml:space="preserve"><value>DSP de respaldo · Se requiere mono a 48 kHz.</value></data>
 </root>

@@ -37,7 +37,9 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
     private MicrophoneSnapshot snapshot;
     private MicrophoneProcessingSettings processing = MicrophoneProcessingSettings.Default;
 
-    public MicrophoneEngine(bool enabled) : this(enabled, new WindowsMicrophoneBackend()) { }
+    private readonly bool neuralAvailable;
+    public MicrophoneEngine(bool enabled, bool neuralAvailable = false) : this(enabled, new WindowsMicrophoneBackend())
+        => this.neuralAvailable = enabled && neuralAvailable;
 
     internal MicrophoneEngine(bool enabled, IMicrophoneBackend backend, TimeSpan? deadline = null)
     {
@@ -177,7 +179,7 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
                 throw new MicrophoneFailure(MicrophoneError.UnsupportedFormat);
 
             buffer = new byte[capacity * format.FrameBytes];
-            signal = new MicrophoneSignal(format, capacity);
+            signal = new MicrophoneSignal(format, capacity, neuralAvailable);
             cancellation.ThrowIfCancellationRequested();
             stream.Start(cancellation);
             cancellation.ThrowIfCancellationRequested();
