@@ -116,7 +116,8 @@ public partial class App : Application
                 log.WriteDuplication(item);
         }) : Task.CompletedTask;
         var microphoneEnabled = features.Microphone;
-        var microphone = microphoneEnabled ? new MicrophoneEngine(true, NeuralAvailable, EchoAvailable) : null;
+        var microphone = microphoneEnabled ? new MicrophoneEngine(true, NeuralAvailable, EchoAvailable,
+            ShowVirtualMicrophoneSimulation(e.Args, PublicDistribution, ValidationDistribution)) : null;
         var shell = new ShellViewModel(store, ApplyTheme, monitor, control, defaultControl, sessionMonitor, log.Write,
             Dispatcher, routing, duplication, processCatalog, microphone, EndpointInspector.Read);
         void PowerModeChanged(object sender, PowerModeChangedEventArgs args)
@@ -125,10 +126,39 @@ public partial class App : Application
                 return;
             var suspended = args.Mode == PowerModes.Suspend;
             microphone?.SetSuspended(suspended);
+            _ = Dispatcher.InvokeAsync(shell.Microphone.UpdateSimulationAvailability);
             if (duplication?.IsEnabled == true)
             {
                 duplication.SetSuspended(suspended);
                 _ = Dispatcher.InvokeAsync(shell.Duplication.Refresh);
+            }
+        }
+
+        void SessionChanged(object sender, SessionSwitchEventArgs args)
+        {
+            if (args.Reason is SessionSwitchReason.SessionLock or SessionSwitchReason.SessionLogoff)
+                microphone?.SetSimulationSessionLocked(true);
+            else if (args.Reason == SessionSwitchReason.SessionUnlock)
+                microphone?.SetSimulationSessionLocked(false);
+            _ = Dispatcher.InvokeAsync(() =>
+            {
+                shell.Microphone.Refresh();
+                shell.Microphone.UpdateSimulationAvailability();
+            });
+        }
+
+        var sessionSubscribed = false;
+        if (microphone?.SimulationAvailable == true)
+        {
+            try
+            {
+                SystemEvents.SessionSwitch += SessionChanged;
+                sessionSubscribed = true;
+            }
+            catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                microphone.SetSimulationSessionLocked(true);
+                log.Write("microphone.session-notifications", error);
             }
         }
 
@@ -263,6 +293,11 @@ public partial class App : Application
                     try { SystemEvents.PowerModeChanged -= PowerModeChanged; }
                     catch (Exception error) { log.Write("desktop.close", error); }
                 }
+                if (sessionSubscribed)
+                {
+                    try { SystemEvents.SessionSwitch -= SessionChanged; }
+                    catch (Exception error) { log.Write("desktop.close", error); }
+                }
                 diagnostics?.Writer.TryComplete();
                 try { await diagnosticWriter; }
                 catch (Exception error) { log.Write("duplication.diagnostics", error); }
@@ -300,6 +335,9 @@ public partial class App : Application
         return (routing, !Has("--disable-duplication") && (all || Has("--validate-duplication")),
             !Has("--disable-microphone") && (all || MicrophoneEngine.ValidationRequested(args)));
     }
+
+    internal static bool ShowVirtualMicrophoneSimulation(IEnumerable<string> args, bool isPublic, bool validation) =>
+        !isPublic && !validation && args.Contains("--validate-virtual-microphone", StringComparer.Ordinal);
 
     private void ApplyTheme(AppTheme theme) => ThemeManager.Apply(this, theme);
 }

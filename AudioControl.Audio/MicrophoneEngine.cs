@@ -24,31 +24,43 @@ internal sealed class MicrophoneFailure(MicrophoneError error, int code = 0) : E
     public int Code { get; } = code;
 }
 
-public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessingControl
+public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessingControl, IVirtualMicrophoneControl
 {
     internal const int MaximumFrames = 32768;
     internal static readonly TimeSpan PublishInterval = TimeSpan.FromMilliseconds(100);
     private readonly object gate = new();
     private readonly IMicrophoneBackend backend;
     private readonly TimeSpan deadline;
+    private readonly IMicrophoneBackend? synthetic;
+    private readonly IVirtualMicrophoneTransport? simulation;
+    private VirtualMicrophoneSnapshot virtualSnapshot;
     private bool suspended;
     private bool closed;
+    private bool simulationSessionLocked;
     private Session? session;
     private MicrophoneSnapshot snapshot;
     private MicrophoneProcessingSettings processing = MicrophoneProcessingSettings.Default;
 
     private readonly bool neuralAvailable, echoAvailable;
-    public MicrophoneEngine(bool enabled, bool neuralAvailable = false, bool echoAvailable = false) : this(enabled, new WindowsMicrophoneBackend())
+    public MicrophoneEngine(bool enabled, bool neuralAvailable = false, bool echoAvailable = false,
+        bool enableVirtualSimulation = false) : this(enabled, new WindowsMicrophoneBackend(),
+        synthetic: enableVirtualSimulation ? new SyntheticMicrophoneBackend(() =>
+            new WindowsMicrophoneBackend.Lease(WindowsMicrophoneBackend.LeaseName)) : null,
+        simulation: enableVirtualSimulation ? new SimulatedVirtualMicrophoneTransport(
+            new WindowsDuplicationBackend().AcquireSession) : null)
     {
         this.neuralAvailable = enabled && neuralAvailable;
         this.echoAvailable = enabled && echoAvailable;
     }
 
-    internal MicrophoneEngine(bool enabled, IMicrophoneBackend backend, TimeSpan? deadline = null)
+    internal MicrophoneEngine(bool enabled, IMicrophoneBackend backend, TimeSpan? deadline = null,
+        IMicrophoneBackend? synthetic = null, IVirtualMicrophoneTransport? simulation = null)
     {
         Enabled = enabled;
         this.backend = backend;
         this.deadline = deadline ?? TimeSpan.FromSeconds(3);
+        this.synthetic = synthetic;
+        this.simulation = simulation;
     }
 
     public static bool ValidationRequested(IEnumerable<string> arguments) =>
@@ -79,11 +91,40 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
             Volatile.Write(ref processing, settings.Normalize());
     }
 
-    public bool Start(string? endpointId)
+    public bool SimulationAvailable
+    {
+        get { lock (gate) return Enabled && !closed && !simulationSessionLocked && !suspended && synthetic is not null && simulation is not null; }
+    }
+
+    public VirtualMicrophoneSnapshot VirtualSnapshot
+    {
+        get
+        {
+            lock (gate)
+            {
+                if (session?.Virtual is not { } output)
+                    return virtualSnapshot;
+                var current = output.Snapshot;
+                return snapshot.State switch
+                {
+                    MicrophoneState.Stopping => current with { State = VirtualMicrophoneState.Stopping },
+                    MicrophoneState.ReleasePending => current with { State = VirtualMicrophoneState.ReleasePending },
+                    _ => current
+                };
+            }
+        }
+    }
+
+    public bool Start(string? endpointId) => Start(endpointId, null);
+
+    public bool StartSimulation() => SimulationAvailable && Start(SyntheticMicrophoneBackend.SourceId, simulation);
+
+    private bool Start(string? endpointId, IVirtualMicrophoneTransport? transport)
     {
         lock (gate)
         {
-            if (!Enabled || closed || suspended || session is not null)
+            if (!Enabled || closed || suspended || session is not null ||
+                (transport is not null && simulationSessionLocked))
                 return false;
 
             if (string.IsNullOrWhiteSpace(endpointId))
@@ -92,9 +133,10 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
                 return false;
             }
 
-            var operation = new Session();
+            var operation = new Session(transport);
             session = operation;
-            snapshot = new(MicrophoneState.Preparing);
+            virtualSnapshot = default;
+            snapshot = new(MicrophoneState.Preparing) { IsSimulation = transport is not null };
             operation.Watchdog = new Timer(_ => Watch(operation), null, 50, 50);
             operation.Worker = Task.Factory.StartNew(() => Run(operation, endpointId),
                 CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
@@ -106,6 +148,16 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
     {
         lock (gate)
             RequestStop();
+    }
+
+    public void SetSimulationSessionLocked(bool value)
+    {
+        lock (gate)
+        {
+            simulationSessionLocked = value;
+            if (value && session?.Virtual is not null)
+                RequestStop();
+        }
     }
 
     public void SetSuspended(bool value)
@@ -130,7 +182,7 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
 
     private void RequestStop()
     {
-        if (session is null || session.Cancellation.IsCancellationRequested)
+        if (session is null || session.StopRequested != 0)
             return;
 
         if (session.StopRequested == 0)
@@ -151,7 +203,13 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
                     snapshot = snapshot with { State = MicrophoneState.ReleasePending };
                 return;
             }
-            if (Stopwatch.GetElapsedTime(Volatile.Read(ref operation.Progress)) >= deadline)
+            if (operation.Cancellation.IsCancellationRequested)
+            {
+                RequestStop();
+                return;
+            }
+            if (Stopwatch.GetElapsedTime(Volatile.Read(ref operation.Progress)) >= deadline ||
+                (operation.Virtual is { } output && Stopwatch.GetElapsedTime(output.Progress) >= deadline))
             {
                 snapshot = snapshot with { Error = MicrophoneError.TimedOut };
                 RequestStop();
@@ -162,6 +220,11 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
     private void Run(Session operation, string endpointId)
     {
         var cancellation = operation.Cancellation.Token;
+        var output = operation.Virtual;
+        var capture = output is null ? backend : synthetic!;
+        var retiring = output is null ? null : new List<Task>(4);
+        Task? renderer = null;
+        IDisposable? outputLease = null;
         IDisposable? lease = null;
         IMicrophoneStream? stream = null;
         byte[]? buffer = null;
@@ -169,20 +232,31 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
         long started = 0;
         var error = MicrophoneError.None;
         var code = 0;
+        var virtualError = VirtualMicrophoneError.None;
         var failureStage = MicrophoneError.InitializationFailed;
         try
         {
             cancellation.ThrowIfCancellationRequested();
-            lease = backend.Acquire();
+            lease = capture.Acquire();
             cancellation.ThrowIfCancellationRequested();
-            stream = backend.Open(endpointId, cancellation);
+            outputLease = output?.Reserve();
+            cancellation.ThrowIfCancellationRequested();
+            stream = capture.Open(endpointId, cancellation);
             var format = stream.Format;
             var capacity = stream.Capacity;
             if (!format.Supported || capacity is <= 0 or > MaximumFrames)
                 throw new MicrophoneFailure(MicrophoneError.UnsupportedFormat);
 
             buffer = new byte[capacity * format.FrameBytes];
-            signal = new MicrophoneSignal(format, capacity, neuralAvailable, echoAvailable);
+            if (output is not null)
+            {
+                if (capacity > format.SampleRate * VirtualMicrophoneBuffer.MaximumMs / 1000)
+                    throw new VirtualMicrophoneFailure(VirtualMicrophoneError.UnsupportedFormat);
+                renderer = output.Start(format);
+                output.WaitUntilReady();
+            }
+            signal = new MicrophoneSignal(format, capacity, neuralAvailable, echoAvailable, output,
+                retiring is null ? null : retiring.Add, output is null ? null : live => new EchoStream(live, usePlayback: false));
             cancellation.ThrowIfCancellationRequested();
             stream.Start(cancellation);
             cancellation.ThrowIfCancellationRequested();
@@ -192,7 +266,7 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
             lock (gate)
             {
                 cancellation.ThrowIfCancellationRequested();
-                snapshot = new(MicrophoneState.Capturing, Format: format, Capacity: capacity);
+                snapshot = new(MicrophoneState.Capturing, Format: format, Capacity: capacity) { IsSimulation = output is not null };
             }
 
             failureStage = MicrophoneError.CaptureFailed;
@@ -210,6 +284,12 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
                     {
                         cancellation.ThrowIfCancellationRequested();
                         signal.Measure(buffer, packet, ProcessingSettings);
+                        if (retiring is not null)
+                        {
+                            retiring.RemoveAll(task => task.IsCompletedSuccessfully);
+                            if (retiring.Count >= 4 || retiring.Exists(task => task.IsFaulted))
+                                throw new VirtualMicrophoneFailure(VirtualMicrophoneError.Release);
+                        }
                     }
                     finally
                     {
@@ -230,10 +310,16 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
                     }
                 }
                 while (packet.Frames > 0);
+                output?.CaptureBatchComplete();
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         catch (MicrophoneFailure failure) { error = failure.Error; code = failure.Code; }
+        catch (VirtualMicrophoneFailure failure) { virtualError = failure.Error; }
+        catch (DuplicationFailure failure) when (output is not null)
+        {
+            virtualError = failure.Error == DuplicationError.Busy ? VirtualMicrophoneError.Busy : VirtualMicrophoneError.Output;
+        }
         catch (Exception failure) { error = failureStage; code = failure.HResult; }
         finally
         {
@@ -245,6 +331,8 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
                 if (snapshot.State != MicrophoneState.ReleasePending)
                     snapshot = snapshot with { State = MicrophoneState.Stopping };
             }
+            if (output is not null)
+                operation.Cancellation.Cancel();
             signal?.Clear();
             if (buffer is not null)
                 Array.Clear(buffer);
@@ -252,7 +340,21 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
             try
             {
                 try { stream?.Dispose(); }
-                finally { lease?.Dispose(); }
+                finally
+                {
+                    try
+                    {
+                        renderer?.GetAwaiter().GetResult();
+                        output?.Clear();
+                        if (retiring is { Count: > 0 })
+                            Task.WhenAll(retiring).GetAwaiter().GetResult();
+                    }
+                    finally
+                    {
+                        try { outputLease?.Dispose(); }
+                        finally { lease?.Dispose(); }
+                    }
+                }
             }
             catch (Exception failure)
             {
@@ -269,6 +371,25 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
                     State = error == MicrophoneError.None ? MicrophoneState.Idle : MicrophoneState.Error,
                     Error = error, Code = code, Rms = 0, Peak = 0, Clipped = false, Occupied = 0, Echo = default, Processing = default
                 };
+                if (output is not null)
+                {
+                    virtualError = virtualError != VirtualMicrophoneError.None ? virtualError : output.Error;
+                    if (virtualError == VirtualMicrophoneError.None)
+                        virtualError = error switch
+                        {
+                            MicrophoneError.None => VirtualMicrophoneError.None,
+                            MicrophoneError.Busy => VirtualMicrophoneError.Busy,
+                            MicrophoneError.UnsupportedFormat => VirtualMicrophoneError.UnsupportedFormat,
+                            MicrophoneError.TimedOut => VirtualMicrophoneError.TimedOut,
+                            MicrophoneError.ReleaseFailed => VirtualMicrophoneError.Release,
+                            _ => VirtualMicrophoneError.Capture
+                        };
+                    virtualSnapshot = output.Snapshot with
+                    {
+                        State = virtualError == VirtualMicrophoneError.None ? VirtualMicrophoneState.Idle : VirtualMicrophoneState.Error,
+                        Error = virtualError
+                    };
+                }
                 operation.Watchdog?.Dispose();
                 operation.Cancellation.Dispose();
                 session = null;
@@ -278,7 +399,14 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
 
     private sealed class Session
     {
+        public Session(IVirtualMicrophoneTransport? transport)
+        {
+            if (transport is not null)
+                Virtual = new(transport, Cancellation);
+        }
+
         public CancellationTokenSource Cancellation { get; } = new();
+        public VirtualMicrophoneSession? Virtual { get; }
         public Timer? Watchdog { get; set; }
         public Task Worker { get; set; } = Task.CompletedTask;
         public long Progress = Stopwatch.GetTimestamp();

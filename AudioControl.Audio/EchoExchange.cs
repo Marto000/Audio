@@ -74,6 +74,15 @@ internal sealed class EchoExchange
         return id;
     }
 
+    internal void Clear()
+    {
+        foreach (var request in requests)
+            Array.Clear(request);
+        Array.Clear(history);
+        Array.Clear(native);
+        replies.Clear();
+    }
+
     public bool Reply(long id, ReadOnlySpan<float> output) =>
         id >= 0 && output.Length == Hop && replies.Offer(id, output);
 }

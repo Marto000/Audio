@@ -11,6 +11,27 @@
         <BooleanToVisibilityConverter x:Key="ShowParameters" />
     </UserControl.Resources>
     <StackPanel>
+        <Border Style="{DynamicResource CardStyle}"
+                Visibility="{Binding ShowVirtualMicrophone, Converter={StaticResource ShowParameters}}">
+            <StackPanel>
+                <TextBlock Text="{Binding VirtualTitle}" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding VirtualGuide}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+                <CheckBox Margin="0,8,0,4" IsChecked="{Binding SimulationConsent, Mode=TwoWay}" IsEnabled="{Binding CanConsent}"
+                          AutomationProperties.Name="{Binding VirtualConsentLabel}">
+                    <TextBlock Text="{Binding VirtualConsentLabel}" TextWrapping="Wrap" />
+                </CheckBox>
+                <WrapPanel>
+                    <Button Content="{Binding VirtualStartLabel}" Command="{Binding StartSimulation}" Margin="0,0,8,0"
+                            FocusVisualStyle="{DynamicResource KeyboardFocus}" />
+                    <Button Content="{Binding StopLabel}" Command="{Binding StopSimulation}"
+                            FocusVisualStyle="{DynamicResource KeyboardFocus}" />
+                </WrapPanel>
+                <TextBlock Text="{Binding VirtualStatus}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                <CheckBox IsChecked="{Binding VirtualDetails, Mode=TwoWay}" Content="{Binding VirtualDetailsLabel}" />
+                <TextBlock Text="{Binding VirtualMetrics}" TextWrapping="Wrap"
+                           Visibility="{Binding VirtualDetails, Converter={StaticResource ShowParameters}}" />
+            </StackPanel>
+        </Border>
         <Border Style="{DynamicResource CardStyle}">
             <StackPanel>
                 <Label x:Name="EndpointLabel" Content="{Binding SelectorLabel}" Target="{Binding ElementName=EndpointSelector}"

@@ -31,6 +31,8 @@ internal interface IDuplicationRender : IDuplicationStream, IDuplicationDeviceCl
     double? StreamMaximumMs => null;
     int WritableFrames { get; }
     void Render(byte[] buffer, int frames);
+    void RenderGuarded(byte[] buffer, int frames, bool silent, Func<bool> canCommit) =>
+        throw new NotSupportedException();
 }
 
 internal sealed class DuplicationFailure(DuplicationError error, Exception? inner = null, Task? pendingCleanup = null)

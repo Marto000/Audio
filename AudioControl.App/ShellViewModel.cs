@@ -83,7 +83,8 @@ internal sealed partial class ShellViewModel : INotifyPropertyChanged
         Mixer.PeaksChanged += AudioDevices.SetPeaks;
         AudioDevices.SnapshotChanged += Mixer.SetEndpoints;
         Duplication = new DuplicationViewModel(duplication, Translate, dispatcher, processCatalog, volumePolicy: ReadPolicy);
-        Microphone = new MicrophoneViewModel(microphone, Translate, dispatcher);
+        Microphone = new MicrophoneViewModel(microphone, Translate, dispatcher, preferences.VirtualMicrophoneDetails,
+            value => Save(preferences with { VirtualMicrophoneDetails = value }));
         AudioDevices.SetDeveloper(Developer);
         Microphone.Developer = Developer;
         if (ShowExperimentalTools)
@@ -128,21 +129,32 @@ internal sealed partial class ShellViewModel : INotifyPropertyChanged
         Profiles = new ProfileViewModel(preferences.Profiles, new AudioProfileService(control, defaultControl, report, volumePolicy: ReadPolicy),
             entries => Save(preferences with { Profiles = entries }), Translate, ShowExperimentalTools ? Microphone : null);
         AudioDevices.SnapshotChanged += Profiles.SetSnapshot;
-        if (routing is not null)
+        if (routing is not null || Microphone.ShowVirtualMicrophone)
         {
             var activity = Mixer.RoutingActivity;
-            void UpdateRouting() => activity.Update(Duplication.IsActive, Profiles.Busy);
+            Microphone.SimulationBlocked = () => Duplication.IsActive || Profiles.Busy || defaults.Busy || activity.Writing;
+            void UpdateRouting()
+            {
+                var virtualActive = Microphone.VirtualActive;
+                activity.Update(Duplication.IsActive, Profiles.Busy, virtualActive);
+                Duplication.SetRoutingBusy(activity.Writing || virtualActive);
+                Profiles.SetRoutingBusy(activity.Writing || virtualActive);
+                defaults.SetVirtualBusy(virtualActive);
+                Microphone.UpdateSimulationAvailability();
+            }
             Duplication.PropertyChanged += (_, args) =>
             {
                 if (args.PropertyName == nameof(Duplication.IsActive))
                     UpdateRouting();
             };
             Profiles.PropertyChanged += (_, _) => UpdateRouting();
-            activity.Changed += () =>
+            Microphone.PropertyChanged += (_, args) =>
             {
-                Duplication.SetRoutingBusy(activity.Writing);
-                Profiles.SetRoutingBusy(activity.Writing);
+                if (args.PropertyName == nameof(Microphone.VirtualActive))
+                    UpdateRouting();
             };
+            defaults.PropertyChanged += (_, _) => Microphone.UpdateSimulationAvailability();
+            activity.Changed += UpdateRouting;
             UpdateRouting();
         }
         Personalization.PropertyChanged += (_, args) =>

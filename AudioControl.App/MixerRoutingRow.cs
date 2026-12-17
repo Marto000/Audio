@@ -11,9 +11,10 @@ internal sealed class RoutingActivity
     internal bool Writing { get; private set; }
     internal string? BlockReason { get; private set; }
 
-    internal void Update(bool duplicating, bool applyingProfile)
+    internal void Update(bool duplicating, bool applyingProfile, bool virtualActive = false)
     {
-        var reason = duplicating ? "RoutingDuplicationActive" : applyingProfile ? "RoutingProfileBusy" : null;
+        var reason = virtualActive ? "VirtualMicrophoneRoutingBusy" :
+            duplicating ? "RoutingDuplicationActive" : applyingProfile ? "RoutingProfileBusy" : null;
         if (BlockReason == reason)
             return;
         BlockReason = reason;

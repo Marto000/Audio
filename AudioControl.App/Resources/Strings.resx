@@ -513,4 +513,25 @@ Estado técnico {7} · 0x{8:X8}</value></data>
   <data name="EchoNlms" xml:space="preserve"><value>NLMS activo · Voces simultáneas o AEC3 no disponible.</value></data>
   <data name="EchoWaiting" xml:space="preserve"><value>Esperando reproducción sincronizada · Audio sin cancelación.</value></data>
   <data name="EchoUnsupported" xml:space="preserve"><value>Cancelación inactiva · Se requiere micrófono mono a 48 kHz.</value></data>
+  <data name="VirtualMicrophoneTitle" xml:space="preserve"><value>Micrófono virtual</value></data>
+  <data name="VirtualMicrophoneGuide" xml:space="preserve"><value>La prueba envía una señal sintética a un destino simulado en memoria. Para habilitar un cable real se necesita validar su licencia, su identidad y su ruta.</value></data>
+  <data name="VirtualMicrophoneConsent" xml:space="preserve"><value>Autorizo esta prueba con señal sintética</value></data>
+  <data name="VirtualMicrophoneStart" xml:space="preserve"><value>Iniciar simulación</value></data>
+  <data name="VirtualMicrophoneDetails" xml:space="preserve"><value>Mostrar métricas de simulación</value></data>
+  <data name="VirtualMicrophoneMetrics" xml:space="preserve"><value>Cola {0:F1} ms · Búfer de salida {1:F1} ms · Corrección {2:F0} ppm · Tramas de silencio {3:N0}</value></data>
+  <data name="VirtualMicrophoneIdle" xml:space="preserve"><value>Simulación detenida</value></data>
+  <data name="VirtualMicrophonePreparing" xml:space="preserve"><value>Preparando la simulación</value></data>
+  <data name="VirtualMicrophonePriming" xml:space="preserve"><value>Llenando el búfer simulado</value></data>
+  <data name="VirtualMicrophoneSending" xml:space="preserve"><value>Enviando señal sintética</value></data>
+  <data name="VirtualMicrophoneStopping" xml:space="preserve"><value>Deteniendo la simulación</value></data>
+  <data name="VirtualMicrophoneReleasePending" xml:space="preserve"><value>Esperando la liberación de recursos de simulación</value></data>
+  <data name="VirtualMicrophoneError" xml:space="preserve"><value>Error de simulación</value></data>
+  <data name="VirtualMicrophoneUnverifiedRoute" xml:space="preserve"><value>Ruta sin verificar</value></data>
+  <data name="VirtualMicrophoneBusy" xml:space="preserve"><value>Recurso ocupado</value></data>
+  <data name="VirtualMicrophoneUnsupportedFormat" xml:space="preserve"><value>Formato no admitido</value></data>
+  <data name="VirtualMicrophoneCapture" xml:space="preserve"><value>Fallo de la fuente</value></data>
+  <data name="VirtualMicrophoneOutput" xml:space="preserve"><value>Fallo del destino</value></data>
+  <data name="VirtualMicrophoneTimedOut" xml:space="preserve"><value>Tiempo de espera agotado</value></data>
+  <data name="VirtualMicrophoneRelease" xml:space="preserve"><value>Fallo al liberar recursos</value></data>
+  <data name="VirtualMicrophoneRoutingBusy" xml:space="preserve"><value>Detén la simulación antes de cambiar rutas.</value></data>
 </root>

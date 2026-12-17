@@ -113,6 +113,10 @@ internal sealed class DuplicationClockEstimator(int sampleRate)
             validDrift, last.Frequency != 0 ? jitter : null);
     }
 
+    internal static double? RelativeDrift(DuplicationClockMetrics source, DuplicationClockMetrics destination) =>
+        source.DriftPpm is double sourcePpm && destination.DriftPpm is double destinationPpm
+            ? ((1 + destinationPpm * 1e-6) / (1 + sourcePpm * 1e-6) - 1) * 1e6 : null;
+
     public void Reset(DuplicationClockState resetState = DuplicationClockState.Acquiring)
     {
         anchor = last = default;

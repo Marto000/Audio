@@ -18,10 +18,10 @@ internal sealed class EchoStream : IDisposable
     private bool badPacket;
     private IDuplicationCapture? previous;
 
-    internal EchoStream(bool live, EchoWorker? testWorker = null)
+    internal EchoStream(bool live, EchoWorker? testWorker = null, bool usePlayback = true)
     {
         worker = testWorker ?? new EchoWorker();
-        if (testWorker is null) playback = new();
+        if (testWorker is null && usePlayback) playback = new();
         priming = live ? Delay : 0;
         fade = live ? 0 : 480;
     }
@@ -72,6 +72,8 @@ internal sealed class EchoStream : IDisposable
         if (priming > 0) { priming--; return value; }
         return fade < 480 ? value + (sample - value) * ++fade / 480 : sample;
     }
+
+    internal Task Completion => playback is null ? worker.Released : Task.WhenAll(worker.Released, playback.Released);
 
     public void Dispose()
     {

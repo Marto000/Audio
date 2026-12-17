@@ -9,10 +9,14 @@ internal readonly record struct MicrophonePacket(int Frames, int Bytes, bool Sil
     bool Discontinuity = false, int Occupied = 0, bool TimestampError = false,
     DuplicationClockSample? Clock = null);
 
-internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity, bool neuralAvailable = false, bool echoAvailable = false)
+internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity, bool neuralAvailable = false, bool echoAvailable = false,
+    IProcessedAudioSink? sink = null, Action<Task>? retiring = null, Func<bool, EchoStream>? createEcho = null,
+    Func<bool, NeuralStream>? createNeural = null)
 {
     private readonly double scale = Math.ScaleB(1, 1 - format.ValidBits);
-    private readonly MicrophoneProcessingChain chain = new(format.SampleRate, format.Channels, neuralAvailable: neuralAvailable);
+    private readonly MicrophoneProcessingChain chain = new(format.SampleRate, format.Channels, neuralAvailable: neuralAvailable,
+        retiring: retiring, createNeural: createNeural);
+    private readonly float[]? processed = sink is null ? null : new float[capacity * format.Channels];
     private Levels input;
     private Levels output;
     private long samples;
@@ -34,9 +38,19 @@ internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity, bo
 
     public void Clear()
     {
-        echo?.Dispose();
-        echo = null;
+        StopEcho();
         chain.Reset();
+        if (processed is not null)
+            Array.Clear(processed);
+    }
+
+    private void StopEcho()
+    {
+        if (echo is null)
+            return;
+        echo.Dispose();
+        retiring?.Invoke(echo.Completion);
+        echo = null;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
@@ -68,14 +82,12 @@ internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity, bo
         echoRequested = echoAvailable && settings.EchoCancellation;
         if (echoRequested && !packet.Silent && format.SampleRate == 48000 && format.Channels == 1)
         {
-            echo ??= new EchoStream(Received > packet.Frames);
+            var live = Received > packet.Frames;
+            echo ??= createEcho?.Invoke(live) ?? new EchoStream(live);
             echo.Begin(packet);
         }
-        else if (echo is not null)
-        {
-            echo.Dispose();
-            echo = null;
-        }
+        else
+            StopEcho();
         chain.Configure(settings, !packet.Silent);
         activityEvaluated = settings.HasActivity;
         if (echo is not null || settings.HasEffects || settings.HasActivity || chain.FadingOut)
@@ -86,11 +98,24 @@ internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity, bo
             var positiveFullScale = format.Float ? 1 : 1 - scale;
             Levels bypass = default;
             for (var offset = 0; offset < packet.Bytes; offset += stride)
-                bypass.Add(Decode(buffer.Slice(offset, stride)), positiveFullScale);
+            {
+                var value = Decode(buffer.Slice(offset, stride));
+                bypass.Add(value, positiveFullScale);
+                if (processed is not null)
+                    processed[offset / stride] = Limit(value);
+            }
             input.Merge(bypass);
             output.Merge(bypass);
         }
 
+        if (processed is not null)
+        {
+            var block = processed.AsSpan(0, packet.Frames * format.Channels);
+            if (packet.Silent)
+                block.Clear();
+            try { sink!.Write(block, packet); }
+            finally { block.Clear(); }
+        }
         activityDetected = chain.ActivityDetected;
         samples += (long)packet.Frames * format.Channels;
         var duration = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
@@ -133,14 +158,21 @@ internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity, bo
             if (echo is not null) frame[0] = echo.Process(frame[0], packet, index);
             chain.Process(frame);
             reductionGain = Math.Min(reductionGain, chain.ReductionGain);
-            foreach (var value in frame)
-                output.Add(value, outputFullScale);
+            for (var channel = 0; channel < frame.Length; channel++)
+            {
+                output.Add(frame[channel], outputFullScale);
+                if (processed is not null)
+                    processed[index * frame.Length + channel] = Limit(frame[channel]);
+            }
         }
         frame.Clear();
     }
 
+    private static float Limit(double value) => double.IsFinite(value) ? (float)Math.Clamp(value, -1, 1) : 0;
+
     private void ResetHistory()
     {
+        sink?.Invalidate();
         Clear();
         activityDetected = false;
     }

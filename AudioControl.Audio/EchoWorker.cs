@@ -81,10 +81,11 @@ internal sealed class EchoWorker : IDisposable
         }
     }
 
+    internal Task Released { get; private set; } = Task.CompletedTask;
     private int disposed;
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref disposed, 1) == 0) _ = FinishAsync();
+        if (Interlocked.Exchange(ref disposed, 1) == 0) Released = FinishAsync();
     }
 
     private async Task FinishAsync()
@@ -93,6 +94,7 @@ internal sealed class EchoWorker : IDisposable
         try { await Completion.ConfigureAwait(false); }
         finally
         {
+            Exchange.Clear();
             pending.Dispose();
             stop.Dispose();
         }

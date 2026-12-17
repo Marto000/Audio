@@ -22,6 +22,12 @@ internal sealed class FrameQueue
         return true;
     }
 
+    internal void Clear()
+    {
+        foreach (var frame in frames)
+            Array.Clear(frame);
+    }
+
     public long Peek() => head == Volatile.Read(ref tail) ? -1 : ids[head % Capacity];
 
     public long Take(Span<float> samples)
@@ -40,7 +46,15 @@ internal sealed class BufferedMix : IDisposable
     public const int Delay = 6;
     public readonly FrameQueue Requests = new(), Replies = new();
     public readonly AutoResetEvent Pending = new(false);
-    public void Dispose() => Pending.Dispose();
+    public void Dispose()
+    {
+        Pending.Dispose();
+        Requests.Clear();
+        Replies.Clear();
+        Array.Clear(dsp);
+        Array.Clear(raw);
+        Array.Clear(reply);
+    }
     private readonly NoiseSelector calibration = new();
     private readonly float[] dsp = new float[480 * Delay], raw = new float[480 * Delay], reply = new float[480];
     private readonly NoiseMix[] gains = new NoiseMix[Delay];
@@ -128,10 +142,16 @@ internal sealed class NeuralStream : IDisposable
         return sample;
     }
 
+    internal Task Completion { get; private set; } = Task.CompletedTask;
+    private bool disposed;
+
     public void Dispose()
     {
+        if (disposed)
+            return;
+        disposed = true;
         requested = false;
-        _ = FinishAsync();
+        Completion = FinishAsync();
     }
 
     private async Task FinishAsync()

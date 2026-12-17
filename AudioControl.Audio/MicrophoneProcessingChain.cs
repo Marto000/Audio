@@ -4,7 +4,8 @@ using AudioControl.Core;
 namespace AudioControl.Audio;
 
 // Owned by one capture worker. Samples are borrowed for one frame and never retained here.
-internal sealed class MicrophoneProcessingChain(int sampleRate, int channels, IMicrophoneActivityEstimator? estimator = null, bool neuralAvailable = false)
+internal sealed class MicrophoneProcessingChain(int sampleRate, int channels, IMicrophoneActivityEstimator? estimator = null, bool neuralAvailable = false,
+    Action<Task>? retiring = null, Func<bool, NeuralStream>? createNeural = null)
 {
     private readonly MicrophoneHighPass highPass = new(sampleRate);
     private readonly MicrophoneNoiseReduction noise = new(sampleRate, channels);
@@ -31,7 +32,10 @@ internal sealed class MicrophoneProcessingChain(int sampleRate, int channels, IM
 
     private void StopNeural()
     {
-        neural?.Dispose();
+        if (neural is null)
+            return;
+        neural.Dispose();
+        retiring?.Invoke(neural.Completion);
         neural = null;
     }
 
@@ -40,7 +44,7 @@ internal sealed class MicrophoneProcessingChain(int sampleRate, int channels, IM
         if (!audible || !next.NoiseReductionEnabled || next.VoiceIsolationEnabled)
             StopNeural();
         else if (neuralAvailable && sampleRate == 48000 && channels == 1 && next.Suppression != SuppressionMode.Conventional)
-            neural ??= new NeuralStream(running);
+            neural ??= createNeural?.Invoke(running) ?? new NeuralStream(running);
         if (ReferenceEquals(settings, next))
             return;
 

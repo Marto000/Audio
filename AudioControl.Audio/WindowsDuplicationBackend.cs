@@ -302,14 +302,28 @@ internal sealed class WindowsDuplicationBackend : IDuplicationBackend
             }
         }
 
-        public void Render(byte[] buffer, int frames)
+        public void Render(byte[] buffer, int frames) => RenderCore(buffer, frames, false, null);
+
+        public void RenderGuarded(byte[] buffer, int frames, bool silent, Func<bool> canCommit) =>
+            RenderCore(buffer, frames, silent, canCommit);
+
+        private void RenderCore(byte[] buffer, int frames, bool silent, Func<bool>? canCommit)
         {
             CheckIo(render!.GetBuffer((uint)frames, out var data));
             var flags = AudioClientBufferFlags.Silent;
             try
             {
-                Marshal.Copy(buffer, 0, data, frames * Format.FrameBytes);
-                flags = AudioClientBufferFlags.None;
+                if (!silent && (canCommit is null || canCommit()))
+                {
+                    Marshal.Copy(buffer, 0, data, frames * Format.FrameBytes);
+                    if (canCommit is null || canCommit())
+                        flags = AudioClientBufferFlags.None;
+                    else
+                    {
+                        Array.Clear(buffer, 0, frames * Format.FrameBytes);
+                        Marshal.Copy(buffer, 0, data, frames * Format.FrameBytes);
+                    }
+                }
             }
             finally { CheckIo(render.ReleaseBuffer((uint)frames, flags)); }
         }

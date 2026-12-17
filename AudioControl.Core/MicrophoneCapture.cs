@@ -24,6 +24,7 @@ public readonly record struct MicrophoneSnapshot(
     double Rms = 0, double Peak = 0, bool Clipped = false, long Received = 0, long Dropped = 0,
     long Discontinuities = 0, int Occupied = 0, int Capacity = 0, double ProcessingMilliseconds = 0)
 {
+    public bool IsSimulation { get; init; }
     public long SanitizedSamples { get; init; }
     public long TimestampErrors { get; init; }
     public double WindowAudioMilliseconds { get; init; }

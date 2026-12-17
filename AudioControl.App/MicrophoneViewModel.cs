@@ -7,6 +7,12 @@ namespace AudioControl.App;
 internal sealed class MicrophoneViewModel : INotifyPropertyChanged
 {
     private readonly IMicrophoneCapture? engine;
+    private readonly IVirtualMicrophoneControl? virtualControl;
+    private readonly Func<bool, bool>? saveVirtualDetails;
+    private VirtualMicrophoneSnapshot virtualSnapshot;
+    private bool consent;
+    private bool virtualDetails;
+    private readonly bool hasSimulation;
     private readonly Func<string, string> translate;
     private readonly IMicrophoneProcessingControl? processing;
     private readonly DispatcherTimer timer;
@@ -17,10 +23,21 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
     private bool closed;
     private AudioDeviceSnapshot? lastInventory;
 
-    public MicrophoneViewModel(IMicrophoneCapture? engine, Func<string, string> translate, Dispatcher dispatcher)
+    public MicrophoneViewModel(IMicrophoneCapture? engine, Func<string, string> translate, Dispatcher dispatcher,
+        bool virtualDetails = false, Func<bool, bool>? saveVirtualDetails = null)
     {
         this.engine = engine;
         this.translate = translate;
+        virtualControl = engine as IVirtualMicrophoneControl;
+        hasSimulation = virtualControl?.SimulationAvailable == true;
+        this.virtualDetails = virtualDetails;
+        this.saveVirtualDetails = saveVirtualDetails;
+        StartSimulation = new UiCommand(() =>
+        {
+            SimulationConsent = false;
+            virtualControl?.StartSimulation();
+            Refresh();
+        }, () => CanConsent && consent);
         processing = engine as IMicrophoneProcessingControl;
         Effects = BuildEffects();
         ResetEffects = new UiCommand(ResetProcessing, () => CanProcess);
@@ -28,12 +45,61 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
             selected?.State == AudioDeviceState.Active && Endpoints.Contains(selected));
         Stop = new UiCommand(() => { engine?.Stop(); Refresh(); },
             () => snapshot.State is MicrophoneState.Preparing or MicrophoneState.Capturing);
+        StopSimulation = new UiCommand(() => { virtualControl?.Stop(); Refresh(); },
+            () => VirtualActive && snapshot.State is MicrophoneState.Preparing or MicrophoneState.Capturing);
         timer = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = TimeSpan.FromMilliseconds(100) };
         timer.Tick += (_, _) => Refresh();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public UiCommand Start { get; }
+    public UiCommand StartSimulation { get; }
+    public UiCommand StopSimulation { get; }
+    public bool ShowVirtualMicrophone => !closed && hasSimulation;
+    internal Func<bool>? SimulationBlocked { get; set; }
+    public bool VirtualActive => virtualControl?.VirtualSnapshot.Active == true;
+    public bool CanConsent => ShowVirtualMicrophone && !VirtualActive && virtualControl?.SimulationAvailable == true &&
+        CanSelect && SimulationBlocked?.Invoke() != true;
+
+    internal void UpdateSimulationAvailability()
+    {
+        Notify(nameof(ShowVirtualMicrophone));
+        Notify(nameof(CanConsent));
+        if (!CanConsent && consent)
+            SimulationConsent = false;
+        StartSimulation.UpdateAvailability();
+    }
+    public string VirtualTitle => translate("VirtualMicrophoneTitle");
+    public string VirtualGuide => translate("VirtualMicrophoneGuide");
+    public string VirtualConsentLabel => translate("VirtualMicrophoneConsent");
+    public string VirtualStartLabel => translate("VirtualMicrophoneStart");
+    public string VirtualDetailsLabel => translate("VirtualMicrophoneDetails");
+    public string VirtualStatus => translate("VirtualMicrophone" + virtualSnapshot.State) +
+        (virtualSnapshot.Error == VirtualMicrophoneError.None ? "" : " · " + translate("VirtualMicrophone" + virtualSnapshot.Error));
+    public string VirtualMetrics => string.Format(translate("VirtualMicrophoneMetrics"), virtualSnapshot.Metrics.BufferedMs,
+        virtualSnapshot.Metrics.PaddingMs, virtualSnapshot.Metrics.CorrectionPpm, virtualSnapshot.Metrics.SilentOutputFrames);
+
+    public bool SimulationConsent
+    {
+        get => consent;
+        set
+        {
+            consent = value && CanConsent;
+            Notify(nameof(SimulationConsent));
+            StartSimulation.UpdateAvailability();
+        }
+    }
+
+    public bool VirtualDetails
+    {
+        get => virtualDetails;
+        set
+        {
+            if (value != virtualDetails && (saveVirtualDetails?.Invoke(value) ?? true))
+                virtualDetails = value;
+            Notify(nameof(VirtualDetails));
+        }
+    }
     public UiCommand Stop { get; }
     public UiCommand ResetEffects { get; }
     public IReadOnlyList<MicrophoneEffectOption> Effects { get; }
@@ -139,7 +205,8 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
         }
     }
 
-    private bool HasSignal => snapshot.State == MicrophoneState.Capturing && snapshot.Peak > 0;
+    internal string? DiagnosticEndpointId => snapshot.IsSimulation ? null : Selected?.Id;
+    private bool HasSignal => !snapshot.IsSimulation && snapshot.State == MicrophoneState.Capturing && snapshot.Peak > 0;
     public IReadOnlyList<Endpoint> Endpoints { get; private set; } = [];
     public Endpoint? Selected
     {
@@ -163,7 +230,7 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
     public string StopLabel => translate("MicrophoneStop");
     public string LevelLabel => translate("MicrophoneLevel");
     public string DetailsLabel => translate("DuplicationProfessionalDetails");
-    public string Status => translate("MicrophoneState" + snapshot.State);
+    public string Status => snapshot.IsSimulation ? VirtualStatus : translate("MicrophoneState" + snapshot.State);
     public string Availability => translate(!inventoryAvailable ? "MicrophoneInventoryUnavailable" :
         selected is null ? "MicrophoneSelect" : "MicrophoneEndpoint" + selected.State);
     public string Guidance => engine?.Enabled == true || snapshot.Error == MicrophoneError.PowerNotificationsUnavailable
@@ -205,7 +272,8 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
             .OrderBy(item => item.State != AudioDeviceState.Active)
             .ThenByDescending(item => HasSignal && item.Id == id).ToArray();
         var current = items.FirstOrDefault(item => StringComparer.OrdinalIgnoreCase.Equals(item.Id, id));
-        if (id is not null && snapshot.State is (MicrophoneState.Preparing or MicrophoneState.Capturing))
+        if (id is not null && !snapshot.IsSimulation &&
+            snapshot.State is (MicrophoneState.Preparing or MicrophoneState.Capturing))
         {
             if (current is null && !complete)
                 current = selected;
@@ -263,8 +331,20 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
     internal void Refresh()
     {
         var previous = snapshot;
+        var previousVirtual = virtualSnapshot;
         var signal = HasSignal;
+        // A session can finish between reads. Read capture first so a last active
+        // snapshot schedules another tick and releases the UI reservations.
         snapshot = engine?.Snapshot ?? default;
+        virtualSnapshot = virtualControl?.VirtualSnapshot ?? default;
+        if (previousVirtual.Active != virtualSnapshot.Active)
+            Notify(nameof(VirtualActive));
+        if (previousVirtual != virtualSnapshot)
+        {
+            Notify(nameof(VirtualStatus));
+            Notify(nameof(VirtualMetrics));
+            Notify(nameof(Status));
+        }
         if (signal != HasSignal && lastInventory is not null)
             SetEndpoints(lastInventory);
         if (!closed && snapshot.ResourcesInUse)
@@ -279,9 +359,11 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
             Notify(nameof(Status));
             Notify(nameof(Recovery));
             Notify(nameof(CanSelect));
+            UpdateSimulationAvailability();
             Notify(nameof(ShowActivity));
             Start.UpdateAvailability();
             Stop.UpdateAvailability();
+            StopSimulation.UpdateAvailability();
         }
         if (previous.Error != snapshot.Error)
         {
@@ -291,6 +373,7 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
             Notify(nameof(CanSelectEcho));
             Notify(nameof(CanSelectSuppression));
             Notify(nameof(ValidationEnabled));
+            UpdateSimulationAvailability();
             Notify(nameof(Recovery));
             ResetEffects.UpdateAvailability();
         }

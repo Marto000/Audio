@@ -259,9 +259,8 @@ internal sealed class DuplicationRenderLane
     }
 
     private static double? RelativeDrift(DuplicationClockMetrics source, DuplicationClockMetrics destination, ulong now) =>
-        source.DriftPpm is double sourcePpm && destination.DriftPpm is double destinationPpm &&
         Math.Abs((double)now - source.Timestamp100ns) <= 12_500_000
-            ? ((1 + destinationPpm * 1e-6) / (1 + sourcePpm * 1e-6) - 1) * 1e6 : null;
+            ? DuplicationClockEstimator.RelativeDrift(source, destination) : null;
 
     private DuplicationMetrics ReadMetrics(bool releaseBuffer = false)
     {

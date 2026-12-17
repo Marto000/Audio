@@ -60,9 +60,15 @@ internal sealed class EchoPlayback : IDisposable
         }
     }
 
+    internal Task Released { get; private set; } = Task.CompletedTask;
+    private bool disposed;
+
     public void Dispose()
     {
-        _ = StopAsync();
+        if (disposed)
+            return;
+        disposed = true;
+        Released = StopAsync();
     }
 
     private async Task StopAsync()

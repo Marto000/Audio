@@ -189,7 +189,7 @@ internal sealed class DiagnosticsViewModel : INotifyPropertyChanged
             Line(translate("DiagnosticsBuffer") + " · " + Missing);
         if (!source.Destinations.Any(item => item.SynchronizationText.Length > 0))
             Line(translate("DiagnosticsEstimate") + " · " + Missing);
-        Line(translate("MicrophoneSection"), microphone.Status, microphone.Error, microphone.Selected?.Id);
+        Line(translate("MicrophoneSection"), microphone.Status, microphone.Error, microphone.DiagnosticEndpointId);
         if (microphone.HasFormat)
             Line(microphone.Format, microphone.Levels, microphone.Saturation, microphone.OutputLevels,
                 microphone.OutputSaturation, microphone.ActivityStatus, microphone.Reduction, microphone.Details);

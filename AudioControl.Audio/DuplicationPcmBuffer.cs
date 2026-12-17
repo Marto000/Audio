@@ -10,6 +10,7 @@ internal sealed class DuplicationPcmBuffer
     private readonly DuplicationFormat destination;
     private const long PhaseScale = 1_000_000;
     private readonly float[] samples;
+    private readonly ulong[]? admissions;
     private readonly long destinationPhase;
     private readonly double inverseDestinationPhase;
     private long step;
@@ -17,11 +18,12 @@ internal sealed class DuplicationPcmBuffer
     private bool resumeAfterGap;
     private bool fadeAfterDiscard;
     private long phase;
+    private ulong previousAdmission;
     private bool previous;
     private float left;
     private float right;
 
-    public DuplicationPcmBuffer(DuplicationFormat source, DuplicationFormat destination, int capacityFrames, int delayMs = 0)
+    public DuplicationPcmBuffer(DuplicationFormat source, DuplicationFormat destination, int capacityFrames, int delayMs = 0, bool trackAdmission = false)
     {
         if (!source.Supported || !destination.Supported || capacityFrames <= 0 ||
             delayMs is < 0 or > DuplicationSynchronizationLimits.MaximumDelayMs ||
@@ -35,6 +37,7 @@ internal sealed class DuplicationPcmBuffer
         inverseDestinationPhase = 1d / destinationPhase;
         step = source.SampleRate * PhaseScale;
         samples = new float[capacityFrames * destination.Channels];
+        admissions = trackAdmission ? new ulong[capacityFrames] : null;
     }
 
     public int Capacity { get; }
@@ -44,13 +47,35 @@ internal sealed class DuplicationPcmBuffer
     public long Overflows { get; private set; }
     public long Underflows { get; private set; }
 
+    public ulong OldestAdmission => admissions?[head] ?? 0;
+    public ulong PreviousAdmission => previous ? previousAdmission : 0;
+
+    public void ResetInterpolation()
+    {
+        left = right = 0;
+        previousAdmission = 0;
+        phase = 0;
+        previous = false;
+    }
+
+    public void Clear()
+    {
+        Dropped += Count;
+        Count = head = 0;
+        resumeAfterGap = fadeAfterDiscard = false;
+        ResetInterpolation();
+        Array.Clear(samples);
+        if (admissions is not null)
+            Array.Clear(admissions);
+    }
+
     public void SetCorrection(double ppm)
     {
         var correction = double.IsFinite(ppm) ? Math.Clamp(ppm, -DuplicationDriftController.LimitPpm, DuplicationDriftController.LimitPpm) : 0;
         step = (long)Math.Round(source.SampleRate * PhaseScale / (1 + correction * 1e-6));
     }
 
-    public void Add(ReadOnlySpan<byte> pcm, int frames, bool silent, bool discontinuity)
+    public void Add(ReadOnlySpan<byte> pcm, int frames, bool silent, bool discontinuity, ulong admission = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(frames);
         if (!silent && frames > pcm.Length / source.FrameBytes)
@@ -75,7 +100,7 @@ internal sealed class DuplicationPcmBuffer
 
             if (!previous || (step == destinationPhase && phase == destinationPhase))
             {
-                Append(nextLeft, nextRight);
+                Append(nextLeft, nextRight, admission);
                 phase = step;
                 previous = true;
             }
@@ -85,7 +110,7 @@ internal sealed class DuplicationPcmBuffer
                 while (phase <= destinationPhase)
                 {
                     var fraction = (float)(phase * inverseDestinationPhase);
-                    Append(left + (nextLeft - left) * fraction, right + (nextRight - right) * fraction);
+                    Append(left + (nextLeft - left) * fraction, right + (nextRight - right) * fraction, previousAdmission);
                     phase += step;
                 }
                 phase -= destinationPhase;
@@ -93,6 +118,7 @@ internal sealed class DuplicationPcmBuffer
 
             left = nextLeft;
             right = nextRight;
+            previousAdmission = admission;
         }
         if (Dropped > droppedBefore)
         {
@@ -158,7 +184,7 @@ internal sealed class DuplicationPcmBuffer
         return false;
     }
 
-    private void Append(float newLeft, float newRight)
+    private void Append(float newLeft, float newRight, ulong admission)
     {
         if (Count == Capacity)
         {
@@ -171,6 +197,8 @@ internal sealed class DuplicationPcmBuffer
         var tail = head + Count;
         if (tail >= Capacity)
             tail -= Capacity;
+        if (admissions is not null)
+            admissions[tail] = admission;
         var index = tail * destination.Channels;
         if (destination.Channels == 1)
             samples[index] = (newLeft + newRight) * 0.5f;

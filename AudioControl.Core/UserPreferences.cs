@@ -14,7 +14,7 @@ public sealed record UserPreferences(AppLanguage Language = AppLanguage.Spanish,
     bool Professional = false, bool SidebarCollapsed = false, bool AlwaysOnTop = false,
     bool VolumeLocked = false, int MaximumVolume = 100, bool Developer = false, bool EarGuard = false,
     string GamingShortcut = "Ctrl+Alt+A", GamingCorner Corner = GamingCorner.TopRight, int GamingOpacity = 94,
-    bool GamingStandalone = false, GamingHotkeys? AudioHotkeys = null)
+    bool GamingStandalone = false, GamingHotkeys? AudioHotkeys = null, bool VirtualMicrophoneDetails = false)
 {
     public UserPreferences ResetAppearance() => this with
     {
