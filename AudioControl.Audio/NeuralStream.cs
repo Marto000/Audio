@@ -99,12 +99,12 @@ internal sealed class NeuralStream : IDisposable
     private int fade;
     private volatile bool requested = true;
 
-    public NeuralStream(bool liveSwitch)
+    public NeuralStream(bool liveSwitch, string? workerPath = null)
     {
         if (liveSwitch) priming = 480 * (BufferedMix.Delay + 1);
         else fade = 480;
         worker = Task.Run(() => Supervise(mixer, () => new ProcessStartInfo(
-            Path.Combine(AppContext.BaseDirectory, "AudioControl.App.exe"), "--f12-worker"),
+            workerPath ?? Path.Combine(AppContext.BaseDirectory, "AudioControl.App.exe"), "--f12-worker"),
             () => requested, stop.Token));
     }
 

@@ -507,4 +507,10 @@ Estado técnico {7} · 0x{8:X8}</value></data>
   <data name="SuppressionDspActive" xml:space="preserve"><value>Ruido bajo · DSP activo · 70 ms</value></data>
   <data name="SuppressionBackup" xml:space="preserve"><value>DSP de respaldo · El motor neuronal se está iniciando o no responde.</value></data>
   <data name="SuppressionUnsupported" xml:space="preserve"><value>DSP de respaldo · Se requiere mono a 48 kHz.</value></data>
+  <data name="EchoLabel" xml:space="preserve"><value>Reducir el eco de los altavoces (experimental)</value></data>
+  <data name="EchoHint" xml:space="preserve"><value>Usa el audio local de la salida multimedia predeterminada. Requiere micrófono mono y ambos dispositivos a 48 kHz. Añade 39 ms, o 109 ms en total con reducción neuronal o automática.</value></data>
+  <data name="EchoHybrid" xml:space="preserve"><value>AEC3 activo · NLMS protege las voces simultáneas.</value></data>
+  <data name="EchoNlms" xml:space="preserve"><value>NLMS activo · Voces simultáneas o AEC3 no disponible.</value></data>
+  <data name="EchoWaiting" xml:space="preserve"><value>Esperando reproducción sincronizada · Audio sin cancelación.</value></data>
+  <data name="EchoUnsupported" xml:space="preserve"><value>Cancelación inactiva · Se requiere micrófono mono a 48 kHz.</value></data>
 </root>

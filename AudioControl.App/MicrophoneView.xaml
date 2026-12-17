@@ -70,6 +70,12 @@
         <Border Style="{DynamicResource CardStyle}">
             <StackPanel>
                 <StackPanel Visibility="{Binding CanProcess, Converter={StaticResource ShowParameters}}" Margin="0,0,0,12">
+                    <StackPanel Margin="0,0,0,12" Visibility="{Binding CanSelectEcho, Converter={StaticResource ShowParameters}}">
+                        <CheckBox IsChecked="{Binding EchoEnabled, Mode=TwoWay}" Content="{Binding EchoLabel}"
+                                  AutomationProperties.HelpText="{Binding EchoHint}" Foreground="{DynamicResource TextBrush}"
+                                  FocusVisualStyle="{DynamicResource KeyboardFocus}" />
+                        <TextBlock Text="{Binding EchoHint}" TextWrapping="Wrap" />
+                    </StackPanel>
                     <StackPanel Margin="0,0,0,12" Visibility="{Binding CanSelectSuppression, Converter={StaticResource ShowParameters}}">
                         <TextBlock Text="{Binding SuppressionLabel}" TextWrapping="Wrap" />
                         <ComboBox SelectedIndex="{Binding SuppressionIndex, Mode=TwoWay}" Margin="0,4"

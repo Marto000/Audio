@@ -507,4 +507,10 @@ Technical status {7} · 0x{8:X8}</value></data>
   <data name="SuppressionDspActive" xml:space="preserve"><value>Low noise · DSP active · 70 ms</value></data>
   <data name="SuppressionBackup" xml:space="preserve"><value>Backup DSP · The neural engine is starting or unavailable.</value></data>
   <data name="SuppressionUnsupported" xml:space="preserve"><value>Backup DSP · 48 kHz mono required.</value></data>
+  <data name="EchoLabel" xml:space="preserve"><value>Reduce speaker echo (experimental)</value></data>
+  <data name="EchoHint" xml:space="preserve"><value>Uses local audio from the default multimedia output. Requires a mono microphone and both devices at 48 kHz. Adds 39 ms, or 109 ms total with neural or automatic suppression.</value></data>
+  <data name="EchoHybrid" xml:space="preserve"><value>AEC3 active · NLMS protects simultaneous speech.</value></data>
+  <data name="EchoNlms" xml:space="preserve"><value>NLMS active · Simultaneous speech or AEC3 unavailable.</value></data>
+  <data name="EchoWaiting" xml:space="preserve"><value>Waiting for synchronized playback · Audio passes through.</value></data>
+  <data name="EchoUnsupported" xml:space="preserve"><value>Echo cancellation inactive · Requires a 48 kHz mono microphone.</value></data>
 </root>

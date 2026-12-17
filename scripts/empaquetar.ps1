@@ -3,6 +3,7 @@ param(
     [switch]$ProbarInstalacion,
     [switch]$ValidacionExperimental,
     [switch]$F12,
+    [switch]$F13,
     [ValidatePattern('^rc\.[1-9][0-9]*[A-Z]?(\.[1-9][0-9]*)?$')]
     [string]$Candidata,
     [ValidatePattern('^[0-9]+[a-z]$')]
@@ -11,6 +12,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 if ($F12 -and !$ValidacionExperimental) { throw 'F12 requiere validacion experimental.' }
+if ($F13 -and !$ValidacionExperimental) { throw 'F13 requiere validacion experimental.' }
 if ($Candidata -and $Bloque) { throw 'Usa una etiqueta de bloque o una candidata.' }
 
 function Invoke-PackageApplication([string]$Executable, [string]$Arguments) {
@@ -150,7 +152,12 @@ try {
         }
         [IO.File]::AppendAllText("$payload/LEEME.txt", "`r`nF12 experimental: mono 48 kHz, 70 ms. Requiere VCRUNTIME140.dll x64 instalado. Sin salida virtual. Consulte licencias/F12.`r`n")
     }
+    if ($F13) {
+        & "$PSScriptRoot/f13/paquete.ps1" -App $app -Licencias $licenses -Preparar
+        [IO.File]::AppendAllText("$payload/LEEME.txt", "`r`nF13 experimental. Requiere Visual C++ v14 x64 14.44.35207 o posterior ya instalado. Consulte licencias/F13/AVISOS.txt. El control de eco usa la salida multimedia predeterminada a 48 kHz y el microfono mono a 48 kHz. Desactivado inicialmente.`r`n")
+    }
     foreach ($folder in Get-ChildItem -LiteralPath $app -Directory -Force) {
+        if ($F13 -and $folder.Name -ceq 'F13') { continue }
         if ($F12 -and $folder.Name -ceq 'F12') { continue }
         if ($folder.Name -notin 'Branding','en','es') { throw "Directorio no previsto: $($folder.Name)" }
     }
@@ -194,6 +201,7 @@ try {
     $label = if ($Candidata) { "$version-$Candidata" } elseif ($Bloque) { "$version-$Bloque" } else { $version }
     if ($ValidacionExperimental) { $label += '-validation' }
     if ($F12) { $label += '-F12' }
+    if ($F13) { $label += '-F13' }
     $zipName = "AudioControl-$label-win-x64.zip"
     $temporaryZip = Join-Path $work $zipName
     # El SDK fijado ofrece SmallestSize sin cambiar el formato ZIP ni el instalador.
@@ -204,6 +212,9 @@ try {
     [IO.Compression.ZipFile]::ExtractToDirectory($temporaryZip, $extracted)
     $installer = Join-Path $extracted 'Instalar.ps1'
     & $installer
+    if ($F13) {
+        & "$PSScriptRoot/f13/paquete.ps1" -App "$extracted/app" -Licencias "$extracted/licencias"
+    }
 
     $exe = Join-Path $extracted 'app/AudioControl.App.exe'
     if ((Invoke-PackageApplication $exe '--version') -ne $productVersion) {

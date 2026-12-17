@@ -34,6 +34,9 @@ public partial class App : Application
         }
     }
 
+    internal static bool EchoAvailable { get; } = ValidationDistribution &&
+        System.IO.File.Exists(System.IO.Path.Combine(AppContext.BaseDirectory, "F13", "ac_aec3.dll"));
+
     internal static bool NeuralAvailable { get; } = ValidationDistribution &&
         System.IO.Directory.Exists(System.IO.Path.Combine(AppContext.BaseDirectory, "F12"));
 
@@ -48,6 +51,12 @@ public partial class App : Application
         }
 
 #if AUDIOCONTROL_VALIDATION
+        if (e.Args is ["--f13-worker"])
+        {
+            try { EchoNative.Start(); Shutdown(0); }
+            catch (Exception) { Shutdown(1); }
+            return;
+        }
         if (e.Args is ["--f12-worker"])
         {
             try { DeepFilterNative.Start(); Shutdown(0); }
@@ -107,7 +116,7 @@ public partial class App : Application
                 log.WriteDuplication(item);
         }) : Task.CompletedTask;
         var microphoneEnabled = features.Microphone;
-        var microphone = microphoneEnabled ? new MicrophoneEngine(true, NeuralAvailable) : null;
+        var microphone = microphoneEnabled ? new MicrophoneEngine(true, NeuralAvailable, EchoAvailable) : null;
         var shell = new ShellViewModel(store, ApplyTheme, monitor, control, defaultControl, sessionMonitor, log.Write,
             Dispatcher, routing, duplication, processCatalog, microphone, EndpointInspector.Read);
         void PowerModeChanged(object sender, PowerModeChangedEventArgs args)

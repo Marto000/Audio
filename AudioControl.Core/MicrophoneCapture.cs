@@ -1,5 +1,7 @@
 namespace AudioControl.Core;
 
+public enum EchoStatus { Off, Waiting, Hybrid, Nlms, Unsupported }
+
 public enum MicrophoneState { Idle, Preparing, Capturing, Stopping, ReleasePending, Error }
 
 public enum MicrophoneError
@@ -26,6 +28,7 @@ public readonly record struct MicrophoneSnapshot(
     public long TimestampErrors { get; init; }
     public double WindowAudioMilliseconds { get; init; }
     public double MaxPacketMilliseconds { get; init; }
+    public EchoStatus Echo { get; init; }
     public SuppressionStatus Suppression { get; init; }
     public MicrophoneProcessingMetrics Processing { get; init; }
     public bool ResourcesInUse => State is MicrophoneState.Preparing or MicrophoneState.Capturing

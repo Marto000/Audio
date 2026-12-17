@@ -195,7 +195,10 @@ internal sealed class MicrophoneEchoReference
         }
         else if (tapPower > InputPowerFloor * weights.Length)
         {
-            var scale = StepSize * error / (tapPower + 1e-6);
+            // Once trained, track slowly so a quiet near-end syllable below the
+            // double-talk threshold cannot rapidly rewrite the acoustic path.
+            double step = adaptations < trainingFrames ? StepSize : StepSize / 10;
+            var scale = step * error / (tapPower + 1e-6);
             var weightPower = 0d;
             for (var index = 0; index < firstSegment; index++)
             {
@@ -223,10 +226,10 @@ internal sealed class MicrophoneEchoReference
         return (float)error;
     }
 
-    private bool TryReadRender(double position, out double sample)
+    internal bool TryReadRender(double position, out double sample)
     {
         sample = 0;
-        if (!hasRender || position < renderStart || position >= renderEnd)
+        if (!hasRender || !double.IsFinite(position) || position < renderStart || position >= renderEnd)
             return false;
 
         var frame = (long)position;

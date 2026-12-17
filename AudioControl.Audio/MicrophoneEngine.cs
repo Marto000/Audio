@@ -37,9 +37,12 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
     private MicrophoneSnapshot snapshot;
     private MicrophoneProcessingSettings processing = MicrophoneProcessingSettings.Default;
 
-    private readonly bool neuralAvailable;
-    public MicrophoneEngine(bool enabled, bool neuralAvailable = false) : this(enabled, new WindowsMicrophoneBackend())
-        => this.neuralAvailable = enabled && neuralAvailable;
+    private readonly bool neuralAvailable, echoAvailable;
+    public MicrophoneEngine(bool enabled, bool neuralAvailable = false, bool echoAvailable = false) : this(enabled, new WindowsMicrophoneBackend())
+    {
+        this.neuralAvailable = enabled && neuralAvailable;
+        this.echoAvailable = enabled && echoAvailable;
+    }
 
     internal MicrophoneEngine(bool enabled, IMicrophoneBackend backend, TimeSpan? deadline = null)
     {
@@ -179,7 +182,7 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
                 throw new MicrophoneFailure(MicrophoneError.UnsupportedFormat);
 
             buffer = new byte[capacity * format.FrameBytes];
-            signal = new MicrophoneSignal(format, capacity, neuralAvailable);
+            signal = new MicrophoneSignal(format, capacity, neuralAvailable, echoAvailable);
             cancellation.ThrowIfCancellationRequested();
             stream.Start(cancellation);
             cancellation.ThrowIfCancellationRequested();
@@ -264,7 +267,7 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
                 snapshot = snapshot with
                 {
                     State = error == MicrophoneError.None ? MicrophoneState.Idle : MicrophoneState.Error,
-                    Error = error, Code = code, Rms = 0, Peak = 0, Clipped = false, Occupied = 0, Processing = default
+                    Error = error, Code = code, Rms = 0, Peak = 0, Clipped = false, Occupied = 0, Echo = default, Processing = default
                 };
                 operation.Watchdog?.Dispose();
                 operation.Cancellation.Dispose();

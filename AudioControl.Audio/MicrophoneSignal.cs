@@ -6,9 +6,10 @@ using AudioControl.Core;
 namespace AudioControl.Audio;
 
 internal readonly record struct MicrophonePacket(int Frames, int Bytes, bool Silent = false,
-    bool Discontinuity = false, int Occupied = 0, bool TimestampError = false);
+    bool Discontinuity = false, int Occupied = 0, bool TimestampError = false,
+    DuplicationClockSample? Clock = null);
 
-internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity, bool neuralAvailable = false)
+internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity, bool neuralAvailable = false, bool echoAvailable = false)
 {
     private readonly double scale = Math.ScaleB(1, 1 - format.ValidBits);
     private readonly MicrophoneProcessingChain chain = new(format.SampleRate, format.Channels, neuralAvailable: neuralAvailable);
@@ -28,7 +29,15 @@ internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity, bo
     public long Dropped { get; private set; }
     public long Discontinuities { get; private set; }
 
-    public void Clear() => chain.Reset();
+    private EchoStream? echo;
+    private bool echoRequested;
+
+    public void Clear()
+    {
+        echo?.Dispose();
+        echo = null;
+        chain.Reset();
+    }
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Measure(ReadOnlySpan<byte> buffer, MicrophonePacket packet, MicrophoneProcessingSettings? settings = null)
@@ -56,9 +65,20 @@ internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity, bo
             return;
         }
 
+        echoRequested = echoAvailable && settings.EchoCancellation;
+        if (echoRequested && !packet.Silent && format.SampleRate == 48000 && format.Channels == 1)
+        {
+            echo ??= new EchoStream(Received > packet.Frames);
+            echo.Begin(packet);
+        }
+        else if (echo is not null)
+        {
+            echo.Dispose();
+            echo = null;
+        }
         chain.Configure(settings, !packet.Silent);
         activityEvaluated = settings.HasActivity;
-        if (settings.HasEffects || settings.HasActivity || chain.FadingOut)
+        if (echo is not null || settings.HasEffects || settings.HasActivity || chain.FadingOut)
             MeasureProcessed(buffer, packet, settings.HasEffects || chain.FadingOut);
         else if (!packet.Silent)
         {
@@ -110,6 +130,7 @@ internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity, bo
                         frame[channel] *= 4 / magnitude;
                 }
             }
+            if (echo is not null) frame[0] = echo.Process(frame[0], packet, index);
             chain.Process(frame);
             reductionGain = Math.Min(reductionGain, chain.ReductionGain);
             foreach (var value in frame)
@@ -120,7 +141,7 @@ internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity, bo
 
     private void ResetHistory()
     {
-        chain.Reset();
+        Clear();
         activityDetected = false;
     }
 
@@ -155,6 +176,8 @@ internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity, bo
             WindowAudioMilliseconds = samples * 1000d / (format.Channels * format.SampleRate),
             MaxPacketMilliseconds = maxPacketMilliseconds, SanitizedSamples = sanitizedSamples,
             TimestampErrors = timestampErrors,
+            Echo = echo?.Status ?? (!echoRequested ? EchoStatus.Off :
+                format.SampleRate == 48000 && format.Channels == 1 ? EchoStatus.Waiting : EchoStatus.Unsupported),
             Suppression = chain.Suppression,
             Processing = new(output.Rms(samples), output.Peak, output.Clipped, activityEvaluated,
                 activityDetected, reductionGain < 1 ? -20 * Math.Log10(reductionGain) : 0)

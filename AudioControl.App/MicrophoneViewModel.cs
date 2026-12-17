@@ -39,6 +39,28 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
     public IReadOnlyList<MicrophoneEffectOption> Effects { get; }
     public bool ValidationEnabled => !closed && engine?.Enabled == true;
     public bool CanProcess => ValidationEnabled && processing is not null;
+    public bool CanSelectEcho => CanProcess && App.EchoAvailable;
+    public string EchoLabel => translate("EchoLabel");
+    public bool EchoEnabled
+    {
+        get => Settings.EchoCancellation;
+        set
+        {
+            if (CanSelectEcho && value != EchoEnabled)
+                LoadProcessing(Settings with { EchoCancellation = value });
+        }
+    }
+
+    public string EchoHint => translate(snapshot.State == MicrophoneState.Capturing && EchoEnabled
+        ? snapshot.Echo switch
+        {
+            EchoStatus.Hybrid => "EchoHybrid",
+            EchoStatus.Nlms => "EchoNlms",
+            EchoStatus.Waiting => "EchoWaiting",
+            EchoStatus.Unsupported => "EchoUnsupported",
+            _ => "EchoHint"
+        } : "EchoHint");
+
     public bool CanSelectSuppression => CanProcess && App.NeuralAvailable;
     public string SuppressionLabel => translate("SuppressionLabel");
     public string ConventionalLabel => translate("SuppressionConventional");
@@ -266,6 +288,7 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
             Notify(nameof(Error));
             Notify(nameof(Guidance));
             Notify(nameof(CanProcess));
+            Notify(nameof(CanSelectEcho));
             Notify(nameof(CanSelectSuppression));
             Notify(nameof(ValidationEnabled));
             Notify(nameof(Recovery));
@@ -281,6 +304,7 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
         Notify(nameof(Peak));
         Notify(nameof(Levels));
         Notify(nameof(Details));
+        if (previous.Echo != snapshot.Echo || previous.State != snapshot.State) Notify(nameof(EchoHint));
         if (previous.Suppression != snapshot.Suppression || previous.State != snapshot.State)
             Notify(nameof(SuppressionHint));
         if (previous.Processing != snapshot.Processing)
@@ -312,6 +336,11 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
             return;
         var previous = Settings;
         processing!.UpdateProcessing(settings);
+        if (previous.EchoCancellation != Settings.EchoCancellation)
+        {
+            Notify(nameof(EchoEnabled));
+            Notify(nameof(EchoHint));
+        }
         if (previous.Suppression != Settings.Suppression)
             Notify(nameof(SuppressionIndex));
         if (previous.VoiceIsolationEnabled != IsolationEnabled)

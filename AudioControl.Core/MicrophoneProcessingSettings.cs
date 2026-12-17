@@ -4,6 +4,8 @@ public sealed record MicrophoneProcessingSettings
 {
     public static MicrophoneProcessingSettings Default { get; } = new();
 
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool EchoCancellation { get; init; }
     public bool HighPassEnabled { get; init; }
     public double HighPassHz { get; init; } = 80;
     public double GateDepthDb { get; init; } = 18;

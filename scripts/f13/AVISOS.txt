@@ -1,0 +1,24 @@
+AudioControl · F13 · Validación experimental local x64
+
+El puente ac_aec3.dll usa EchoCanceller3 de WebRTC, revisión
+51573ecb3b6931033eba8bfeea87ac460c9dbd64. AudioControl añade el puente
+C y adapta el enlace de Release a /MD. No se distribuyen modelos AEC.
+
+Se adjuntan las condiciones originales y las atribuciones correspondientes.
+- WebRTC, Copyright 2011 The WebRTC project authors. Licencia BSD de tres
+  cláusulas en WebRTC.txt, autores en WebRTC-AUTHORS.txt y concesión de
+  patentes con sus límites en WebRTC-PATENTS.txt.
+- Abseil, The Abseil Authors. Apache 2.0 en Abseil.txt y Abseil-AUTHORS.txt.
+- LLVM libc++, libc y cabeceras de Clang. Apache 2.0 con excepciones LLVM
+  y términos adicionales indicados en LLVM-libcxx.txt y LLVM-libc.txt.
+- FFT, Copyright Takuya OOURA, 1996-2001. Véase Ooura.txt.
+- spl_sqrt_floor, Wilco Dijkstra, 1996. Véase spl_sqrt_floor.txt.
+
+Se requiere Windows 11 x64 con UCRT y Microsoft Visual C++ v14 x64
+compatible con MSVC 14.44.35207 o posterior, instalado previamente.
+F13 no incluye instaladores de Microsoft, bibliotecas .lib ni copias
+privadas de VCRUNTIME140.dll o UCRT. La inicialización de la DLL forma
+parte del enlace normal de MSVC. El runtime de .NET tiene avisos aparte.
+
+https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist
+https://webrtc.googlesource.com/src/+/51573ecb3b6931033eba8bfeea87ac460c9dbd64/

@@ -170,7 +170,7 @@ internal sealed class WindowsMicrophoneBackend : IMicrophoneBackend
             if (available == 0)
                 return default;
 
-            Check(Capture.GetBuffer(out var data, out var frames, out var flags, out var position, out _),
+            Check(Capture.GetBuffer(out var data, out var frames, out var flags, out var position, out var timestamp),
                 MicrophoneError.CaptureFailed);
             if (frames == 0)
                 return default;
@@ -190,7 +190,8 @@ internal sealed class WindowsMicrophoneBackend : IMicrophoneBackend
                     return new(count, 0, Discontinuity: discontinuity, Occupied: Capacity);
                 if (bytes != 0)
                     Marshal.Copy(data, buffer, 0, bytes);
-                return new(count, bytes, silent, discontinuity, (int)Math.Min(available, (uint)Capacity), timestampError);
+                return new(count, bytes, silent, discontinuity, (int)Math.Min(available, (uint)Capacity), timestampError,
+                    timestampError || timestamp == 0 ? null : new(position, (ulong)Format.SampleRate, timestamp));
             }
             finally { Check(Capture.ReleaseBuffer(frames), MicrophoneError.CaptureFailed); }
         }

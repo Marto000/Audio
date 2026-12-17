@@ -4,7 +4,7 @@ using Xunit.Abstractions;
 
 namespace AudioControl.Tests;
 
-public sealed class MicrophoneEchoReferenceTests(ITestOutputHelper output)
+public sealed partial class MicrophoneEchoReferenceTests(ITestOutputHelper output)
 {
     private const int Rate = 16000;
     private const int BlockFrames = 160;
