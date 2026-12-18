@@ -1,5 +1,7 @@
 # RC8C-D5 · Intermediario del controlador virtual
 
+**Actualización D8.** [Auditoría, firma y condiciones de laboratorio](../SIGNING-D8.md). Se mantiene v2. La clave inicial se genera en el búfer de salida y se borra al terminar la escritura y al importarla en el broker. Un error de prueba invalida el verificador. Regenerar los manifiestos con los binarios definitivos y verificar F12/F13 por separado.
+
 **Actualización D7.** Ver [rendimiento, IPC v2 y procedimiento de VM](../PERFORMANCE-D7.md) y [auditoría D6](../AUDIT-D6.md). Las cifras D5 son históricas. Regenerar el manifiesto D7.
 
 **18/12/2026 · base `82cf2250d76e508ce1b6c9640eecaa336ea5dba8`.** Implementación experimental compilada y transporte sintético interoperable. Servicio, IOCTL del dispositivo real, autenticación efectiva y endpoints de Windows pendientes de VM autorizada.

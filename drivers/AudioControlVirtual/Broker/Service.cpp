@@ -89,8 +89,9 @@ static void Connection(HANDLE pipe,HANDLE event,HANDLE revocation,const std::wst
         if(!ac::Decode(operation,request+ac::PipeHeader,body-ac::PipeHeader,decoded) ||
             (first ? operation!=ac::Query : !proof.Verify(request,size)))break;
         bool authorized=identity.Verify(pipe,directory)&&!Interrupted(epoch);
-        if(first&&authorized&&!proof.Initialize(request+body))break;
-        SecureZeroMemory(request+body,ac::ProofBytes);
+        if(first&&authorized){
+            if(!proof.Initialize(request+body,size-body))break;
+        }else SecureZeroMemory(request+body,ac::ProofBytes);
         bool success=false;
         if(first&&authorized&&!ApprovedDriver(directory)){
             session.Close();

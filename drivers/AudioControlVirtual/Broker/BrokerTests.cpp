@@ -97,18 +97,34 @@ static void ProofTests(){
         0xd2,0x18,0x83,0x30,0x5b,0x92,0x25,0x92,0xe5,0x5c,0x3a,0x50,0x0a,0xa8,0x8a,0x32};
     memcpy(request+8,tag,sizeof(tag));
     ConnectionProof proof;
-    CHECK(proof.Initialize(key)&&proof.Verify(request,sizeof(request)));
+    CHECK(proof.Initialize(key,sizeof(key))&&proof.Verify(request,sizeof(request)));
+    for(auto byte:key)CHECK(byte==0);
     CHECK(!proof.Verify(request,sizeof(request))); // replay
-    for(unsigned scenario=0;scenario<3;++scenario){
+    for(unsigned scenario=0;scenario<8;++scenario){
         ConnectionProof other;
         BYTE alternate[sizeof(key)];
-        memcpy(alternate,key,sizeof(key));
+        for(unsigned i=0;i<sizeof(key);++i)alternate[i]=BYTE(i);
         if(scenario==0)alternate[0]^=1;
-        CHECK(other.Initialize(alternate));
-        if(scenario==1)request[0]^=1;
-        CHECK(!other.Verify(request,scenario==2?sizeof(request)-1:sizeof(request)));
-        if(scenario==1)request[0]^=1;
+        CHECK(other.Initialize(alternate,sizeof(alternate)));
+        BYTE input[sizeof(request)];
+        memcpy(input,request,sizeof(input));
+        if(scenario==1)input[0]^=1;
+        if(scenario==3)input[7]^=1;
+        if(scenario==4)input[sizeof(input)-1]^=1;
+        DWORD length=sizeof(input);
+        if(scenario==2)--length;
+        if(scenario==5)length=ac::ProofBytes;
+        if(scenario==6)length=ac::AuthenticatedRequestBytes+1;
+        CHECK(!other.Verify(scenario==7?nullptr:input,length));
+        CHECK(!other.Verify(request,sizeof(request))); // even a valid first MAC cannot resume
     }
+    ConnectionProof invalid;
+    CHECK(!invalid.Initialize(key,sizeof(key)-1));
+    CHECK(!invalid.Initialize(key,sizeof(key)));
+    ConnectionProof duplicate;
+    CHECK(duplicate.Initialize(key,sizeof(key)));
+    key[0]=1;
+    CHECK(!duplicate.Initialize(key,sizeof(key))&&key[0]==0);
 }
 // Simulates the exclusively opened kernel control object with separate clients.
 struct ExclusiveFake : FakeDriver {
@@ -243,7 +259,8 @@ static int Worker(bool authenticated){
         bool valid=true;
         if(authenticated){
             if(length<PipeHeader+HeaderBytes+ProofBytes)return 2;
-            valid=first?proof.Initialize(request+length-ProofBytes):proof.Verify(request,length);
+            valid=first?Read(request,PipeHeader)==Query&&proof.Initialize(request+length-ProofBytes,ProofBytes)
+                       :proof.Verify(request,length);
             length-=ProofBytes;
             first=false;
         }
@@ -254,7 +271,7 @@ static int Worker(bool authenticated){
         Write(response+PipeReplyBytes+16,8,driver.ring.accepted);
         Write(response+PipeReplyBytes+24,8,driver.ring.published);
         Write(response+PipeReplyBytes+32,8,driver.ring.dropped);
-        memset(request,0,sizeof(request));
+        SecureZeroMemory(request,sizeof(request));
         if(std::fwrite(response,1,sizeof(response),stdout)!=sizeof(response)||std::fflush(stdout)!=0)return 3;
         if(!ok)break;
     }

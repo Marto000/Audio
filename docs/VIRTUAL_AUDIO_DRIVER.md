@@ -2,6 +2,10 @@
 
 **Decisión propuesta · 17/12/2026 · base `8d0eeb4` · Windows 11 x64.** Viable para modelar sin coste. Carga y distribución bloqueadas. Investigación documental y lectura de código y herramientas locales. Sin implementación, instalación, ejecución de controladores, cambios de Windows ni audio real.
 
+## RC8C-D8 · Firma y validación segura
+
+**CONDITIONAL para desarrollo sintético.** La [auditoría de HMAC, costes, licencias y matriz de VM](../drivers/AudioControlVirtual/SIGNING-D8.md) actualiza las decisiones de D1–D7. Se mantiene IPC v2. CAT, SYS y broker siguen sin firma. La carga requiere autorización, paquete aceptado y laboratorio con Secure Boot e integridad de memoria efectivos. Distribución comercial pendiente de elegibilidad, licencias y WHCP.
+
 ## RC8C-D7 · Estabilidad y rendimiento
 
 **CONDITIONAL para laboratorio sintético.** La [comparación, investigación de asignaciones y procedimiento de VM](../drivers/AudioControlVirtual/PERFORMANCE-D7.md) documentan la revisión del árbol D6 consolidado. El backend propietario usa prellenado de 25 ms, créditos conservadores y el IPC local v2 con prueba de posesión por mensaje. Tres conexiones de servicio acotadas mantienen la exclusividad del productor IOCTL. Siguen vigentes los plazos, el consentimiento y la purga de D6. Actualizar conjuntamente cliente e intermediario y regenerar los manifiestos.

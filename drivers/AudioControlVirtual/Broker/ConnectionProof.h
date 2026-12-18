@@ -10,6 +10,7 @@ class ConnectionProof final {
     BCRYPT_ALG_HANDLE algorithm=nullptr;
     BCRYPT_HASH_HANDLE hash=nullptr;
     uint64_t counter=0;
+    bool terminal=false;
 public:
     ConnectionProof()=default;
     ConnectionProof(const ConnectionProof&)=delete;
@@ -18,14 +19,20 @@ public:
         if(hash)BCryptDestroyHash(hash);
         if(algorithm)BCryptCloseAlgorithmProvider(algorithm,0);
     }
-    bool Initialize(BYTE* key){
-        if(algorithm)return false;
-        return BCryptOpenAlgorithmProvider(&algorithm,BCRYPT_SHA256_ALGORITHM,nullptr,
+    // Consumes the caller's validated 32-byte trailer even on provider failure.
+    bool Initialize(BYTE* key,DWORD length){
+        if(!key||length!=ac::ProofBytes){terminal=true;return false;}
+        bool ok=!terminal&&!algorithm&&BCryptOpenAlgorithmProvider(&algorithm,BCRYPT_SHA256_ALGORITHM,nullptr,
             BCRYPT_ALG_HANDLE_HMAC_FLAG)>=0 &&
             BCryptCreateHash(algorithm,&hash,nullptr,0,key,ac::ProofBytes,BCRYPT_HASH_REUSABLE_FLAG)>=0;
+        SecureZeroMemory(key,ac::ProofBytes);
+        terminal=!ok;
+        return ok;
     }
     bool Verify(BYTE* request,DWORD length){
-        if(!hash||counter==UINT64_MAX||length<=ac::ProofBytes||length>ac::AuthenticatedRequestBytes)return false;
+        if(terminal)return false;
+        terminal=true;
+        if(!request||!hash||counter==UINT64_MAX||length<=ac::ProofBytes||length>ac::AuthenticatedRequestBytes)return false;
         BYTE count[8],expected[ac::ProofBytes]{};
         ac::Write(count,8,++counter);
         DWORD body=length-ac::ProofBytes;
@@ -35,6 +42,7 @@ public:
         BYTE difference=0;
         for(DWORD i=0;i<sizeof(expected);++i)difference|=expected[i]^request[body+i];
         SecureZeroMemory(expected,sizeof(expected));
-        return ok&&difference==0;
+        terminal=!ok||difference!=0;
+        return !terminal;
     }
 };

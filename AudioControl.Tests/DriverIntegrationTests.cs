@@ -161,19 +161,43 @@ public sealed class DriverIntegrationTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void ConnectionProofMatchesNativeVectorAndChangesOnRepeat()
+    public void ConnectionProofBindsCounterOperationHeaderAndEntirePcm()
     {
-        using var proof = new DriverConnectionProof(Enumerable.Range(0, 32).Select(i => (byte)i).ToArray());
-        byte[] bytes = new byte[40];
-        new byte[] { 1, 0, 0, 0, 1, 2, 3, 4 }.CopyTo(bytes, 0);
-        proof.Append(bytes, 8);
-        Assert.Equal(Enumerable.Range(0, 32).Select(i => (byte)i), bytes[8..]);
-        proof.Append(bytes, 8);
-        Assert.Equal("C8EEE45D7B12658F351ED5995C0752D1D21883305B922592E55C3A500AA88A32",
-            Convert.ToHexString(bytes.AsSpan(8)));
-        proof.Append(bytes, 8);
-        Assert.NotEqual("C8EEE45D7B12658F351ED5995C0752D1D21883305B922592E55C3A500AA88A32",
-            Convert.ToHexString(bytes.AsSpan(8)));
+        using var proof = new DriverConnectionProof();
+        using var other = new DriverConnectionProof();
+        const int length = DriverPipeClient.RequestBytes;
+        var buffer = new byte[length + DriverConnectionProof.Bytes];
+        var message = new byte[8 + length];
+        proof.Append(buffer, 52);
+        var key = buffer[52..84];
+        try
+        {
+            other.Append(buffer, 52);
+            Assert.False(key.AsSpan().SequenceEqual(buffer.AsSpan(52, 32)));
+            for (int i = 0; i < length; i++) buffer[i] = (byte)(i + 1);
+            buffer.AsSpan(0, length).CopyTo(message.AsSpan(8));
+            for (ulong i = 1; i <= 3; i++)
+            {
+                BinaryPrimitives.WriteUInt64LittleEndian(message, i);
+                proof.Append(buffer, length);
+                Assert.Equal(System.Security.Cryptography.HMACSHA256.HashData(key, message), buffer[length..]);
+            }
+        }
+        finally { Array.Clear(buffer); Array.Clear(key); }
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(53)]
+    [InlineData(int.MaxValue)]
+    public void InvalidProofBufferRetiresConnection(int length)
+    {
+        using var proof = new DriverConnectionProof();
+        var bytes = new byte[84];
+        Assert.Throws<VirtualMicrophoneFailure>(() => proof.Append(bytes, length));
+        Assert.Throws<ObjectDisposedException>(() => proof.Append(bytes, 52));
+        Assert.All(bytes, value => Assert.Equal((byte)0, value));
     }
 
     [Fact]
@@ -440,6 +464,7 @@ public sealed class DriverIntegrationTests(ITestOutputHelper output)
                 }
                 BinaryPrimitives.WriteUInt32LittleEndian(request.AsSpan(8), (uint)body);
                 input.Write(request, 0, 12 + body);
+                Array.Clear(request);
                 input.Flush();
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                 output.ReadExactlyAsync(reply, timeout.Token).AsTask().GetAwaiter().GetResult();

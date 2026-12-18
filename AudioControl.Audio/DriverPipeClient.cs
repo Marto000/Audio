@@ -59,48 +59,48 @@ internal interface IDriverConnection : IDisposable
 internal sealed class DriverConnectionProof : IDisposable
 {
     public const int Bytes = 32;
-    private readonly IncrementalHash hash;
-    private readonly byte[] key;
+    private IncrementalHash? hash;
     private ulong counter;
-    private bool initialized;
+    private bool disposed;
 
-    public DriverConnectionProof(byte[]? testKey = null)
+    public void Append(Span<byte> message, int length)
     {
-        key = testKey is null ? RandomNumberGenerator.GetBytes(Bytes) : (byte[])testKey.Clone();
-        if (key.Length != Bytes)
-            throw new ArgumentException("Connection key length.");
-        try { hash = IncrementalHash.CreateHMAC(HashAlgorithmName.SHA256, key); }
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (length <= 0 || length > DriverPipeClient.RequestBytes || message.Length - length < Bytes || counter == ulong.MaxValue)
+        {
+            Dispose();
+            throw new VirtualMicrophoneFailure(VirtualMicrophoneError.Protocol);
+        }
+        var trailer = message.Slice(length, Bytes);
+        try
+        {
+            if (hash is null)
+            {
+                // Generate directly in the pinned outbound buffer, after server verification.
+                RandomNumberGenerator.Fill(trailer);
+                hash = IncrementalHash.CreateHMAC(HashAlgorithmName.SHA256, trailer);
+                return;
+            }
+            Span<byte> count = stackalloc byte[8];
+            BinaryPrimitives.WriteUInt64LittleEndian(count, ++counter);
+            hash.AppendData(count);
+            hash.AppendData(message[..length]);
+            if (!hash.TryGetHashAndReset(trailer, out var written) || written != Bytes)
+                throw new VirtualMicrophoneFailure(VirtualMicrophoneError.Protocol);
+        }
         catch
         {
-            CryptographicOperations.ZeroMemory(key);
+            CryptographicOperations.ZeroMemory(trailer);
+            Dispose();
             throw;
         }
     }
 
-    public void Append(Span<byte> message, int length)
-    {
-        if (length <= 0 || message.Length - length < Bytes || counter == ulong.MaxValue)
-            throw new VirtualMicrophoneFailure(VirtualMicrophoneError.Protocol);
-        var trailer = message.Slice(length, Bytes);
-        if (!initialized)
-        {
-            key.CopyTo(trailer);
-            CryptographicOperations.ZeroMemory(key);
-            initialized = true;
-            return;
-        }
-        Span<byte> count = stackalloc byte[8];
-        BinaryPrimitives.WriteUInt64LittleEndian(count, ++counter);
-        hash.AppendData(count);
-        hash.AppendData(message[..length]);
-        if (!hash.TryGetHashAndReset(trailer, out var written) || written != Bytes)
-            throw new VirtualMicrophoneFailure(VirtualMicrophoneError.Protocol);
-    }
-
     public void Dispose()
     {
-        CryptographicOperations.ZeroMemory(key);
-        hash.Dispose();
+        disposed = true;
+        hash?.Dispose();
+        hash = null;
     }
 }
 
@@ -113,7 +113,7 @@ internal sealed class DriverPipeClient : IDriverConnection
     internal const int Prefix = 4;
     internal const int RequestBytes = Prefix + MaximumBytes;
     internal const int ReplyBytes = Prefix + StatusBytes;
-    private readonly byte[] request = new byte[RequestBytes + DriverConnectionProof.Bytes];
+    private readonly byte[] request = GC.AllocateArray<byte>(RequestBytes + DriverConnectionProof.Bytes, pinned: true);
     private readonly byte[] reply = new byte[ReplyBytes];
     private readonly CancellationTokenSource lifetime;
     private readonly NamedPipeClientStream pipe;
@@ -255,7 +255,12 @@ internal sealed class DriverPipeClient : IDriverConnection
 
     private async Task<int> ExchangeAsync(int count)
     {
-        await pipe.WriteAsync(request.AsMemory(0, count), lifetime.Token).ConfigureAwait(false);
+        try { await pipe.WriteAsync(request.AsMemory(0, count), lifetime.Token).ConfigureAwait(false); }
+        finally
+        {
+            // Do not retain the plaintext key while waiting for the first reply.
+            if (initial) CryptographicOperations.ZeroMemory(request.AsSpan(count - DriverConnectionProof.Bytes, DriverConnectionProof.Bytes));
+        }
         return await pipe.ReadAsync(reply.AsMemory(), lifetime.Token).ConfigureAwait(false);
     }
 
