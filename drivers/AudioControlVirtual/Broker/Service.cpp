@@ -1,10 +1,15 @@
 #include "Trust.h"
+#include "ConnectionProof.h"
 #include "../BrokerTransport.h"
 #include <atomic>
+#include <thread>
 
 static SERVICE_STATUS_HANDLE StatusHandle=nullptr;
-static HANDLE StopEvent=nullptr, RevokeEvent=nullptr;
+constexpr DWORD PipeInstances=3;
+static HANDLE StopEvent=nullptr;
+static HANDLE RevokeEvents[PipeInstances]{};
 static std::atomic<ULONG> Epoch{};
+static std::atomic<bool> WorkerFailed{};
 static void SetState(DWORD state,DWORD error=NO_ERROR) {
     SERVICE_STATUS status{};
     status.dwServiceType=SERVICE_WIN32_OWN_PROCESS;
@@ -21,7 +26,7 @@ static DWORD WINAPI Control(DWORD control,DWORD,LPVOID,LPVOID) {
         SetEvent(StopEvent);
     }else if(control==SERVICE_CONTROL_SESSIONCHANGE||control==SERVICE_CONTROL_POWEREVENT) {
         ++Epoch;
-        SetEvent(RevokeEvent);
+        for(auto event:RevokeEvents) SetEvent(event);
     }else if(control==SERVICE_CONTROL_INTERROGATE) {
         return NO_ERROR;
     }else return ERROR_CALL_NOT_IMPLEMENTED;
@@ -29,14 +34,13 @@ static DWORD WINAPI Control(DWORD control,DWORD,LPVOID,LPVOID) {
 }
 
 static bool Interrupted(ULONG epoch) {
-    return Epoch.load()!=epoch || WaitForSingleObject(StopEvent,0)==WAIT_OBJECT_0 ||
-        WaitForSingleObject(RevokeEvent,0)==WAIT_OBJECT_0;
+    return Epoch.load()!=epoch || WaitForSingleObject(StopEvent,0)!=WAIT_TIMEOUT;
 }
 // Every overlapped operation owns its event and stack OVERLAPPED until cancellation drains.
-static bool FinishIo(HANDLE pipe,OVERLAPPED& work,BOOL done,DWORD error,DWORD timeout,DWORD& transferred) {
+static bool FinishIo(HANDLE pipe,HANDLE revoke,OVERLAPPED& work,BOOL done,DWORD error,DWORD timeout,DWORD& transferred) {
     if(!done && error!=ERROR_IO_PENDING)return false;
     if(!done){
-        HANDLE waits[]={StopEvent,RevokeEvent,work.hEvent};
+        HANDLE waits[]={StopEvent,revoke,work.hEvent};
         DWORD wait=WaitForMultipleObjects(ARRAYSIZE(waits),waits,FALSE,timeout);
         if(wait!=WAIT_OBJECT_0+2){
             CancelIoEx(pipe,&work);
@@ -46,53 +50,87 @@ static bool FinishIo(HANDLE pipe,OVERLAPPED& work,BOOL done,DWORD error,DWORD ti
     }
     return GetOverlappedResult(pipe,&work,&transferred,FALSE)!=FALSE;
 }
-static bool Connect(HANDLE pipe,HANDLE event) {
+static bool Connect(HANDLE pipe,HANDLE event,HANDLE revoke) {
     OVERLAPPED work{};work.hEvent=event;
     ResetEvent(event);
     BOOL done=ConnectNamedPipe(pipe,&work);
     DWORD error=done?ERROR_SUCCESS:GetLastError(),transferred=0;
     if(!done&&error==ERROR_PIPE_CONNECTED)return true;
-    return FinishIo(pipe,work,done,error,INFINITE,transferred);
+    return FinishIo(pipe,revoke,work,done,error,INFINITE,transferred);
 }
-static bool Transfer(HANDLE pipe,HANDLE event,bool writing,BYTE* bytes,DWORD capacity,DWORD& transferred,DWORD timeout) {
+static bool Transfer(HANDLE pipe,HANDLE event,HANDLE revoke,bool writing,BYTE* bytes,DWORD capacity,DWORD& transferred,DWORD timeout) {
     OVERLAPPED work{};work.hEvent=event;
     ResetEvent(event);
     BOOL done=writing?WriteFile(pipe,bytes,capacity,nullptr,&work):ReadFile(pipe,bytes,capacity,nullptr,&work);
     DWORD error=done?ERROR_SUCCESS:GetLastError();
-    return FinishIo(pipe,work,done,error,timeout,transferred);
+    return FinishIo(pipe,revoke,work,done,error,timeout,transferred);
 }
 struct Wipe {
     BYTE* bytes;
     size_t size;
     ~Wipe(){SecureZeroMemory(bytes,size);}
 };
-static void Connection(HANDLE pipe,HANDLE event,const std::wstring& directory,ULONG epoch) {
+static void Connection(HANDLE pipe,HANDLE event,HANDLE revocation,const std::wstring& directory,ULONG epoch) {
     ClientIdentity identity;
     ac::BrokerTransport device;
     ac::BrokerSession<ac::BrokerTransport> session(device);
-    BYTE request[ac::PipeRequestBytes]{},reply[ac::PipeReplyBytes]{};
+    ConnectionProof proof;
+    BYTE request[ac::AuthenticatedRequestBytes]{},reply[ac::PipeReplyBytes]{};
     Wipe requestWipe{request,sizeof(request)},replyWipe{reply,sizeof(reply)};
     bool first=true;
     while(!Interrupted(epoch)){
         DWORD size=0;
-        if(!Transfer(pipe,event,false,request,sizeof(request),size,first?1000:100))break;
+        if(!Transfer(pipe,event,revocation,false,request,sizeof(request),size,first?1000:100))break;
+        // Avoid expensive OS work for malformed or unproved messages.
+        if(size<ac::PipeHeader+ac::HeaderBytes+ac::ProofBytes || size>sizeof(request))break;
+        DWORD body=size-ac::ProofBytes;
+        ac::Message decoded{};
+        auto operation=static_cast<ac::Operation>(ac::Read(request,4));
+        if(!ac::Decode(operation,request+ac::PipeHeader,body-ac::PipeHeader,decoded) ||
+            (first ? operation!=ac::Query : !proof.Verify(request,size)))break;
         bool authorized=identity.Verify(pipe,directory)&&!Interrupted(epoch);
+        if(first&&authorized&&!proof.Initialize(request+body))break;
+        SecureZeroMemory(request+body,ac::ProofBytes);
         bool success=false;
         if(first&&authorized&&!ApprovedDriver(directory)){
             session.Close();
             memset(reply,0,sizeof(reply));
             ac::Write(reply,4,ac::Unavailable);
-        }else success=session.Exchange(authorized&&!Interrupted(epoch),request,size,reply);
+        }else success=session.Exchange(authorized&&!Interrupted(epoch),request,body,reply);
         bool revoke=size>=4&&ac::Read(request,4)==ac::Revoke;
         SecureZeroMemory(request,sizeof(request));
         if(Interrupted(epoch)){session.Close();break;}
         DWORD written=0;
-        if(!Transfer(pipe,event,true,reply,sizeof(reply),written,100)||written!=sizeof(reply)||!success||revoke)break;
+        if(!Transfer(pipe,event,revocation,true,reply,sizeof(reply),written,100)||written!=sizeof(reply)||!success||revoke)break;
         first=false;
     }
     session.Close();
     SecureZeroMemory(request,sizeof(request));
     SecureZeroMemory(reply,sizeof(reply));
+}
+static void ServePipe(HANDLE pipe,HANDLE event,HANDLE revoke,const std::wstring& directory) noexcept {
+    try {
+        while(WaitForSingleObject(StopEvent,0)==WAIT_TIMEOUT){
+            ULONG epoch=Epoch.load();
+            ResetEvent(revoke);
+            if(Epoch.load()!=epoch)continue;
+            if(Connect(pipe,event,revoke)&&!Interrupted(epoch)){
+                ULONG session=0;
+                // Reject foreign sessions even when they connect without
+                // sending a message. The full token check still occurs at read.
+                if(GetNamedPipeClientSessionId(pipe,&session)&&session!=0&&session!=MAXDWORD&&
+                    session==WTSGetActiveConsoleSessionId())
+                    Connection(pipe,event,revoke,directory,epoch);
+            }
+            DisconnectNamedPipe(pipe);
+            // Bound rapid reconnect churn without delaying any active producer.
+            WaitForSingleObject(StopEvent,10);
+        }
+    } catch(...) {
+        // An unexpected worker failure stops the service and revokes every connection.
+        WorkerFailed=true;
+        SetEvent(StopEvent);
+    }
 }
 static DWORD Serve() {
     if(!ServiceIdentity()||!ProtectServiceProcess())return ERROR_ACCESS_DENIED;
@@ -111,30 +149,42 @@ static DWORD Serve() {
     if(!ConvertStringSecurityDescriptorToSecurityDescriptorW(acl.c_str(),SDDL_REVISION_1,&descriptor,nullptr))
         return GetLastError();
     SECURITY_ATTRIBUTES security={sizeof(security),descriptor,FALSE};
-    Handle pipe(CreateNamedPipeW(ac::PipeName,PIPE_ACCESS_DUPLEX|FILE_FLAG_FIRST_PIPE_INSTANCE|FILE_FLAG_OVERLAPPED,
-        PIPE_TYPE_MESSAGE|PIPE_READMODE_MESSAGE|PIPE_WAIT|PIPE_REJECT_REMOTE_CLIENTS,1,
-        ac::PipeReplyBytes,ac::PipeRequestBytes,0,&security));
-    DWORD error=pipe?NO_ERROR:GetLastError();
-    LocalFree(descriptor);
-    if(!pipe)return error;
-    Handle event(CreateEventW(nullptr,TRUE,FALSE,nullptr));
-    if(!event)return GetLastError();
-    SetState(SERVICE_RUNNING);
-    while(WaitForSingleObject(StopEvent,0)!=WAIT_OBJECT_0){
-        ULONG epoch=Epoch.load();
-        ResetEvent(RevokeEvent);
-        if(Epoch.load()!=epoch)continue;
-        if(Connect(pipe.Get(),event.Get())&&!Interrupted(epoch))
-            Connection(pipe.Get(),event.Get(),directory,epoch);
-        // Keep the first instance alive across attempts. Never flush a potentially dead client.
-        DisconnectNamedPipe(pipe.Get());
+    Handle pipes[PipeInstances],events[PipeInstances];
+    DWORD error=NO_ERROR;
+    for(DWORD i=0;i<PipeInstances;++i){
+        pipes[i].Reset(CreateNamedPipeW(ac::PipeName,PIPE_ACCESS_DUPLEX|FILE_FLAG_OVERLAPPED|
+            (i==0?FILE_FLAG_FIRST_PIPE_INSTANCE:0),
+            PIPE_TYPE_MESSAGE|PIPE_READMODE_MESSAGE|PIPE_WAIT|PIPE_REJECT_REMOTE_CLIENTS,PipeInstances,
+            ac::PipeReplyBytes,ac::AuthenticatedRequestBytes,0,&security));
+        if(!pipes[i]){error=GetLastError();break;}
+        events[i].Reset(CreateEventW(nullptr,TRUE,FALSE,nullptr));
+        if(!events[i]){error=GetLastError();break;}
     }
-    return NO_ERROR;
+    LocalFree(descriptor);
+    if(error!=NO_ERROR)return error;
+    // Keep every server instance alive. Kernel exclusivity still permits just
+    // one producer; slow authentication on another pipe cannot stall its audio.
+    std::thread workers[PipeInstances];
+    try{
+        for(DWORD i=0;i<PipeInstances;++i)
+            workers[i]=std::thread(ServePipe,pipes[i].Get(),events[i].Get(),RevokeEvents[i],std::cref(directory));
+    }catch(...){
+        SetEvent(StopEvent);
+        error=ERROR_NOT_ENOUGH_MEMORY;
+    }
+    if(error==NO_ERROR)SetState(SERVICE_RUNNING);
+    for(auto& worker:workers)if(worker.joinable())worker.join();
+    return error==NO_ERROR&&WorkerFailed.load()?ERROR_GEN_FAILURE:error;
 }
 static void WINAPI ServiceMain(DWORD,LPWSTR*) {
-    Handle stop(CreateEventW(nullptr,TRUE,FALSE,nullptr)),revoke(CreateEventW(nullptr,TRUE,FALSE,nullptr));
-    if(!stop||!revoke)return;
-    StopEvent=stop.Get();RevokeEvent=revoke.Get();
+    Handle stop(CreateEventW(nullptr,TRUE,FALSE,nullptr)),revoke[PipeInstances];
+    if(!stop)return;
+    for(DWORD i=0;i<PipeInstances;++i){
+        revoke[i].Reset(CreateEventW(nullptr,TRUE,FALSE,nullptr));
+        if(!revoke[i])return;
+        RevokeEvents[i]=revoke[i].Get();
+    }
+    StopEvent=stop.Get();
     StatusHandle=RegisterServiceCtrlHandlerExW(ac::ServiceName,Control,nullptr);
     if(!StatusHandle)return;
     SetState(SERVICE_START_PENDING);

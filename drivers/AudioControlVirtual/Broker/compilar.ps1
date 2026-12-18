@@ -52,13 +52,14 @@ try {
         '/link','advapi32.lib','bcrypt.lib','shell32.lib','ole32.lib','wtsapi32.lib','/Brepro','/DEPENDENTLOADFLAG:0x800')
     Invoke-Logged $cl $brokerArgs "$output\broker-build.log"
     Invoke-Logged $cl ($common+@("$source\BrokerTests.cpp","/Fo$output\BrokerTests.obj",
-        "/Fe$test",'/link','/Brepro')) "$output\broker-tests-build.log"
+        "/Fe$test",'/link','bcrypt.lib','/Brepro')) "$output\broker-tests-build.log"
     # Only the offline test executable is run. The service executable is inspected as PE.
     Invoke-Logged $test @() "$output\broker-tests.log"
     if ($AddressSanitizer) {
         $asan=Join-Path $output 'BrokerTests-asan.exe'
         Invoke-Logged $cl ($common+@('/Zi','/fsanitize=address',"$source\BrokerTests.cpp",
-            "/Fo$output\BrokerTests-asan.obj","/Fd$output\BrokerTests-asan.pdb","/Fe$asan")) "$output\broker-asan-build.log"
+            "/Fo$output\BrokerTests-asan.obj","/Fd$output\BrokerTests-asan.pdb","/Fe$asan",
+            '/link','bcrypt.lib')) "$output\broker-asan-build.log"
         Invoke-Logged $asan @() "$output\broker-asan.log"
     }
     Invoke-Logged $dumpbin @('/headers','/imports','/loadconfig',$broker) "$output\broker-pe.log"

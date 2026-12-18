@@ -124,7 +124,8 @@ struct Ring {
         if (now >= m.deadline) return Fail(Expired);
         if (count == 2) { overrun += m.frames; return Fail(Full); }
         auto& slot = slots[(head + count) % 2];
-        memset(&slot, 0, sizeof(slot));
+        // Slots are zeroed at initialization, consumption and purge. Only PCM
+        // bytes supplied by this admission need to be written here.
         if (m.payload) memcpy(slot.pcm, bytes + HeaderBytes, m.payload);
         slot.frames = m.frames;
         slot.deadline = m.deadline;
@@ -136,7 +137,6 @@ struct Ring {
         return Ok;
     }
     void Capture(uint8_t* output, uint64_t now, uint64_t missed) {
-        memset(output, 0, PacketBytes);
         Observe(now);
         if (missed) { skipped += missed * Frames; Purge(); }
         uint32_t copied = 0;
@@ -156,6 +156,8 @@ struct Ring {
         }
         published += copied;
         deficit += Frames - copied;
+        // Every copied byte came from a live slot; zero only the uncovered tail.
+        if (copied < Frames) memset(output + copied * 2, 0, (Frames - copied) * 2);
     }
     void Status(uint8_t* output, uint64_t instance, uint64_t position, uint64_t now) const {
         memset(output, 0, StatusBytes);

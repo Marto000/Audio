@@ -71,7 +71,7 @@ internal sealed class VirtualMicrophoneSession(IVirtualMicrophoneTransport trans
                 output.Capacity > format.SampleRate * VirtualMicrophoneBuffer.MaximumMs / 1000)
                 throw new VirtualMicrophoneFailure(VirtualMicrophoneError.UnsupportedFormat);
 
-            var buffer = new VirtualMicrophoneBuffer(source, format);
+            var buffer = new VirtualMicrophoneBuffer(source, format, lowLatency: transport.Proprietary);
             var blockFrames = Math.Min(output.Capacity, format.SampleRate / 100);
             pcm = new byte[blockFrames * format.FrameBytes];
             var canCommit = () => !token.IsCancellationRequested && buffer.Epoch == commitEpoch &&
@@ -95,7 +95,7 @@ internal sealed class VirtualMicrophoneSession(IVirtualMicrophoneTransport trans
                     output.CheckEndpoint();
                 }
 
-                var available = output.WritableFrames;
+                var available = output.GetWritableFrames();
                 if (available < 0 || available > output.Capacity)
                     throw new VirtualMicrophoneFailure(VirtualMicrophoneError.Output);
                 // A timer wake can arrive late. Fill the space already reported by the endpoint
@@ -120,7 +120,7 @@ internal sealed class VirtualMicrophoneSession(IVirtualMicrophoneTransport trans
                 if (wake is null)
                     token.WaitHandle.WaitOne(5);
                 else
-                    WaitHandle.WaitAny(wake, 25);
+                    WaitHandle.WaitAny(wake, transport.Proprietary ? 10 : 25);
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }

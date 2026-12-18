@@ -307,7 +307,11 @@ public sealed partial class MicrophoneVoiceIsolationTests(ITestOutputHelper outp
     public void FullChainBudgetAndSyntheticEndurance(bool isolation)
     {
         const int frames = 480;
-        var packetCount = Environment.GetEnvironmentVariable("AUDIOCONTROL_9F_STRESS") == "1" ? 180000 : 1000;
+        var packetCount = Environment.GetEnvironmentVariable("AUDIOCONTROL_9F_STRESS") == "1" ? 360000 : 1000;
+        var investigate = Environment.GetEnvironmentVariable("AUDIOCONTROL_D7_ALLOC_TRACE") == "1";
+        // Fixed storage outside the measured interval. Record only the first eight changes.
+        var changes = new (int Packet, long Between, long BeforeMeasure, long Measure, long Timer)[8];
+        var changesCount = 0;
         var settings = (isolation ? Isolation : Conventional) with
         {
             HighPassEnabled = true, GateEnabled = true, ManualGainEnabled = true, ManualGainDb = 5,
@@ -324,6 +328,7 @@ public sealed partial class MicrophoneVoiceIsolationTests(ITestOutputHelper outp
         }
         var packet = new MicrophonePacket(frames, data.Length);
         var times = new double[packetCount];
+        // Preserve the D6 warm-up and include the first silence in the measured interval.
         for (var i = 0; i < 200; i++)
             signal.Measure(data, packet, settings);
         _ = signal.Publish(default, default);
@@ -332,15 +337,31 @@ public sealed partial class MicrophoneVoiceIsolationTests(ITestOutputHelper outp
         var resident = process.WorkingSet64;
         var cpu = process.TotalProcessorTime;
         var allocated = GC.GetAllocatedBytesForCurrentThread();
+        var previous = allocated;
         var start = Stopwatch.GetTimestamp();
         for (var i = 0; i < times.Length; i++)
         {
+            var before = investigate ? GC.GetAllocatedBytesForCurrentThread() : 0;
             var tick = Stopwatch.GetTimestamp();
+            var measuring = investigate ? GC.GetAllocatedBytesForCurrentThread() : 0;
             signal.Measure(data, packet with { Silent = i % 200 >= 170 }, settings);
+            var measured = investigate ? GC.GetAllocatedBytesForCurrentThread() : 0;
             times[i] = Stopwatch.GetElapsedTime(tick).TotalMilliseconds;
+            if (investigate)
+            {
+                var after = GC.GetAllocatedBytesForCurrentThread();
+                if (previous != after && changesCount < changes.Length)
+                    changes[changesCount++] = (i, before - previous, measuring - before, measured - measuring, after - measured);
+                previous = after;
+            }
         }
         var wall = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         var delta = GC.GetAllocatedBytesForCurrentThread() - allocated;
+        if (investigate && previous != allocated + delta && changesCount < changes.Length)
+            changes[changesCount++] = (packetCount, allocated + delta - previous, 0, 0, 0);
+        if (investigate)
+            for (var i = 0; i < changesCount; i++)
+                output.WriteLine($"D7 allocation {changes[i]}");
         process.Refresh();
         var cpuMs = (process.TotalProcessorTime - cpu).TotalMilliseconds;
         var result = signal.Publish(default, default);

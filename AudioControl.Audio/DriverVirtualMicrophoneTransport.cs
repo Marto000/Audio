@@ -36,6 +36,7 @@ internal sealed class DriverVirtualMicrophoneTransport(Func<IDisposable> reserve
         token => new DriverPipeClient(token), () => DuplicationTime.Now, DriverPipeClient.Clock) { }
 
     public bool Proprietary => true;
+    public bool WakeOnCaptureBatch => true;
     public IDisposable Reserve() => reserve();
 
     public IVirtualMicrophoneOutput Open(CancellationToken token)
@@ -140,6 +141,19 @@ internal sealed class DriverVirtualMicrophoneTransport(Func<IDisposable> reserve
         }
 
         public int WritableFrames => Exchange(VirtualDriverOperation.Query).Credits;
+
+        public int GetWritableFrames()
+        {
+            CheckConsent();
+            var now = driverClock();
+            // Only our writer spends credits. Consumption can increase them,
+            // never decrease them. SUBMIT still checks the live leases and epoch.
+            if (armed && status.Credits > 0 && now >= status.Time &&
+                now - status.Time <= VirtualDriverProtocol.Period &&
+                now < status.RouteUntil && now < status.ProducerUntil)
+                return status.Credits;
+            return WritableFrames;
+        }
 
         public DuplicationClockSample? ReadClock()
         {

@@ -3,6 +3,7 @@ using System.IO;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Security.Cryptography;
 using Microsoft.Win32.SafeHandles;
 using AudioControl.Core;
 using static AudioControl.Audio.VirtualDriverProtocol;
@@ -52,20 +53,72 @@ internal interface IDriverConnection : IDisposable
         ReadOnlySpan<byte> pcm = default);
 }
 
+// An already connected pipe handle alone cannot create a fresh authenticated
+// message once the key has been established. Keep the key and hash private to
+// this connection, and never retry a failed request/counter.
+internal sealed class DriverConnectionProof : IDisposable
+{
+    public const int Bytes = 32;
+    private readonly IncrementalHash hash;
+    private readonly byte[] key;
+    private ulong counter;
+    private bool initialized;
+
+    public DriverConnectionProof(byte[]? testKey = null)
+    {
+        key = testKey is null ? RandomNumberGenerator.GetBytes(Bytes) : (byte[])testKey.Clone();
+        if (key.Length != Bytes)
+            throw new ArgumentException("Connection key length.");
+        try { hash = IncrementalHash.CreateHMAC(HashAlgorithmName.SHA256, key); }
+        catch
+        {
+            CryptographicOperations.ZeroMemory(key);
+            throw;
+        }
+    }
+
+    public void Append(Span<byte> message, int length)
+    {
+        if (length <= 0 || message.Length - length < Bytes || counter == ulong.MaxValue)
+            throw new VirtualMicrophoneFailure(VirtualMicrophoneError.Protocol);
+        var trailer = message.Slice(length, Bytes);
+        if (!initialized)
+        {
+            key.CopyTo(trailer);
+            CryptographicOperations.ZeroMemory(key);
+            initialized = true;
+            return;
+        }
+        Span<byte> count = stackalloc byte[8];
+        BinaryPrimitives.WriteUInt64LittleEndian(count, ++counter);
+        hash.AppendData(count);
+        hash.AppendData(message[..length]);
+        if (!hash.TryGetHashAndReset(trailer, out var written) || written != Bytes)
+            throw new VirtualMicrophoneFailure(VirtualMicrophoneError.Protocol);
+    }
+
+    public void Dispose()
+    {
+        CryptographicOperations.ZeroMemory(key);
+        hash.Dispose();
+    }
+}
+
 // IPC preserves D2's binary request and reply. Each message is prefixed by one LE uint32
 // (operation or result). Only the render owner performs IPC. A failed opening is never retried.
 internal sealed class DriverPipeClient : IDriverConnection
 {
     internal const string ServiceName = "AudioControlVirtualBroker";
-    internal const string PipePath = @"\\.\pipe\AudioControl.VirtualBroker.v1";
+    internal const string PipePath = @"\\.\pipe\AudioControl.VirtualBroker.v2";
     internal const int Prefix = 4;
     internal const int RequestBytes = Prefix + MaximumBytes;
     internal const int ReplyBytes = Prefix + StatusBytes;
-    private readonly byte[] request = new byte[RequestBytes];
+    private readonly byte[] request = new byte[RequestBytes + DriverConnectionProof.Bytes];
     private readonly byte[] reply = new byte[ReplyBytes];
     private readonly CancellationTokenSource lifetime;
     private readonly NamedPipeClientStream pipe;
     private readonly SafeProcessHandle server;
+    private readonly DriverConnectionProof proof;
     private bool initial = true;
     private bool disposed;
 
@@ -82,6 +135,9 @@ internal sealed class DriverPipeClient : IDriverConnection
             throw new VirtualMicrophoneFailure(VirtualMicrophoneError.BrokerUnavailable);
         }
         SafeProcessHandle? process = null;
+        DriverConnectionProof? connectionProof = null;
+        CancellationTokenSource? connectionLifetime = null;
+        NamedPipeClientStream? stream = null;
         try
         {
             uint mode = 2; // PIPE_READMODE_MESSAGE
@@ -89,13 +145,20 @@ internal sealed class DriverPipeClient : IDriverConnection
                 throw new VirtualMicrophoneFailure(VirtualMicrophoneError.Authorization);
             process = VerifyServer(handle);
             token.ThrowIfCancellationRequested();
-            pipe = new NamedPipeClientStream(PipeDirection.InOut, true, true, handle);
-            pipe.ReadMode = PipeTransmissionMode.Message;
-            lifetime = CancellationTokenSource.CreateLinkedTokenSource(token);
+            stream = new NamedPipeClientStream(PipeDirection.InOut, true, true, handle);
+            stream.ReadMode = PipeTransmissionMode.Message;
+            connectionProof = new DriverConnectionProof();
+            connectionLifetime = CancellationTokenSource.CreateLinkedTokenSource(token);
+            pipe = stream;
+            lifetime = connectionLifetime;
+            proof = connectionProof;
             server = process;
         }
         catch
         {
+            connectionLifetime?.Dispose();
+            connectionProof?.Dispose();
+            stream?.Dispose();
             process?.Dispose();
             handle.Dispose();
             throw;
@@ -156,9 +219,9 @@ internal sealed class DriverPipeClient : IDriverConnection
         ReadOnlySpan<byte> pcm = default)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
-        lifetime.Token.ThrowIfCancellationRequested();
         try
         {
+            lifetime.Token.ThrowIfCancellationRequested();
             if (WaitForSingleObject(server, 0) != 258)
                 throw new VirtualMicrophoneFailure(VirtualMicrophoneError.BrokerUnavailable);
             BinaryPrimitives.WriteUInt32LittleEndian(request, (uint)operation);
@@ -166,7 +229,8 @@ internal sealed class DriverPipeClient : IDriverConnection
             if (!TryRead(operation, request.AsSpan(Prefix, count), out _))
                 throw new VirtualMicrophoneFailure(VirtualMicrophoneError.Protocol);
             lifetime.CancelAfter(initial ? 2000 : 100);
-            var received = ExchangeAsync(Prefix + count).GetAwaiter().GetResult();
+            proof.Append(request, Prefix + count);
+            var received = ExchangeAsync(Prefix + count + DriverConnectionProof.Bytes).GetAwaiter().GetResult();
             lifetime.CancelAfter(Timeout.Infinite);
             initial = false;
             if (received != ReplyBytes || !pipe.IsMessageComplete)
@@ -179,7 +243,7 @@ internal sealed class DriverPipeClient : IDriverConnection
                 throw new VirtualMicrophoneFailure(VirtualMicrophoneError.Protocol);
             return status;
         }
-        catch (Exception failure) when (failure is IOException or OperationCanceledException or VirtualMicrophoneFailure)
+        catch (Exception failure) when (failure is IOException or OperationCanceledException or VirtualMicrophoneFailure or CryptographicException)
         {
             Dispose();
             if (failure is VirtualMicrophoneFailure)
@@ -200,6 +264,7 @@ internal sealed class DriverPipeClient : IDriverConnection
         if (disposed) return;
         disposed = true;
         pipe.Dispose(); // The broker closes the owned driver handle when the pipe disconnects.
+        proof.Dispose();
         lifetime.Dispose();
         server.Dispose();
         Array.Clear(request);

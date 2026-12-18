@@ -161,6 +161,92 @@ public sealed class DriverIntegrationTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void ConnectionProofMatchesNativeVectorAndChangesOnRepeat()
+    {
+        using var proof = new DriverConnectionProof(Enumerable.Range(0, 32).Select(i => (byte)i).ToArray());
+        byte[] bytes = new byte[40];
+        new byte[] { 1, 0, 0, 0, 1, 2, 3, 4 }.CopyTo(bytes, 0);
+        proof.Append(bytes, 8);
+        Assert.Equal(Enumerable.Range(0, 32).Select(i => (byte)i), bytes[8..]);
+        proof.Append(bytes, 8);
+        Assert.Equal("C8EEE45D7B12658F351ED5995C0752D1D21883305B922592E55C3A500AA88A32",
+            Convert.ToHexString(bytes.AsSpan(8)));
+        proof.Append(bytes, 8);
+        Assert.NotEqual("C8EEE45D7B12658F351ED5995C0752D1D21883305B922592E55C3A500AA88A32",
+            Convert.ToHexString(bytes.AsSpan(8)));
+    }
+
+    [Fact]
+    public void DriverLatencyAndCallBudgetCompared()
+    {
+        if (NativePath is not { } native) return;
+        var samples = new float[1200 * FramesPerPacket];
+        samples[50 * FramesPerPacket + 120] = 0.1f;
+        var baselineNative = Environment.GetEnvironmentVariable("AUDIOCONTROL_D7_BASELINE_BROKER") ?? native;
+        var warmup = samples.AsSpan(0, 100 * FramesPerPacket).ToArray();
+        _ = RelayProcessed(baselineNative, warmup, gain: true, baseline: true);
+        _ = RelayProcessed(native, warmup, gain: true);
+        RelayMetrics before, after;
+        if (Environment.GetEnvironmentVariable("AUDIOCONTROL_D7_REVERSE_BENCHMARK") == "1")
+        {
+            after = RelayProcessed(native, samples, gain: true);
+            before = RelayProcessed(baselineNative, samples, gain: true, baseline: true);
+        }
+        else
+        {
+            before = RelayProcessed(baselineNative, samples, gain: true, baseline: true);
+            after = RelayProcessed(native, samples, gain: true);
+        }
+        output.WriteLine($"D6 policy/raw IPC: {before}");
+        output.WriteLine($"D7 policy/proved IPC: {after}");
+        Assert.Equal(before.Accepted, after.Accepted);
+        Assert.Equal(before.Peak, after.Peak);
+        Assert.Equal(before.Nonzero, after.Nonzero);
+        Assert.True(after.P95Ms <= before.P95Ms - 10);
+        Assert.True(after.MaxMs <= before.MaxMs);
+        Assert.True(after.Calls < before.Calls);
+    }
+
+    [Fact]
+    public void CachedCreditsRemainConservativeAndObserveRevocation()
+    {
+        if (NativePath is not { } native) return;
+        ulong now = 1_000_000;
+        var events = new EndpointEvents();
+        NativeWorkerConnection? worker = null;
+        var transport = Transport(events, _ => worker = new(native, () => now), () => now);
+        using var stream = transport.Open(CancellationToken.None);
+        stream.Start();
+        var calls = worker!.Calls;
+        Assert.Equal(960, stream.GetWritableFrames());
+        Assert.Equal(calls, worker.Calls);
+        stream.WriteTimed(new byte[PacketBytes], FramesPerPacket, true, now, now + MaximumAge, () => true);
+        calls = worker.Calls;
+        now += Period;
+        Assert.Equal(480, stream.GetWritableFrames());
+        Assert.Equal(calls, worker.Calls);
+        now++;
+        Assert.Equal(960, stream.GetWritableFrames());
+        Assert.Equal(calls + 1, worker.Calls);
+        events.Revoke();
+        Assert.Throws<VirtualMicrophoneFailure>(() => _ = stream.GetWritableFrames());
+    }
+
+    [Fact]
+    public void AuthenticatedNativeRelayEndurance()
+    {
+        if (NativePath is not { } native || Environment.GetEnvironmentVariable("AUDIOCONTROL_D7_RELAY_HOUR") != "1")
+            return;
+        var samples = new float[FramesPerPacket];
+        samples[120] = 0.1f;
+        var result = RelayProcessed(native, samples, virtualPackets: 360000);
+        Assert.Equal(360000UL * FramesPerPacket, result.Published);
+        Assert.Equal(0UL, result.Dropped);
+        Assert.InRange(result.MaxMs, 0, 100);
+        output.WriteLine($"D7 3600 s virtual authenticated relay: {result}");
+    }
+
+    [Fact]
     public void NativeBrokerCrashRequiresFreshConsentAndConnection()
     {
         if (NativePath is not { } native) return;
@@ -228,41 +314,47 @@ public sealed class DriverIntegrationTests(ITestOutputHelper output)
         Func<CancellationToken, IDriverConnection> connect, Func<ulong> now) =>
         new(() => new Lease(() => { }), () => Inventory, events.Subscribe, connect, now, now);
 
-    internal static RelayMetrics RelayProcessed(string native, float[] samples, bool gain = false)
+    internal static RelayMetrics RelayProcessed(string native, float[] samples, bool gain = false,
+        bool baseline = false, int virtualPackets = 0)
     {
         ulong now = 1_000_000;
         var events = new EndpointEvents();
         NativeWorkerConnection? worker = null;
-        var transport = Transport(events, _ => worker = new(native, () => now), () => now);
+        var transport = Transport(events, _ => worker = new(native, () => now, authenticated: !baseline), () => now);
         using var process = Process.GetCurrentProcess();
         var elapsed = Stopwatch.StartNew();
         var cpu = process.TotalProcessorTime;
         var allocated = GC.GetAllocatedBytesForCurrentThread();
         var source = new DuplicationFormat(48000, 1, 32, 32, PcmEncoding.Float);
         var destination = new DuplicationFormat(48000, 1, 16, 16, PcmEncoding.Integer);
-        var buffer = new VirtualMicrophoneBuffer(source, destination);
+        var buffer = new VirtualMicrophoneBuffer(source, destination, lowLatency: !baseline);
         var pcm = new byte[PacketBytes];
-        var ages = new List<double>(samples.Length / FramesPerPacket);
+        var sourcePackets = samples.Length / FramesPerPacket;
+        var packetCount = virtualPackets == 0 ? sourcePackets : virtualPackets;
+        var ages = new List<double>(packetCount);
         ulong expectedPeak = 0, expectedNonzero = 0;
         var sink = new ProcessedSink(buffer, () => now);
         var signal = gain ? new MicrophoneSignal(new(48000, 1, 32, 32, true), FramesPerPacket, sink: sink) : null;
         var settings = MicrophoneProcessingSettings.Default with { ManualGainEnabled = gain, ManualGainDb = 6 };
         using var endpoint = transport.Open(CancellationToken.None);
         endpoint.Start();
-        for (var i = 0; i < samples.Length / FramesPerPacket; ++i)
+        long commitEpoch = 0;
+        Func<bool> canCommit = () => buffer.Epoch == commitEpoch;
+        for (var i = 0; i < packetCount; ++i)
         {
             now += Period;
-            var input = samples.AsSpan(i * FramesPerPacket, FramesPerPacket);
+            var input = samples.AsSpan((i % sourcePackets) * FramesPerPacket, FramesPerPacket);
             var packet = new MicrophonePacket(FramesPerPacket, FramesPerPacket * 4,
                 Clock: new((ulong)i * FramesPerPacket, 48000, now));
             if (signal is null) buffer.Add(input, packet, now);
             else signal.Measure(System.Runtime.InteropServices.MemoryMarshal.AsBytes(input), packet, settings);
             if (i % 25 == 0) endpoint.CheckEndpoint();
-            var credits = endpoint.WritableFrames;
+            var credits = baseline ? endpoint.WritableFrames : endpoint.GetWritableFrames();
             Assert.InRange(credits, FramesPerPacket, 960);
             var block = buffer.Take(pcm, endpoint.ReadClock(), endpoint.Capacity - credits, now);
             var age = (ulong)Math.Ceiling(block.Metrics.OldestMs * 10000);
-            endpoint.WriteTimed(pcm, FramesPerPacket, block.Silent, now - age, now - age + MaximumAge, () => buffer.Epoch == block.Epoch);
+            commitEpoch = block.Epoch;
+            endpoint.WriteTimed(pcm, FramesPerPacket, block.Silent, now - age, now - age + MaximumAge, canCommit);
             if (!block.Silent)
             {
                 ages.Add(block.Metrics.OldestMs + 10);
@@ -286,9 +378,9 @@ public sealed class DriverIntegrationTests(ITestOutputHelper output)
         ages.Sort();
         double percentile(double p) => ages.Count == 0 ? 0 : ages[(int)((ages.Count - 1) * p)];
         var metrics = new RelayMetrics(worker.Accepted, worker.Published, worker.Dropped, worker.Nonzero, worker.Peak,
-            percentile(0.5), percentile(0.95), percentile(0.99), elapsed.Elapsed.TotalMilliseconds,
+            percentile(0.5), percentile(0.95), percentile(0.99), ages.Count == 0 ? 0 : ages[^1], elapsed.Elapsed.TotalMilliseconds,
             (process.TotalProcessorTime - cpu).TotalMilliseconds, worker.CpuMilliseconds,
-            GC.GetAllocatedBytesForCurrentThread() - allocated, process.WorkingSet64, worker.PeakWorkingSet);
+            GC.GetAllocatedBytesForCurrentThread() - allocated, process.WorkingSet64, worker.PeakWorkingSet, worker.Calls);
         signal?.Clear();
         buffer.Clear();
         return metrics;
@@ -301,29 +393,32 @@ public sealed class DriverIntegrationTests(ITestOutputHelper output)
     }
 
     internal readonly record struct RelayMetrics(ulong Accepted, ulong Published, ulong Dropped, ulong Nonzero, ulong Peak,
-        double P50Ms, double P95Ms, double P99Ms, double WallMilliseconds, double ManagedCpuMs,
-        double NativeCpuMs, long ManagedThreadBytes, long ManagedWorkingSet, long NativePeakWorkingSet);
+        double P50Ms, double P95Ms, double P99Ms, double MaxMs, double WallMilliseconds, double ManagedCpuMs,
+        double NativeCpuMs, long ManagedThreadBytes, long ManagedWorkingSet, long NativePeakWorkingSet, long Calls);
 
     private sealed class NativeWorkerConnection : IDriverConnection
     {
         private readonly Process process;
         private readonly Stream input, output;
         private readonly Func<ulong> now;
-        private readonly byte[] request = new byte[12 + DriverPipeClient.RequestBytes];
+        private readonly byte[] request = new byte[12 + DriverPipeClient.RequestBytes + DriverConnectionProof.Bytes];
         private readonly byte[] reply = new byte[DriverPipeClient.ReplyBytes + 40];
         private bool disposed;
+        private readonly DriverConnectionProof? proof;
         public ulong Accepted, Published, Dropped, Nonzero, Peak;
+        public long Calls;
         public double CpuMilliseconds => process.TotalProcessorTime.TotalMilliseconds;
         public long PeakWorkingSet => process.PeakWorkingSet64;
 
-        public NativeWorkerConnection(string path, Func<ulong> now)
+        public NativeWorkerConnection(string path, Func<ulong> now, bool authenticated = true)
         {
             this.now = now;
             var info = new ProcessStartInfo(path)
             {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true
             };
-            info.ArgumentList.Add("--worker");
+            info.ArgumentList.Add(authenticated ? "--worker-proof" : "--worker");
+            proof = authenticated ? new DriverConnectionProof() : null;
             process = Process.Start(info) ?? throw new InvalidOperationException("Native test worker did not start.");
             input = process.StandardInput.BaseStream;
             output = process.StandardOutput.BaseStream;
@@ -331,13 +426,20 @@ public sealed class DriverIntegrationTests(ITestOutputHelper output)
         public DriverStatus Call(VirtualDriverOperation operation, VirtualDriverMessage message = default,
             ReadOnlySpan<byte> pcm = default)
         {
+            Calls++;
             try
             {
                 BinaryPrimitives.WriteUInt64LittleEndian(request, now());
                 var length = Write(request.AsSpan(16), message, pcm);
-                BinaryPrimitives.WriteUInt32LittleEndian(request.AsSpan(8), (uint)(length + 4));
                 BinaryPrimitives.WriteUInt32LittleEndian(request.AsSpan(12), (uint)operation);
-                input.Write(request, 0, 16 + length);
+                var body = length + 4;
+                if (proof is not null)
+                {
+                    proof.Append(request.AsSpan(12), body);
+                    body += DriverConnectionProof.Bytes;
+                }
+                BinaryPrimitives.WriteUInt32LittleEndian(request.AsSpan(8), (uint)body);
+                input.Write(request, 0, 12 + body);
                 input.Flush();
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                 output.ReadExactlyAsync(reply, timeout.Token).AsTask().GetAwaiter().GetResult();
@@ -363,6 +465,7 @@ public sealed class DriverIntegrationTests(ITestOutputHelper output)
         {
             if (disposed) return;
             disposed = true;
+            proof?.Dispose();
             try { input.Dispose(); } catch (IOException) when (process.HasExited) { }
             if (!process.WaitForExit(2000)) { process.Kill(); process.WaitForExit(); }
             output.Dispose();

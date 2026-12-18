@@ -27,6 +27,53 @@ public sealed class VirtualMicrophoneBufferTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void LowLatencyVirtualHourMaintainsBoundedQueue()
+    {
+        var ages = new double[360000];
+        using var process = Process.GetCurrentProcess();
+        var before = process.TotalProcessorTime;
+        var allocated = GC.GetAllocatedBytesForCurrentThread();
+        var wall = Stopwatch.StartNew();
+        var result = RunSimulation(0, 48000, 48000, ages, lowLatency: true);
+        wall.Stop();
+        var bytes = GC.GetAllocatedBytesForCurrentThread() - allocated;
+        process.Refresh();
+        Assert.Equal(0, result.DiscardedSourceFrames);
+        Assert.Equal(0, result.DiscardedOutputFrames);
+        Assert.Equal(960, result.SilentOutputFrames);
+        Array.Sort(ages);
+        Assert.InRange(ages[^1], 0, 90);
+        output.WriteLine($"D7 3600 s virtual: wall={wall.Elapsed.TotalMilliseconds:F2} ms CPU={(process.TotalProcessorTime-before).TotalMilliseconds:F2} ms p50={ages[179999]:F2} p95={ages[341999]:F2} p99={ages[356399]:F2} maxAge={ages[^1]:F2} ms RSS={process.WorkingSet64} B allocated={bytes} B");
+    }
+
+    [Theory]
+    [InlineData(500, 44100, 48000)]
+    [InlineData(-500, 48000, 44100)]
+    public void LowLatencyPreservesClockCorrection(int ppm, int sourceRate, int renderRate)
+    {
+        var result = RunSimulation(ppm, sourceRate, renderRate, new double[12000], lowLatency: true);
+        Assert.Equal(0, result.DiscardedOutputFrames);
+        Assert.Equal(0, result.DiscardedSourceFrames);
+        Assert.Equal(renderRate / 100 * 2, result.SilentOutputFrames);
+        Assert.InRange(result.DriftPpm!.Value, -ppm - 15, -ppm + 15);
+        Assert.InRange(result.CorrectionPpm, -1250, 1250);
+    }
+
+    [Fact]
+    public void ClockRegressionPurgesFutureAdmissions()
+    {
+        var queue = new VirtualMicrophoneBuffer(Mono, Mono, lowLatency: true);
+        var source = Enumerable.Repeat(0.25f, 480).ToArray();
+        for (ulong i = 0; i < 3; i++)
+            queue.Add(source, new(480, 1920), Start + (i + 1) * Tick);
+        var pcm = new byte[1920];
+        var result = queue.Take(pcm, null, 0, Start);
+        Assert.True(result.Silent);
+        Assert.Equal(1440, result.Metrics.DiscardedOutputFrames);
+        Assert.All(pcm, b => Assert.Equal(0, b));
+    }
+
+    [Fact]
     public void DiscontinuityAndExpiryCannotReplayOldSamples()
     {
         var queue = new VirtualMicrophoneBuffer(Mono, Mono);
@@ -223,9 +270,10 @@ public sealed class VirtualMicrophoneBufferTests(ITestOutputHelper output)
         public void Dispose() { }
     }
 
-    private static VirtualMicrophoneMetrics RunSimulation(int ppm, int sourceRate, int renderRate, double[] ages)
+    private static VirtualMicrophoneMetrics RunSimulation(int ppm, int sourceRate, int renderRate, double[] ages, bool lowLatency = false)
     {
-        var queue = new VirtualMicrophoneBuffer(Mono with { SampleRate = sourceRate }, Mono with { SampleRate = renderRate });
+        var queue = new VirtualMicrophoneBuffer(Mono with { SampleRate = sourceRate }, Mono with { SampleRate = renderRate },
+            lowLatency: lowLatency);
         var input = Enumerable.Repeat(0.1f, 481).ToArray();
         var pcm = new byte[renderRate / 100 * Mono.FrameBytes];
         ulong position = 0;

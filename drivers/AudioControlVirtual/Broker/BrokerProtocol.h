@@ -6,7 +6,8 @@ constexpr uint32_t PipeHeader = 4;
 constexpr uint32_t PipeRequestBytes = PipeHeader + MaxBytes;
 constexpr uint32_t PipeReplyBytes = PipeHeader + StatusBytes;
 constexpr wchar_t ServiceName[] = L"AudioControlVirtualBroker";
-constexpr wchar_t PipeName[] = L"\\\\.\\pipe\\AudioControl.VirtualBroker.v1";
+constexpr wchar_t PipeName[] = L"\\\\.\\pipe\\AudioControl.VirtualBroker.v2";
+constexpr uint32_t ProofBytes=32, AuthenticatedRequestBytes=PipeRequestBytes+ProofBytes;
 constexpr wchar_t ServiceSid[] = L"S-1-5-80-4190362778-1606171268-808478466-3026236061-2705364386";
 enum PipeResult : uint32_t { Success, Unauthorized, Malformed, Unavailable, InvalidAttempt };
 

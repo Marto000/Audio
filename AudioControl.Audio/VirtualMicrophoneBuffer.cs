@@ -10,20 +10,22 @@ internal interface IProcessedAudioSink
 }
 
 // Owned jointly by one producer and one consumer. The producer never waits for the consumer.
-internal sealed class VirtualMicrophoneBuffer(DuplicationFormat source, DuplicationFormat destination, object? synchronization = null)
+internal sealed class VirtualMicrophoneBuffer(DuplicationFormat source, DuplicationFormat destination,
+    object? synchronization = null, bool lowLatency = false)
 {
     internal const int MaximumMs = 100;
     private const ulong MaximumAge = MaximumMs * DuplicationTime.UnitsPerSecond / 1000;
     private const ulong ControlPeriod = DuplicationTime.UnitsPerSecond / 4;
-    private static readonly DuplicationLatencySettings Settings = DuplicationLatencySettings.For(DuplicationLatencyProfile.Balanced);
+    private static DuplicationLatencySettings Settings(bool lowLatency) =>
+        DuplicationLatencySettings.For(lowLatency ? DuplicationLatencyProfile.Low : DuplicationLatencyProfile.Balanced);
     private readonly object gate = synchronization ?? new();
     private readonly DuplicationPcmBuffer buffer = new(source, destination, destination.SampleRate * MaximumMs / 1000,
         trackAdmission: true);
     private readonly DuplicationClockEstimator sourceClock = new(source.SampleRate);
     private readonly DuplicationClockEstimator renderClock = new(destination.SampleRate);
-    private readonly DuplicationDriftController controller = new(Settings, true);
+    private readonly DuplicationDriftController controller = new(Settings(lowLatency), true);
     private DuplicationGainRamp gain = new(destination.SampleRate, 1);
-    private readonly int prefill = destination.SampleRate * Settings.TargetMs / 1000;
+    private readonly int prefill = destination.SampleRate * Settings(lowLatency).TargetMs / 1000;
     private long epoch;
     private long appliedEpoch;
     private long droppedSource;
@@ -112,7 +114,7 @@ internal sealed class VirtualMicrophoneBuffer(DuplicationFormat source, Duplicat
     private bool Expired(ulong now) => buffer.Count > 0 && IsExpired(buffer.OldestAdmission, now);
 
     private static bool IsExpired(ulong admission, ulong now) =>
-        admission != 0 && now >= admission && now - admission >= MaximumAge;
+        admission != 0 && (now < admission || now - admission >= MaximumAge);
 
     private double Age(ulong now) => buffer.Count == 0 || now < buffer.OldestAdmission ? 0 : (now - buffer.OldestAdmission) / 10_000d;
 

@@ -1,4 +1,8 @@
 #include "Trust.h"
+#include "ConnectionProof.h"
+#include <mutex>
+#include <thread>
+#include <atomic>
 #include <Windows.h>
 #include <fcntl.h>
 #include <io.h>
@@ -86,7 +90,68 @@ static void PolicyTests(){
     Write(s+104,8,2+ProducerLease);CHECK(!ValidStatus(s));
     Write(s+104,8,1+ProducerLease);Write(s+96,8,UINT64_MAX);CHECK(!ValidStatus(s));
 }
+static void ProofTests(){
+    BYTE key[ac::ProofBytes]{},request[8+ac::ProofBytes]={1,0,0,0,1,2,3,4};
+    for(unsigned i=0;i<sizeof(key);++i)key[i]=BYTE(i);
+    constexpr BYTE tag[]={0xc8,0xee,0xe4,0x5d,0x7b,0x12,0x65,0x8f,0x35,0x1e,0xd5,0x99,0x5c,0x07,0x52,0xd1,
+        0xd2,0x18,0x83,0x30,0x5b,0x92,0x25,0x92,0xe5,0x5c,0x3a,0x50,0x0a,0xa8,0x8a,0x32};
+    memcpy(request+8,tag,sizeof(tag));
+    ConnectionProof proof;
+    CHECK(proof.Initialize(key)&&proof.Verify(request,sizeof(request)));
+    CHECK(!proof.Verify(request,sizeof(request))); // replay
+    for(unsigned scenario=0;scenario<3;++scenario){
+        ConnectionProof other;
+        BYTE alternate[sizeof(key)];
+        memcpy(alternate,key,sizeof(key));
+        if(scenario==0)alternate[0]^=1;
+        CHECK(other.Initialize(alternate));
+        if(scenario==1)request[0]^=1;
+        CHECK(!other.Verify(request,scenario==2?sizeof(request)-1:sizeof(request)));
+        if(scenario==1)request[0]^=1;
+    }
+}
+// Simulates the exclusively opened kernel control object with separate clients.
+struct ExclusiveFake : FakeDriver {
+    std::atomic<bool>& busy;
+    explicit ExclusiveFake(std::atomic<bool>& gate):busy(gate){}
+    bool Open(){
+        bool expected=false;
+        if(!busy.compare_exchange_strong(expected,true))return false;
+        if(FakeDriver::Open())return true;
+        busy=false;
+        return false;
+    }
+    void Close(){if(opened){FakeDriver::Close();busy=false;}}
+};
+static void ConcurrentConnections(){
+    auto query=MessageBytes(Query),arm=MessageBytes(Arm);
+    for(unsigned i=0;i<300;++i){
+        std::atomic<bool> busy=false;
+        std::atomic<unsigned> arrived=0;
+        ExclusiveFake a(busy),b(busy);
+        bool acquired[2]{},armed[2]{};
+        auto attempt=[&](ExclusiveFake& device,unsigned slot){
+            BrokerSession<ExclusiveFake> session(device);
+            uint8_t reply[PipeReplyBytes]{};
+            acquired[slot]=session.Exchange(true,query.data(),52,reply);
+            ++arrived;
+            while(arrived.load()!=2)std::this_thread::yield();
+            if(acquired[slot])armed[slot]=session.Exchange(true,arm.data(),52,reply);
+            session.Close();
+        };
+        std::thread first(attempt,std::ref(a),0),second(attempt,std::ref(b),1);
+        first.join();second.join();
+        CHECK(acquired[0]!=acquired[1]&&armed[0]==acquired[0]&&armed[1]==acquired[1]);
+        CHECK(!busy&&a.opens==a.closes&&b.opens==b.closes);
+        BrokerSession<ExclusiveFake> recovery(a);
+        uint8_t reply[PipeReplyBytes]{};
+        CHECK(recovery.Exchange(true,query.data(),52,reply));
+        CHECK(recovery.Exchange(true,arm.data(),52,reply));
+    }
+}
 static void Tests(){
+    ProofTests();
+    ConcurrentConnections();
     PolicyTests();
     FakeDriver device;
     uint8_t reply[PipeReplyBytes]{};
@@ -158,22 +223,31 @@ static void Tests(){
         CHECK(!device.ring.armed&&device.ring.queued==0);
     }
     CHECK(device.opens==device.closes);
-    std::printf("PASS: %u assertions, 1000 disconnect cycles, auth/malformed/replay/generation/backpressure/revoke.\n",checks);
+    std::printf("PASS: %u assertions, 1000 disconnect cycles, 300 concurrent owner races, proof/auth/malformed/replay/generation/backpressure/revoke.\n",checks);
 }
 // Offline test process only. The envelope carries a simulated clock and message size.
 // The production service has neither this entry point nor any PCM read operation.
-static int Worker(){
+static int Worker(bool authenticated){
     if(_setmode(_fileno(stdin),_O_BINARY)<0||_setmode(_fileno(stdout),_O_BINARY)<0)return 1;
     FakeDriver driver;
     BrokerSession<FakeDriver> session(driver);
-    uint8_t envelope[12],request[PipeRequestBytes],response[PipeReplyBytes+40];
+    ConnectionProof proof;
+    bool first=true;
+    uint8_t envelope[12],request[AuthenticatedRequestBytes],response[PipeReplyBytes+40];
     while(std::fread(envelope,1,sizeof(envelope),stdin)==sizeof(envelope)){
         uint64_t time=Read(envelope,8);
         uint32_t length=static_cast<uint32_t>(Read(envelope+8,4));
         if(length>sizeof(request)||std::fread(request,1,length,stdin)!=length)return 2;
         driver.Advance(time);
         uint8_t reply[PipeReplyBytes];
-        bool ok=session.Exchange(true,request,length,reply);
+        bool valid=true;
+        if(authenticated){
+            if(length<PipeHeader+HeaderBytes+ProofBytes)return 2;
+            valid=first?proof.Initialize(request+length-ProofBytes):proof.Verify(request,length);
+            length-=ProofBytes;
+            first=false;
+        }
+        bool ok=session.Exchange(valid,request,length,reply);
         memcpy(response,reply,sizeof(reply));
         Write(response+PipeReplyBytes,8,driver.nonzero);
         Write(response+PipeReplyBytes+8,8,driver.peak);
@@ -187,6 +261,7 @@ static int Worker(){
     return 0;
 }
 int main(int argc,char** argv){
-    if(argc==2&&strcmp(argv[1],"--worker")==0)return Worker();
+    if(argc==2&&strcmp(argv[1],"--worker")==0)return Worker(false);
+    if(argc==2&&strcmp(argv[1],"--worker-proof")==0)return Worker(true);
     Tests();return 0;
 }

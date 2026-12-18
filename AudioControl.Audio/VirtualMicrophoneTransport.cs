@@ -15,6 +15,7 @@ internal interface IVirtualMicrophoneTransport
 internal interface IVirtualMicrophoneOutput : IDuplicationStream, IDuplicationDeviceClock
 {
     int WritableFrames { get; }
+    int GetWritableFrames() => WritableFrames;
     VirtualDriverMetrics? DriverMetrics => null;
     void Write(byte[] pcm, int frames, bool silent, Func<bool> canCommit);
     void WriteTimed(byte[] pcm, int frames, bool silent, ulong admission, ulong deadline, Func<bool> canCommit) =>

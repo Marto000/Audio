@@ -230,7 +230,31 @@ static void PendingCapture() {
         CHECK(Zero(mapping.data()+1,4096) && mapping.front()==0xcc && mapping.back()==0xcc);
     }
 }
+static void VirtualHour() {
+    Ring ring{};
+    uint8_t packet[PacketBytes];
+    uint64_t now=Period;
+    Start(ring,now);
+    constexpr unsigned periods=360000;
+    for(unsigned i=0;i<periods;++i){
+        if(i%25==0)CHECK(Wire(ring.handleGeneration).Call(ring,RefreshRoute,now)==Ok);
+        auto frames=i%2==0?Frames:1u;
+        bool silent=i%3==0;
+        CHECK(Block(ring,now,frames,silent).Call(ring,Submit,now)==Ok);
+        now+=Period;
+        memset(packet,0xcc,sizeof(packet));
+        ring.Capture(packet,now,0);
+        CHECK(ring.armed&&ring.queued==0);
+        if(silent)CHECK(Zero(packet,sizeof(packet)));
+        else CHECK(packet[0]==0x5a&&Zero(packet+frames*2,sizeof(packet)-frames*2));
+    }
+    CHECK(ring.accepted==ring.published&&ring.dropped==0&&ring.deficit==uint64_t(periods/2)*(Frames-1));
+    ring.Close();
+    std::printf("Virtual endurance: 3600 s, %llu accepted/published, 0 drops.\n",
+        static_cast<unsigned long long>(ring.published));
+}
 int main() {
+    VirtualHour();
     PendingCapture();
     ProtocolVectors(); Lifecycle(); BoundsAndExpiry(); ConcurrentRevocation();
     std::printf("PASS: %u assertions, 10000 malformed messages, 1000 lifecycles, 300 concurrent races; Ring=%zu B.\n",
