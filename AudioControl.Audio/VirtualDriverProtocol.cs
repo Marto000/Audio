@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 namespace AudioControl.Audio;
 
 // The operation is supplied separately, like an IOCTL code. All wire values are little endian.
-internal enum VirtualDriverOperation { Query = 0x800, Arm, Submit, Revoke }
+internal enum VirtualDriverOperation { Query = 0x800, Arm, Submit, Revoke, RefreshRoute }
 internal enum VirtualDriverResult { Ok, Denied, InvalidMessage, InvalidState, Expired, Full, Cancelled, NotReady }
 
 internal readonly record struct VirtualDriverMessage(ulong Generation, ulong Sequence, ulong Admission,
@@ -48,10 +48,10 @@ internal static class VirtualDriverProtocol
         }
         else
         {
-            if (operation is not (VirtualDriverOperation.Query or VirtualDriverOperation.Arm or VirtualDriverOperation.Revoke) ||
+            if (operation is not (VirtualDriverOperation.Query or VirtualDriverOperation.Arm or VirtualDriverOperation.Revoke or VirtualDriverOperation.RefreshRoute) ||
                 bytes.Length != HeaderBytes || flags != 0 || sequence != 0 || admission != 0 ||
                 deadline != 0 || frames != 0 || payload != 0 ||
-                (operation == VirtualDriverOperation.Revoke ? generation == 0 : generation != 0))
+                (operation is VirtualDriverOperation.Revoke or VirtualDriverOperation.RefreshRoute ? generation == 0 : generation != 0))
                 return false;
         }
         message = new(generation, sequence, admission, deadline, (int)frames, flags == 1);

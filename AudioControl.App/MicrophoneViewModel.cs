@@ -10,9 +10,9 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
     private readonly IVirtualMicrophoneControl? virtualControl;
     private readonly Func<bool, bool>? saveVirtualDetails;
     private VirtualMicrophoneSnapshot virtualSnapshot;
-    private bool consent;
+    private bool consent, driverConsent;
     private bool virtualDetails;
-    private readonly bool hasSimulation;
+    private readonly bool hasSimulation, hasDriver;
     private readonly Func<string, string> translate;
     private readonly IMicrophoneProcessingControl? processing;
     private readonly DispatcherTimer timer;
@@ -30,6 +30,7 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
         this.translate = translate;
         virtualControl = engine as IVirtualMicrophoneControl;
         hasSimulation = virtualControl?.SimulationAvailable == true;
+        hasDriver = virtualControl?.DriverAvailable == true;
         this.virtualDetails = virtualDetails;
         this.saveVirtualDetails = saveVirtualDetails;
         StartSimulation = new UiCommand(() =>
@@ -38,6 +39,12 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
             virtualControl?.StartSimulation();
             Refresh();
         }, () => CanConsent && consent);
+        StartDriver = new UiCommand(() =>
+        {
+            DriverConsent = false;
+            virtualControl?.StartDriver();
+            Refresh();
+        }, () => CanDriverConsent && driverConsent);
         processing = engine as IMicrophoneProcessingControl;
         Effects = BuildEffects();
         ResetEffects = new UiCommand(ResetProcessing, () => CanProcess);
@@ -54,17 +61,42 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
     public UiCommand Start { get; }
     public UiCommand StartSimulation { get; }
+    public UiCommand StartDriver { get; }
     public UiCommand StopSimulation { get; }
-    public bool ShowVirtualMicrophone => !closed && hasSimulation;
+    public bool ShowVirtualMicrophone => ShowSimulation || ShowDriver;
+    public bool ShowSimulation => !closed && hasSimulation;
+    public bool ShowDriver => !closed && hasDriver;
     internal Func<bool>? SimulationBlocked { get; set; }
     public bool VirtualActive => virtualControl?.VirtualSnapshot.Active == true;
-    public bool CanConsent => ShowVirtualMicrophone && !VirtualActive && virtualControl?.SimulationAvailable == true &&
+    public bool CanConsent => ShowSimulation && !VirtualActive && virtualControl?.SimulationAvailable == true &&
         CanSelect && SimulationBlocked?.Invoke() != true;
+
+    public bool CanDriverConsent => ShowDriver && !VirtualActive && virtualControl?.DriverAvailable == true &&
+        CanSelect && SimulationBlocked?.Invoke() != true;
+    public string DriverTitle => translate("VirtualDriverTitle");
+    public string DriverGuide => translate("VirtualDriverGuide");
+    public string DriverConsentLabel => translate("VirtualDriverConsent");
+    public string DriverStartLabel => translate("VirtualDriverStart");
+    public bool DriverConsent
+    {
+        get => driverConsent;
+        set
+        {
+            driverConsent = value && CanDriverConsent;
+            Notify(nameof(DriverConsent));
+            StartDriver.UpdateAvailability();
+        }
+    }
 
     internal void UpdateSimulationAvailability()
     {
         Notify(nameof(ShowVirtualMicrophone));
         Notify(nameof(CanConsent));
+        Notify(nameof(ShowSimulation));
+        Notify(nameof(ShowDriver));
+        Notify(nameof(CanDriverConsent));
+        if (!CanDriverConsent && driverConsent) DriverConsent = false;
+        StartDriver.UpdateAvailability();
         if (!CanConsent && consent)
             SimulationConsent = false;
         StartSimulation.UpdateAvailability();
@@ -73,11 +105,14 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
     public string VirtualGuide => translate("VirtualMicrophoneGuide");
     public string VirtualConsentLabel => translate("VirtualMicrophoneConsent");
     public string VirtualStartLabel => translate("VirtualMicrophoneStart");
-    public string VirtualDetailsLabel => translate("VirtualMicrophoneDetails");
-    public string VirtualStatus => translate("VirtualMicrophone" + virtualSnapshot.State) +
-        (virtualSnapshot.Error == VirtualMicrophoneError.None ? "" : " · " + translate("VirtualMicrophone" + virtualSnapshot.Error));
+    private bool DriverDisplay => virtualSnapshot.Proprietary || (ShowDriver && !ShowSimulation && !VirtualActive);
+    public string VirtualDetailsLabel => translate(DriverDisplay ? "VirtualDriverDetails" : "VirtualMicrophoneDetails");
+    public string VirtualStatus => translate((DriverDisplay ? "VirtualDriver" : "VirtualMicrophone") + virtualSnapshot.State) +
+        (virtualSnapshot.Error == VirtualMicrophoneError.None ? "" : " Â· " + translate("VirtualMicrophone" + virtualSnapshot.Error));
     public string VirtualMetrics => string.Format(translate("VirtualMicrophoneMetrics"), virtualSnapshot.Metrics.BufferedMs,
-        virtualSnapshot.Metrics.PaddingMs, virtualSnapshot.Metrics.CorrectionPpm, virtualSnapshot.Metrics.SilentOutputFrames);
+        virtualSnapshot.Metrics.PaddingMs, virtualSnapshot.Metrics.CorrectionPpm, virtualSnapshot.Metrics.SilentOutputFrames) +
+        (virtualSnapshot.DriverMetrics is { } driver ? Environment.NewLine + string.Format(translate("VirtualDriverMetrics"),
+            driver.Accepted, driver.Published, driver.Dropped, driver.Deficit, driver.Rejected, driver.Skipped, driver.Credits, driver.Queued) : "");
 
     public bool SimulationConsent
     {
@@ -178,7 +213,7 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
         }
     }
 
-    public string Scope => translate("MicrophoneScope");
+    public string Scope => translate(virtualSnapshot.Proprietary && snapshot.IsSimulation ? "VirtualDriverScope" : "MicrophoneScope");
     public string ProcessingStatus => translate(Settings.HasEffects ? "MicrophoneProcessingActive" : "MicrophoneBypass");
     public string Recovery => lostInput || snapshot.State == MicrophoneState.Error && ValidationEnabled
         ? translate("MicrophoneRecovery") : "";
@@ -343,6 +378,8 @@ internal sealed class MicrophoneViewModel : INotifyPropertyChanged
         {
             Notify(nameof(VirtualStatus));
             Notify(nameof(VirtualMetrics));
+            Notify(nameof(VirtualDetailsLabel));
+            Notify(nameof(Scope));
             Notify(nameof(Status));
         }
         if (signal != HasSignal && lastInventory is not null)

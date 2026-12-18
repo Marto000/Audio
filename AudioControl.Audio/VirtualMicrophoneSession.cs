@@ -13,6 +13,7 @@ internal sealed class VirtualMicrophoneSession(IVirtualMicrophoneTransport trans
     private readonly AutoResetEvent? batchReady = transport.WakeOnCaptureBatch ? new(false) : null;
     private VirtualMicrophoneBuffer? queue;
     private VirtualMicrophoneMetrics metrics;
+    private VirtualDriverMetrics? driverMetrics;
     private readonly object stateGate = new();
     private VirtualMicrophoneState state = VirtualMicrophoneState.Preparing;
     private int error;
@@ -26,7 +27,7 @@ internal sealed class VirtualMicrophoneSession(IVirtualMicrophoneTransport trans
 
     public VirtualMicrophoneSnapshot Snapshot
     {
-        get { lock (stateGate) return new(state, Error, metrics); }
+        get { lock (stateGate) return new(state, Error, metrics, transport.Proprietary, driverMetrics); }
     }
 
     public Task Start(MicrophoneFormat format)
@@ -82,7 +83,7 @@ internal sealed class VirtualMicrophoneSession(IVirtualMicrophoneTransport trans
             token.ThrowIfCancellationRequested();
             var lastCheck = Stopwatch.GetTimestamp();
             Volatile.Write(ref progress, lastCheck);
-            Publish(false, default);
+            Publish(false, default, output.DriverMetrics);
             ready.TrySetResult(buffer);
 
             WaitHandle[]? wake = batchReady is null ? null : [token.WaitHandle, batchReady];
@@ -106,12 +107,14 @@ internal sealed class VirtualMicrophoneSession(IVirtualMicrophoneTransport trans
                     var now = DuplicationTime.Now;
                     var block = buffer.Take(pcm.AsSpan(0, frames * format.FrameBytes), clock, output.Capacity - available, now);
                     commitEpoch = block.Epoch;
-                    commitDeadline = now + (ulong)Math.Max(0, (VirtualMicrophoneBuffer.MaximumMs - block.Metrics.OldestMs) * 10000);
+                    var age = (ulong)Math.Clamp(Math.Ceiling(block.Metrics.OldestMs * 10000), 0, Math.Min((double)now, VirtualDriverProtocol.MaximumAge));
+                    var admission = now - age;
+                    commitDeadline = admission + VirtualDriverProtocol.MaximumAge;
                     if (!token.IsCancellationRequested)
-                        output.Write(pcm, frames, block.Silent, canCommit);
+                        output.WriteTimed(pcm, frames, block.Silent, admission, commitDeadline, canCommit);
                     Array.Clear(pcm);
                     Volatile.Write(ref progress, Stopwatch.GetTimestamp());
-                    Publish(block.Primed, block.Metrics);
+                    Publish(block.Primed, block.Metrics, output.DriverMetrics);
                     available -= frames;
                 }
                 if (wake is null)
@@ -139,11 +142,12 @@ internal sealed class VirtualMicrophoneSession(IVirtualMicrophoneTransport trans
         stop.Cancel();
     }
 
-    private void Publish(bool primed, VirtualMicrophoneMetrics counters)
+    private void Publish(bool primed, VirtualMicrophoneMetrics counters, VirtualDriverMetrics? native)
     {
         lock (stateGate)
         {
             metrics = counters;
+            driverMetrics = native;
             state = primed ? VirtualMicrophoneState.Sending : VirtualMicrophoneState.Priming;
         }
     }

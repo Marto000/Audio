@@ -1,0 +1,330 @@
+using System.Buffers.Binary;
+using System.Diagnostics;
+using System.IO;
+using AudioControl.Audio;
+using AudioControl.Core;
+using Xunit.Abstractions;
+using static AudioControl.Audio.VirtualDriverProtocol;
+using static AudioControl.Audio.VirtualDriverOperation;
+
+namespace AudioControl.Tests;
+
+public sealed class DriverIntegrationTests(ITestOutputHelper output)
+{
+    internal static readonly CableInventory Inventory = new(true,
+        [
+            new("capture", @"ROOT\MEDIA\0000", AudioDirection.Input, AudioDeviceState.Active, AudioDeviceRoles.None, "mic"),
+            new("render", @"ROOT\MEDIA\0000", AudioDirection.Output, AudioDeviceState.Active, AudioDeviceRoles.None, "render")
+        ],
+        [new(@"ROOT\MEDIA\0000", "AudioControl", @"Root\AudioControlVirtual", new Version(1, 0, 0, 0), "oem31.inf", "Microsoft", true)]);
+
+    [Fact]
+    public Task DriverConsentUsesSyntheticSourceAndRequiresManualReactivation() =>
+        AudioEndpointViewModelTests.OnDispatcher(async dispatcher =>
+        {
+            using var destination = new VirtualMicrophoneSessionTests.Output();
+            var fake = new VirtualMicrophoneSessionTests.Transport(destination);
+            var driver = new DriverStub(fake);
+            var synthetic = new SyntheticMicrophoneBackend(() => new Lease(() => { }), pairedEcho: true);
+            var engine = new MicrophoneEngine(true, new ForbiddenCapture(), driver: driver, driverSynthetic: synthetic);
+            var view = new AudioControl.App.MicrophoneViewModel(engine, key => key, dispatcher);
+            try
+            {
+                Assert.True(view.ShowDriver);
+                Assert.False(view.ShowSimulation);
+                view.StartDriver.Execute(null);
+                Assert.Equal(0, fake.Opened);
+                view.DriverConsent = true;
+                Assert.True(view.StartDriver.CanExecute(null));
+                view.StartDriver.Execute(null);
+                Assert.False(view.DriverConsent);
+                await VirtualMicrophoneSessionTests.Until(() => destination.Voice > 0);
+                view.Refresh();
+                Assert.True(engine.VirtualSnapshot.Proprietary);
+                Assert.True(engine.Snapshot.IsSimulation);
+                Assert.Equal("VirtualDriverScope", view.Scope);
+                Assert.False(view.StartDriver.CanExecute(null));
+                engine.SetSimulationSessionLocked(true);
+                await VirtualMicrophoneSessionTests.Until(() => !engine.VirtualSnapshot.Active);
+                engine.SetSimulationSessionLocked(false);
+                view.Refresh();
+                Assert.False(view.StartDriver.CanExecute(null));
+                Assert.Equal(1, fake.Opened);
+            }
+            finally { await view.CloseAsync().WaitAsync(VirtualMicrophoneSessionTests.Timeout); }
+        });
+
+    private sealed class ForbiddenCapture : IMicrophoneBackend
+    {
+        public IDisposable Acquire() => throw new InvalidOperationException("Hardware capture forbidden.");
+        public IMicrophoneStream Open(string endpointId, CancellationToken cancellation) =>
+            throw new InvalidOperationException("Hardware capture forbidden.");
+    }
+    private sealed class DriverStub(VirtualMicrophoneSessionTests.Transport inner) : IVirtualMicrophoneTransport
+    {
+        public bool Proprietary => true;
+        public IDisposable Reserve() => inner.Reserve();
+        public IVirtualMicrophoneOutput Open(CancellationToken token) => inner.Open(token);
+    }
+    [Fact]
+    public void RouteRequiresExactlyTheApprovedIndependentPair()
+    {
+        Assert.NotNull(DriverRoutePolicy.Evaluate(Inventory));
+        Assert.Null(DriverRoutePolicy.Evaluate(Inventory with { Complete = false }));
+        Assert.Null(DriverRoutePolicy.Evaluate(Inventory with { Drivers = [Inventory.Drivers[0] with { CatalogVerified = false }] }));
+        Assert.Null(DriverRoutePolicy.Evaluate(Inventory with { Endpoints = [.. Inventory.Endpoints, Inventory.Endpoints[0] with { Id = "extra" }] }));
+        Assert.Null(DriverRoutePolicy.Evaluate(Inventory with { Endpoints = [Inventory.Endpoints[0], Inventory.Endpoints[1] with { Roles = AudioDeviceRoles.Console }] }));
+        Assert.Null(DriverRoutePolicy.Evaluate(Inventory with { Endpoints = [Inventory.Endpoints[0], Inventory.Endpoints[1] with { Flow = AudioDirection.Input }] }));
+        Assert.Null(DriverRoutePolicy.Evaluate(Inventory with { Drivers = [Inventory.Drivers[0] with { Version = new Version(1, 0, 0, 1) }] }));
+        Assert.False(AudioControl.App.App.ShowVirtualMicrophoneDriver([], false));
+        Assert.True(AudioControl.App.App.ShowVirtualMicrophoneDriver(["--validate-virtual-driver"], false));
+        Assert.False(AudioControl.App.App.ShowVirtualMicrophoneDriver(["--validate-virtual-driver"], true));
+        Assert.True(AudioControl.App.App.SelectFeatures(["--validate-microphone","--validate-virtual-driver"], false, true, false).Microphone);
+    }
+
+    [Fact]
+    public void StatusAndRefreshWireRejectInvalidLengthsAndFields()
+    {
+        var request = new byte[MaximumBytes];
+        var length = Write(request, new(7, 0, 0, 0));
+        Assert.True(TryRead(RefreshRoute, request.AsSpan(0, length), out var decoded));
+        Assert.Equal(7UL, decoded.Generation);
+        Assert.False(TryRead(RefreshRoute, request.AsSpan(0, length + 1), out _));
+        Assert.False(TryRead((VirtualDriverOperation)0x805, request.AsSpan(0, length), out _));
+        byte[] response = new byte[StatusBytes];
+        BinaryPrimitives.WriteUInt16LittleEndian(response, VirtualDriverProtocol.Version);
+        BinaryPrimitives.WriteUInt16LittleEndian(response.AsSpan(2), StatusBytes);
+        BinaryPrimitives.WriteUInt64LittleEndian(response.AsSpan(8), 1);
+        BinaryPrimitives.WriteUInt64LittleEndian(response.AsSpan(40), 1);
+        Assert.True(DriverStatus.TryRead(response, out _));
+        for (var n = 0; n < StatusBytes; n++)
+            Assert.False(DriverStatus.TryRead(response.AsSpan(0, n), out _));
+        BinaryPrimitives.WriteUInt32LittleEndian(response.AsSpan(4), 2);
+        Assert.False(DriverStatus.TryRead(response, out _));
+        BinaryPrimitives.WriteUInt32LittleEndian(response.AsSpan(4), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(response.AsSpan(24), 480);
+        Assert.False(DriverStatus.TryRead(response, out _));
+    }
+
+    [Fact]
+    public void NativeBrokerAbiSyntheticMarkerAndMeasuredTransport()
+    {
+        if (NativePath is not { } native) return;
+        var samples = new float[1200 * FramesPerPacket];
+        samples[50 * FramesPerPacket + 120] = 0.1f;
+        var metrics = RelayProcessed(native, samples, gain: true);
+        Assert.InRange(metrics.Peak, 3000UL, 6600UL);
+        Assert.True(metrics.Nonzero > 0);
+        output.WriteLine(metrics.ToString());
+    }
+
+    [Fact]
+    public void NativeBrokerCrashRequiresFreshConsentAndConnection()
+    {
+        if (NativePath is not { } native) return;
+        ulong now = 1_000_000;
+        using var cancel = new CancellationTokenSource();
+        var events = new EndpointEvents();
+        NativeWorkerConnection? worker = null;
+        var transport = Transport(events, token => worker = new(native, () => now), () => now);
+        using (var stream = transport.Open(cancel.Token))
+        {
+            stream.Start();
+            Assert.Equal(960, stream.WritableFrames);
+            var pcm = Enumerable.Repeat((byte)0x42, PacketBytes).ToArray();
+            stream.WriteTimed(pcm, FramesPerPacket, false, now, now + MaximumAge, () => true);
+            Assert.Equal(480UL, worker!.Accepted);
+            worker.Crash();
+            Assert.Throws<VirtualMicrophoneFailure>(() => _ = stream.WritableFrames);
+        }
+        now += 10 * Period;
+        using (var stream = transport.Open(cancel.Token))
+        {
+            // A new connection can query, but cannot submit without a fresh ARM.
+            Assert.Throws<VirtualMicrophoneFailure>(() => stream.WriteTimed(new byte[PacketBytes],
+                FramesPerPacket, false, now, now + MaximumAge, () => true));
+            Assert.Throws<VirtualMicrophoneFailure>(() => stream.Start());
+        }
+        using (var stream = transport.Open(cancel.Token))
+        {
+            stream.Start();
+            Assert.Equal(0UL, worker!.Accepted);
+            stream.WriteTimed(new byte[PacketBytes], FramesPerPacket, true, now, now + MaximumAge, () => true);
+            events.Revoke();
+            Assert.ThrowsAny<Exception>(() => _ = stream.WritableFrames);
+        }
+    }
+
+    [Fact]
+    public void NativeBrokerRejectsStaleCommitAndCancelClearsOwner()
+    {
+        if (NativePath is not { } native) return;
+        ulong now = 1_000_000;
+        using var cancel = new CancellationTokenSource();
+        var events = new EndpointEvents();
+        NativeWorkerConnection? worker = null;
+        var transport = Transport(events, token => worker = new(native, () => now), () => now);
+        using var stream = transport.Open(cancel.Token);
+        stream.Start();
+        Assert.Throws<VirtualMicrophoneFailure>(() => stream.WriteTimed(new byte[PacketBytes], FramesPerPacket,
+            false, now - MaximumAge, now, () => false));
+        Assert.Equal(0UL, worker!.Accepted);
+        cancel.Cancel();
+        Assert.ThrowsAny<OperationCanceledException>(() => _ = stream.WritableFrames);
+    }
+
+    internal static string? NativePath => Environment.GetEnvironmentVariable("AUDIOCONTROL_D5_NATIVE_BROKER");
+
+    private sealed class EndpointEvents
+    {
+        private Action? revoke;
+        public IDisposable Subscribe(Action action) { revoke = action; return new Lease(() => revoke = null); }
+        public void Revoke() => revoke?.Invoke();
+    }
+    private sealed class Lease(Action release) : IDisposable { public void Dispose() => release(); }
+    private static DriverVirtualMicrophoneTransport Transport(EndpointEvents events,
+        Func<CancellationToken, IDriverConnection> connect, Func<ulong> now) =>
+        new(() => new Lease(() => { }), () => Inventory, events.Subscribe, connect, now, now);
+
+    internal static RelayMetrics RelayProcessed(string native, float[] samples, bool gain = false)
+    {
+        ulong now = 1_000_000;
+        var events = new EndpointEvents();
+        NativeWorkerConnection? worker = null;
+        var transport = Transport(events, _ => worker = new(native, () => now), () => now);
+        using var process = Process.GetCurrentProcess();
+        var elapsed = Stopwatch.StartNew();
+        var cpu = process.TotalProcessorTime;
+        var allocated = GC.GetAllocatedBytesForCurrentThread();
+        var source = new DuplicationFormat(48000, 1, 32, 32, PcmEncoding.Float);
+        var destination = new DuplicationFormat(48000, 1, 16, 16, PcmEncoding.Integer);
+        var buffer = new VirtualMicrophoneBuffer(source, destination);
+        var pcm = new byte[PacketBytes];
+        var ages = new List<double>(samples.Length / FramesPerPacket);
+        ulong expectedPeak = 0, expectedNonzero = 0;
+        var sink = new ProcessedSink(buffer, () => now);
+        var signal = gain ? new MicrophoneSignal(new(48000, 1, 32, 32, true), FramesPerPacket, sink: sink) : null;
+        var settings = MicrophoneProcessingSettings.Default with { ManualGainEnabled = gain, ManualGainDb = 6 };
+        using var endpoint = transport.Open(CancellationToken.None);
+        endpoint.Start();
+        for (var i = 0; i < samples.Length / FramesPerPacket; ++i)
+        {
+            now += Period;
+            var input = samples.AsSpan(i * FramesPerPacket, FramesPerPacket);
+            var packet = new MicrophonePacket(FramesPerPacket, FramesPerPacket * 4,
+                Clock: new((ulong)i * FramesPerPacket, 48000, now));
+            if (signal is null) buffer.Add(input, packet, now);
+            else signal.Measure(System.Runtime.InteropServices.MemoryMarshal.AsBytes(input), packet, settings);
+            if (i % 25 == 0) endpoint.CheckEndpoint();
+            var credits = endpoint.WritableFrames;
+            Assert.InRange(credits, FramesPerPacket, 960);
+            var block = buffer.Take(pcm, endpoint.ReadClock(), endpoint.Capacity - credits, now);
+            var age = (ulong)Math.Ceiling(block.Metrics.OldestMs * 10000);
+            endpoint.WriteTimed(pcm, FramesPerPacket, block.Silent, now - age, now - age + MaximumAge, () => buffer.Epoch == block.Epoch);
+            if (!block.Silent)
+            {
+                ages.Add(block.Metrics.OldestMs + 10);
+                for (var offset = 0; offset < pcm.Length; offset += 2)
+                {
+                    var value = Math.Abs((int)BinaryPrimitives.ReadInt16LittleEndian(pcm.AsSpan(offset)));
+                    if (value != 0) expectedNonzero++;
+                    expectedPeak = Math.Max(expectedPeak, (ulong)value);
+                }
+            }
+            Assert.Equal(0, block.Metrics.DiscardedSourceFrames);
+            Assert.Equal(0, block.Metrics.DiscardedOutputFrames);
+        }
+        now += Period;
+        _ = endpoint.WritableFrames;
+        Assert.NotNull(worker);
+        Assert.Equal(worker!.Accepted, worker.Published);
+        Assert.Equal(0UL, worker.Dropped);
+        Assert.Equal(expectedPeak, worker.Peak);
+        Assert.Equal(expectedNonzero, worker.Nonzero);
+        ages.Sort();
+        double percentile(double p) => ages.Count == 0 ? 0 : ages[(int)((ages.Count - 1) * p)];
+        var metrics = new RelayMetrics(worker.Accepted, worker.Published, worker.Dropped, worker.Nonzero, worker.Peak,
+            percentile(0.5), percentile(0.95), percentile(0.99), elapsed.Elapsed.TotalMilliseconds,
+            (process.TotalProcessorTime - cpu).TotalMilliseconds, worker.CpuMilliseconds,
+            GC.GetAllocatedBytesForCurrentThread() - allocated, process.WorkingSet64, worker.PeakWorkingSet);
+        signal?.Clear();
+        buffer.Clear();
+        return metrics;
+    }
+
+    private sealed class ProcessedSink(VirtualMicrophoneBuffer queue, Func<ulong> now) : IProcessedAudioSink
+    {
+        public void Write(ReadOnlySpan<float> samples, MicrophonePacket packet) => queue.Add(samples, packet, now());
+        public void Invalidate() => queue.Invalidate();
+    }
+
+    internal readonly record struct RelayMetrics(ulong Accepted, ulong Published, ulong Dropped, ulong Nonzero, ulong Peak,
+        double P50Ms, double P95Ms, double P99Ms, double WallMilliseconds, double ManagedCpuMs,
+        double NativeCpuMs, long ManagedThreadBytes, long ManagedWorkingSet, long NativePeakWorkingSet);
+
+    private sealed class NativeWorkerConnection : IDriverConnection
+    {
+        private readonly Process process;
+        private readonly Stream input, output;
+        private readonly Func<ulong> now;
+        private readonly byte[] request = new byte[12 + DriverPipeClient.RequestBytes];
+        private readonly byte[] reply = new byte[DriverPipeClient.ReplyBytes + 40];
+        private bool disposed;
+        public ulong Accepted, Published, Dropped, Nonzero, Peak;
+        public double CpuMilliseconds => process.TotalProcessorTime.TotalMilliseconds;
+        public long PeakWorkingSet => process.PeakWorkingSet64;
+
+        public NativeWorkerConnection(string path, Func<ulong> now)
+        {
+            this.now = now;
+            var info = new ProcessStartInfo(path)
+            {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true
+            };
+            info.ArgumentList.Add("--worker");
+            process = Process.Start(info) ?? throw new InvalidOperationException("Native test worker did not start.");
+            input = process.StandardInput.BaseStream;
+            output = process.StandardOutput.BaseStream;
+        }
+        public DriverStatus Call(VirtualDriverOperation operation, VirtualDriverMessage message = default,
+            ReadOnlySpan<byte> pcm = default)
+        {
+            try
+            {
+                BinaryPrimitives.WriteUInt64LittleEndian(request, now());
+                var length = Write(request.AsSpan(16), message, pcm);
+                BinaryPrimitives.WriteUInt32LittleEndian(request.AsSpan(8), (uint)(length + 4));
+                BinaryPrimitives.WriteUInt32LittleEndian(request.AsSpan(12), (uint)operation);
+                input.Write(request, 0, 16 + length);
+                input.Flush();
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                output.ReadExactlyAsync(reply, timeout.Token).AsTask().GetAwaiter().GetResult();
+                if (BinaryPrimitives.ReadUInt32LittleEndian(reply) != 0 ||
+                    !DriverStatus.TryRead(reply.AsSpan(4, StatusBytes), out var status))
+                    throw new VirtualMicrophoneFailure(VirtualMicrophoneError.Protocol);
+                Nonzero = BinaryPrimitives.ReadUInt64LittleEndian(reply.AsSpan(116));
+                Peak = BinaryPrimitives.ReadUInt64LittleEndian(reply.AsSpan(124));
+                Accepted = BinaryPrimitives.ReadUInt64LittleEndian(reply.AsSpan(132));
+                Published = BinaryPrimitives.ReadUInt64LittleEndian(reply.AsSpan(140));
+                Dropped = BinaryPrimitives.ReadUInt64LittleEndian(reply.AsSpan(148));
+                return status;
+            }
+            catch (Exception failure) when (failure is IOException or OperationCanceledException or InvalidOperationException)
+            {
+                throw new VirtualMicrophoneFailure(VirtualMicrophoneError.BrokerUnavailable);
+            }
+            finally { Array.Clear(request); Array.Clear(reply); }
+        }
+
+        public void Crash() { process.Kill(); process.WaitForExit(); }
+        public void Dispose()
+        {
+            if (disposed) return;
+            disposed = true;
+            try { input.Dispose(); } catch (IOException) when (process.HasExited) { }
+            if (!process.WaitForExit(2000)) { process.Kill(); process.WaitForExit(); }
+            output.Dispose();
+            process.Dispose();
+        }
+    }
+}

@@ -117,7 +117,8 @@ public partial class App : Application
         }) : Task.CompletedTask;
         var microphoneEnabled = features.Microphone;
         var microphone = microphoneEnabled ? new MicrophoneEngine(true, NeuralAvailable, EchoAvailable,
-            ShowVirtualMicrophoneSimulation(e.Args, PublicDistribution, ValidationDistribution)) : null;
+            ShowVirtualMicrophoneSimulation(e.Args, PublicDistribution, ValidationDistribution),
+            ShowVirtualMicrophoneDriver(e.Args, PublicDistribution)) : null;
         var shell = new ShellViewModel(store, ApplyTheme, monitor, control, defaultControl, sessionMonitor, log.Write,
             Dispatcher, routing, duplication, processCatalog, microphone, EndpointInspector.Read);
         void PowerModeChanged(object sender, PowerModeChangedEventArgs args)
@@ -136,9 +137,10 @@ public partial class App : Application
 
         void SessionChanged(object sender, SessionSwitchEventArgs args)
         {
-            if (args.Reason is SessionSwitchReason.SessionLock or SessionSwitchReason.SessionLogoff)
+            if (args.Reason is SessionSwitchReason.SessionLock or SessionSwitchReason.SessionLogoff or
+                SessionSwitchReason.ConsoleDisconnect or SessionSwitchReason.RemoteDisconnect)
                 microphone?.SetSimulationSessionLocked(true);
-            else if (args.Reason == SessionSwitchReason.SessionUnlock)
+            else if (args.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect)
                 microphone?.SetSimulationSessionLocked(false);
             _ = Dispatcher.InvokeAsync(() =>
             {
@@ -148,7 +150,7 @@ public partial class App : Application
         }
 
         var sessionSubscribed = false;
-        if (microphone?.SimulationAvailable == true)
+        if (microphone?.SimulationAvailable == true || microphone?.DriverAvailable == true)
         {
             try
             {
@@ -338,6 +340,9 @@ public partial class App : Application
 
     internal static bool ShowVirtualMicrophoneSimulation(IEnumerable<string> args, bool isPublic, bool validation) =>
         !isPublic && !validation && args.Contains("--validate-virtual-microphone", StringComparer.Ordinal);
+
+    internal static bool ShowVirtualMicrophoneDriver(IEnumerable<string> args, bool isPublic) =>
+        !isPublic && args.Contains("--validate-virtual-driver", StringComparer.Ordinal);
 
     private void ApplyTheme(AppTheme theme) => ThemeManager.Apply(this, theme);
 }

@@ -11,7 +11,7 @@ internal readonly record struct MicrophonePacket(int Frames, int Bytes, bool Sil
 
 internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity, bool neuralAvailable = false, bool echoAvailable = false,
     IProcessedAudioSink? sink = null, Action<Task>? retiring = null, Func<bool, EchoStream>? createEcho = null,
-    Func<bool, NeuralStream>? createNeural = null)
+    Func<bool, NeuralStream>? createNeural = null, IDuplicationCapture? syntheticEcho = null)
 {
     private readonly double scale = Math.ScaleB(1, 1 - format.ValidBits);
     private readonly MicrophoneProcessingChain chain = new(format.SampleRate, format.Channels, neuralAvailable: neuralAvailable,
@@ -84,7 +84,7 @@ internal sealed class MicrophoneSignal(MicrophoneFormat format, int capacity, bo
         {
             var live = Received > packet.Frames;
             echo ??= createEcho?.Invoke(live) ?? new EchoStream(live);
-            echo.Begin(packet);
+            echo.Begin(packet, syntheticEcho);
         }
         else
             StopEcho();

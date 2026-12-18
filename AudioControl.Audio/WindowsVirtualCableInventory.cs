@@ -98,7 +98,7 @@ internal static class WindowsVirtualCableInventory
         if (CM_Locate_DevNodeW(out var node, parent, 0) != 0)
             throw new InvalidOperationException();
         var provider = DriverProperty(node, 9);
-        if (provider is not ("VB-Audio Software" or "Valve Corporation"))
+        if (provider is not ("VB-Audio Software" or "Valve Corporation" or "AudioControl"))
             return null;
 
         var version = DriverProperty(node, 3);

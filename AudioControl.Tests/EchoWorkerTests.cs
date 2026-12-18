@@ -178,5 +178,12 @@ public sealed partial class MicrophoneEchoReferenceTests
             Assert.True(simultaneous > 100, "Both native workers must contribute during the same run.");
         Assert.InRange(dot / power, 0.9, 1.1);
         Assert.True(Array.TrueForAll(result, float.IsFinite));
+        if (synthetic && DriverIntegrationTests.NativePath is { } transport)
+        {
+            // Relay the actual combined F12/F13 output after the real-time DSP measurement.
+            var relayed = DriverIntegrationTests.RelayProcessed(transport, result);
+            Assert.True(relayed.Nonzero > 0 && relayed.Accepted == relayed.Published && relayed.Dropped == 0);
+            output.WriteLine("F12/F13 post-DSP native IPC (virtual clock): " + relayed);
+        }
     }
 }

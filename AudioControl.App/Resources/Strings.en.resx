@@ -534,4 +534,21 @@ Technical status {7} · 0x{8:X8}</value></data>
   <data name="VirtualMicrophoneTimedOut" xml:space="preserve"><value>Operation timed out</value></data>
   <data name="VirtualMicrophoneRelease" xml:space="preserve"><value>Could not release resources</value></data>
   <data name="VirtualMicrophoneRoutingBusy" xml:space="preserve"><value>Stop the simulation before changing routes.</value></data>
+  <data name="VirtualDriverConsent" xml:space="preserve"><value>I authorize this synthetic signal for the AudioControl virtual microphone</value></data>
+  <data name="VirtualDriverGuide" xml:space="preserve"><value>Sends only a synthetic processed signal through the authorized broker. Any Windows client permitted to read the virtual microphone may receive it. A signed driver, restricted service and verified endpoints are required.</value></data>
+  <data name="VirtualDriverStart" xml:space="preserve"><value>Start driver test</value></data>
+  <data name="VirtualDriverTitle" xml:space="preserve"><value>AudioControl virtual microphone (experimental driver)</value></data>
+  <data name="VirtualMicrophoneAuthorization" xml:space="preserve"><value>Broker or client identity rejected</value></data>
+  <data name="VirtualMicrophoneBrokerUnavailable" xml:space="preserve"><value>Broker or driver unavailable</value></data>
+  <data name="VirtualMicrophoneProtocol" xml:space="preserve"><value>Invalid or expired transport message</value></data>
+  <data name="VirtualDriverDetails" xml:space="preserve"><value>Show transport and driver metrics</value></data>
+  <data name="VirtualDriverError" xml:space="preserve"><value>Driver test error</value></data>
+  <data name="VirtualDriverIdle" xml:space="preserve"><value>Driver test stopped</value></data>
+  <data name="VirtualDriverMetrics" xml:space="preserve"><value>Last driver status: accepted {0:N0}, published {1:N0}, dropped {2:N0}, deficit {3:N0}, rejected {4:N0}, skipped {5:N0}, credits {6:N0}, queued {7:N0} frames</value></data>
+  <data name="VirtualDriverPreparing" xml:space="preserve"><value>Authenticating broker and route</value></data>
+  <data name="VirtualDriverPriming" xml:space="preserve"><value>Priming the virtual microphone</value></data>
+  <data name="VirtualDriverReleasePending" xml:space="preserve"><value>Waiting for broker and transport cleanup</value></data>
+  <data name="VirtualDriverScope" xml:space="preserve"><value>Synthetic source and reference, with processed output through the experimental virtual microphone.</value></data>
+  <data name="VirtualDriverSending" xml:space="preserve"><value>Sending synthetic signal to the virtual microphone</value></data>
+  <data name="VirtualDriverStopping" xml:space="preserve"><value>Revoking the driver test</value></data>
 </root>

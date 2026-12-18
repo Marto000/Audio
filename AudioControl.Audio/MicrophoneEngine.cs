@@ -31,8 +31,8 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
     private readonly object gate = new();
     private readonly IMicrophoneBackend backend;
     private readonly TimeSpan deadline;
-    private readonly IMicrophoneBackend? synthetic;
-    private readonly IVirtualMicrophoneTransport? simulation;
+    private readonly IMicrophoneBackend? synthetic, driverSynthetic;
+    private readonly IVirtualMicrophoneTransport? simulation, driver;
     private VirtualMicrophoneSnapshot virtualSnapshot;
     private bool suspended;
     private bool closed;
@@ -43,24 +43,30 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
 
     private readonly bool neuralAvailable, echoAvailable;
     public MicrophoneEngine(bool enabled, bool neuralAvailable = false, bool echoAvailable = false,
-        bool enableVirtualSimulation = false) : this(enabled, new WindowsMicrophoneBackend(),
+        bool enableVirtualSimulation = false, bool enableVirtualDriver = false) : this(enabled, new WindowsMicrophoneBackend(),
         synthetic: enableVirtualSimulation ? new SyntheticMicrophoneBackend(() =>
             new WindowsMicrophoneBackend.Lease(WindowsMicrophoneBackend.LeaseName)) : null,
         simulation: enableVirtualSimulation ? new SimulatedVirtualMicrophoneTransport(
-            new WindowsDuplicationBackend().AcquireSession) : null)
+            new WindowsDuplicationBackend().AcquireSession) : null,
+        driver: enableVirtualDriver ? new DriverVirtualMicrophoneTransport() : null,
+        driverSynthetic: enableVirtualDriver ? new SyntheticMicrophoneBackend(() =>
+            new WindowsMicrophoneBackend.Lease(WindowsMicrophoneBackend.LeaseName), pairedEcho: true) : null)
     {
         this.neuralAvailable = enabled && neuralAvailable;
         this.echoAvailable = enabled && echoAvailable;
     }
 
     internal MicrophoneEngine(bool enabled, IMicrophoneBackend backend, TimeSpan? deadline = null,
-        IMicrophoneBackend? synthetic = null, IVirtualMicrophoneTransport? simulation = null)
+        IMicrophoneBackend? synthetic = null, IVirtualMicrophoneTransport? simulation = null,
+        IVirtualMicrophoneTransport? driver = null, IMicrophoneBackend? driverSynthetic = null)
     {
         Enabled = enabled;
         this.backend = backend;
         this.deadline = deadline ?? TimeSpan.FromSeconds(3);
         this.synthetic = synthetic;
         this.simulation = simulation;
+        this.driver = driver;
+        this.driverSynthetic = driverSynthetic ?? synthetic;
     }
 
     public static bool ValidationRequested(IEnumerable<string> arguments) =>
@@ -96,6 +102,12 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
         get { lock (gate) return Enabled && !closed && !simulationSessionLocked && !suspended && synthetic is not null && simulation is not null; }
     }
 
+    public bool DriverAvailable
+    {
+        get { lock (gate) return Enabled && !closed && !simulationSessionLocked && !suspended &&
+            driverSynthetic is not null && driver is not null; }
+    }
+
     public VirtualMicrophoneSnapshot VirtualSnapshot
     {
         get
@@ -118,6 +130,7 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
     public bool Start(string? endpointId) => Start(endpointId, null);
 
     public bool StartSimulation() => SimulationAvailable && Start(SyntheticMicrophoneBackend.SourceId, simulation);
+    public bool StartDriver() => DriverAvailable && Start(SyntheticMicrophoneBackend.SourceId, driver);
 
     private bool Start(string? endpointId, IVirtualMicrophoneTransport? transport)
     {
@@ -133,7 +146,7 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
                 return false;
             }
 
-            var operation = new Session(transport);
+            var operation = new Session(transport, transport is not null && ReferenceEquals(transport, driver));
             session = operation;
             virtualSnapshot = default;
             snapshot = new(MicrophoneState.Preparing) { IsSimulation = transport is not null };
@@ -221,7 +234,7 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
     {
         var cancellation = operation.Cancellation.Token;
         var output = operation.Virtual;
-        var capture = output is null ? backend : synthetic!;
+        var capture = output is null ? backend : operation.Proprietary ? driverSynthetic! : synthetic!;
         var retiring = output is null ? null : new List<Task>(4);
         Task? renderer = null;
         IDisposable? outputLease = null;
@@ -256,7 +269,8 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
                 output.WaitUntilReady();
             }
             signal = new MicrophoneSignal(format, capacity, neuralAvailable, echoAvailable, output,
-                retiring is null ? null : retiring.Add, output is null ? null : live => new EchoStream(live, usePlayback: false));
+                retiring is null ? null : retiring.Add, output is null ? null : live => new EchoStream(live, usePlayback: false),
+                syntheticEcho: (stream as ISyntheticEchoSource)?.EchoReference);
             cancellation.ThrowIfCancellationRequested();
             stream.Start(cancellation);
             cancellation.ThrowIfCancellationRequested();
@@ -399,13 +413,15 @@ public sealed class MicrophoneEngine : IMicrophoneCapture, IMicrophoneProcessing
 
     private sealed class Session
     {
-        public Session(IVirtualMicrophoneTransport? transport)
+        public Session(IVirtualMicrophoneTransport? transport, bool proprietary)
         {
+            Proprietary = proprietary;
             if (transport is not null)
                 Virtual = new(transport, Cancellation);
         }
 
         public CancellationTokenSource Cancellation { get; } = new();
+        public bool Proprietary { get; }
         public VirtualMicrophoneSession? Virtual { get; }
         public Timer? Watchdog { get; set; }
         public Task Worker { get; set; } = Task.CompletedTask;

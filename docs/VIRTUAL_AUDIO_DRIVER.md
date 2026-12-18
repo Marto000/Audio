@@ -2,6 +2,12 @@
 
 **Decisión propuesta · 17/12/2026 · base `8d0eeb4` · Windows 11 x64.** Viable para modelar sin coste. Carga y distribución bloqueadas. Investigación documental y lectura de código y herramientas locales. Sin implementación, instalación, ejecución de controladores, cambios de Windows ni audio real.
 
+## RC8C-D5 · Intermediario y backend experimental
+
+**18/12/2026 · base `82cf2250d76e508ce1b6c9640eecaa336ea5dba8` · compilación y transporte sintético PASS.** Servicio nativo propio de SCM con identidad LocalService y SID restringido, DACL de tubería y objeto de proceso, verificación mutua de identidad, sesión activa y manifiestos de hash del cliente y controlador. Reutiliza el IOCTL D4 y añade el cliente IPC gestionado, el transporte PCM RC8C, consentimiento de un solo uso, controles ES/EN y diagnósticos. La fuente y referencia de este bloque son sintéticas, con F12/F13 en usuario; VB-CABLE y simulación anteriores conservados. Activación privada de desarrollo o validación con ambas opciones `--validate-microphone --validate-virtual-driver`.
+
+El banco nativo y gestionado interoperan con la cola C++ D4 en un proceso auxiliar, con 576.000 tramas sintéticas y 643.200 del relé combinado F12/F13 sin descartes de transporte. El script compila Release x64 el servicio y el banco con análisis estático, y genera el manifiesto local del cliente. El servicio real y el controlador permanecen sin instalar ni cargar. La autenticación efectiva, la negociación del receptor, el aislamiento de producción, PnP, HVCI y Secure Boot quedan pendientes de la VM autorizada y del paquete firmado. La captura estándar conserva los permisos de Windows y el productor privado se vincula a la sesión activa. Los requisitos, riesgos, pruebas y evidencia están en [RC8C-D5](../drivers/AudioControlVirtual/Broker/README.md).
+
 ## RC8C-D4 · Controlador nativo experimental
 
 **18/12/2026 · base `dcff5cd0bc93f7193f838b1794c764e1819e186d` y parche D3 · PASS de compilación y simulación.** El banco D3 aportado contiene las dos compilaciones Release x64 de referencia, 0 errores/avisos y ApiValidator Universal. Verificados los pins oficiales de SysVAD y WIL. Se localizó InfVerif 10.0.26100.6584 en `Tools\10.0.26100.0\x64` del WDK instalado. Las observaciones de ausencia del kit que figuran en D1 y en la preparación inicial D3 son históricas.

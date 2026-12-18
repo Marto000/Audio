@@ -7,6 +7,7 @@ namespace AudioControl.Audio;
 internal interface IVirtualMicrophoneTransport
 {
     bool WakeOnCaptureBatch => false;
+    bool Proprietary => false;
     IDisposable Reserve();
     IVirtualMicrophoneOutput Open(CancellationToken token);
 }
@@ -14,7 +15,10 @@ internal interface IVirtualMicrophoneTransport
 internal interface IVirtualMicrophoneOutput : IDuplicationStream, IDuplicationDeviceClock
 {
     int WritableFrames { get; }
+    VirtualDriverMetrics? DriverMetrics => null;
     void Write(byte[] pcm, int frames, bool silent, Func<bool> canCommit);
+    void WriteTimed(byte[] pcm, int frames, bool silent, ulong admission, ulong deadline, Func<bool> canCommit) =>
+        Write(pcm, frames, silent, canCommit);
 }
 
 internal sealed class VirtualMicrophoneFailure(VirtualMicrophoneError error) : Exception
@@ -203,7 +207,9 @@ internal sealed class SimulatedVirtualMicrophoneTransport(Func<IDisposable> rese
     }
 }
 
-internal sealed class SyntheticMicrophoneBackend(Func<IDisposable> reserve) : IMicrophoneBackend
+internal interface ISyntheticEchoSource { IDuplicationCapture? EchoReference { get; } }
+
+internal sealed class SyntheticMicrophoneBackend(Func<IDisposable> reserve, bool pairedEcho = false) : IMicrophoneBackend
 {
     internal const string SourceId = "synthetic";
     public IDisposable Acquire() => reserve();
@@ -213,16 +219,18 @@ internal sealed class SyntheticMicrophoneBackend(Func<IDisposable> reserve) : IM
         cancellation.ThrowIfCancellationRequested();
         if (endpointId != SourceId)
             throw new MicrophoneFailure(MicrophoneError.Unavailable);
-        return new Stream();
+        return new Stream(pairedEcho);
     }
 
-    private sealed class Stream : IMicrophoneStream
+    private sealed class Stream(bool pairedEcho) : IMicrophoneStream, ISyntheticEchoSource
     {
         private static readonly float[] Tone = Enumerable.Range(0, 120)
             .Select(i => 0.05f * MathF.Sin(i * (MathF.Tau / 120))).ToArray();
         private const ulong PacketTicks = DuplicationTime.UnitsPerSecond / 100;
         private ulong next;
         private ulong position;
+        private readonly Reference? reference = pairedEcho ? new() : null;
+        public IDuplicationCapture? EchoReference => reference;
 
         public MicrophoneFormat Format => new(48000, 1, 32, 32, true);
         public int Capacity => 480;
@@ -254,10 +262,14 @@ internal sealed class SyntheticMicrophoneBackend(Func<IDisposable> reserve) : IM
 
             var clock = new DuplicationClockSample(position, (ulong)Format.SampleRate, next - PacketTicks);
             var samples = MemoryMarshal.Cast<byte, float>(buffer.AsSpan());
+            reference?.Prepare(clock, gap);
             var phase = (int)(position % (ulong)Tone.Length);
             for (var i = 0; i < Capacity; i++)
             {
-                samples[i] = Tone[phase];
+                var absolute = position + (uint)i;
+                samples[i] = reference is null ? Tone[phase] :
+                    (absolute < 2 * 48000 ? 0 : Tone[phase]) +
+                    0.55f * Reference.Noise((long)absolute - 2357);
                 if (++phase == Tone.Length)
                     phase = 0;
             }
@@ -266,6 +278,49 @@ internal sealed class SyntheticMicrophoneBackend(Func<IDisposable> reserve) : IM
             return new(Capacity, Capacity * Format.FrameBytes, Discontinuity: gap, Clock: clock);
         }
 
-        public void Dispose() { }
+        public void Dispose() => reference?.Dispose();
+    }
+
+    // One deterministic reference packet per synthetic capture packet. No WASAPI,
+    // playback, IPC, or hardware audio. The mic includes a known delayed echo.
+    private sealed class Reference : IDuplicationCapture
+    {
+        private DuplicationClockSample clock;
+        private bool ready, gap;
+        public DuplicationFormat Format => new(48000, 1, 32, 32, PcmEncoding.Float);
+        public int Capacity => 480;
+        public DuplicationClockSample? ReadClock() => clock;
+        public void Prepare(DuplicationClockSample sample, bool discontinuity)
+        {
+            clock = sample;
+            gap = discontinuity;
+            ready = true;
+        }
+
+        public int Capture(byte[] buffer, out bool silent, out bool discontinuity)
+        {
+            silent = false;
+            discontinuity = gap;
+            if (!ready) return 0;
+            ready = false;
+            var samples = MemoryMarshal.Cast<byte, float>(buffer.AsSpan());
+            for (var i = 0; i < Capacity; ++i)
+                samples[i] = Noise((long)clock.Position + i);
+            return Capacity;
+        }
+
+        public static float Noise(long position)
+        {
+            if (position < 0) return 0;
+            var value = unchecked((uint)position + 0x9e3779b9u);
+            value = unchecked((value ^ (value >> 16)) * 0x7feb352du);
+            value = unchecked((value ^ (value >> 15)) * 0x846ca68bu);
+            value ^= value >> 16;
+            return ((value & 0xffffu) / 32767.5f - 1) * 0.15f;
+        }
+
+        public void Start() { }
+        public void CheckEndpoint() { }
+        public void Dispose() { ready = false; clock = default; }
     }
 }

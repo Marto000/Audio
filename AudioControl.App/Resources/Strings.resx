@@ -534,4 +534,21 @@ Estado técnico {7} · 0x{8:X8}</value></data>
   <data name="VirtualMicrophoneTimedOut" xml:space="preserve"><value>Tiempo de espera agotado</value></data>
   <data name="VirtualMicrophoneRelease" xml:space="preserve"><value>Fallo al liberar recursos</value></data>
   <data name="VirtualMicrophoneRoutingBusy" xml:space="preserve"><value>Detén la simulación antes de cambiar rutas.</value></data>
+  <data name="VirtualDriverConsent" xml:space="preserve"><value>Autorizo esta señal sintética para el micrófono virtual AudioControl</value></data>
+  <data name="VirtualDriverGuide" xml:space="preserve"><value>Envía exclusivamente una señal sintética procesada por el intermediario autorizado. Cualquier cliente de Windows con permiso para leer el micrófono virtual puede recibirla. Requiere controlador firmado, servicio restringido y extremos verificados.</value></data>
+  <data name="VirtualDriverStart" xml:space="preserve"><value>Iniciar prueba del controlador</value></data>
+  <data name="VirtualDriverTitle" xml:space="preserve"><value>Micrófono virtual AudioControl (controlador experimental)</value></data>
+  <data name="VirtualMicrophoneAuthorization" xml:space="preserve"><value>Identidad del intermediario o cliente rechazada</value></data>
+  <data name="VirtualMicrophoneBrokerUnavailable" xml:space="preserve"><value>Intermediario o controlador no disponible</value></data>
+  <data name="VirtualMicrophoneProtocol" xml:space="preserve"><value>Mensaje de transporte inválido o caducado</value></data>
+  <data name="VirtualDriverDetails" xml:space="preserve"><value>Mostrar métricas de transporte y controlador</value></data>
+  <data name="VirtualDriverError" xml:space="preserve"><value>Error del controlador</value></data>
+  <data name="VirtualDriverIdle" xml:space="preserve"><value>Prueba del controlador detenida</value></data>
+  <data name="VirtualDriverMetrics" xml:space="preserve"><value>Último estado del controlador: admitidas {0:N0}, publicadas {1:N0}, descartadas {2:N0}, déficit {3:N0}, rechazadas {4:N0}, omitidas {5:N0}, créditos {6:N0}, pendientes {7:N0} tramas</value></data>
+  <data name="VirtualDriverPreparing" xml:space="preserve"><value>Autenticando intermediario y ruta</value></data>
+  <data name="VirtualDriverPriming" xml:space="preserve"><value>Llenando el búfer del micrófono virtual</value></data>
+  <data name="VirtualDriverReleasePending" xml:space="preserve"><value>Esperando la liberación del intermediario y transporte</value></data>
+  <data name="VirtualDriverScope" xml:space="preserve"><value>Fuente y referencia sintéticas, con salida procesada por el micrófono virtual experimental.</value></data>
+  <data name="VirtualDriverSending" xml:space="preserve"><value>Enviando señal sintética al micrófono virtual</value></data>
+  <data name="VirtualDriverStopping" xml:space="preserve"><value>Revocando la prueba del controlador</value></data>
 </root>
