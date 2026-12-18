@@ -2,6 +2,77 @@
 
 **Decisión propuesta · 17/12/2026 · base `8d0eeb4` · Windows 11 x64.** Viable para modelar sin coste. Carga y distribución bloqueadas. Investigación documental y lectura de código y herramientas locales. Sin implementación, instalación, ejecución de controladores, cambios de Windows ni audio real.
 
+## RC8C-D4 · Controlador nativo experimental
+
+**18/12/2026 · base `dcff5cd0bc93f7193f838b1794c764e1819e186d` y parche D3 · PASS de compilación y simulación.** El banco D3 aportado contiene las dos compilaciones Release x64 de referencia, 0 errores/avisos y ApiValidator Universal. Verificados los pins oficiales de SysVAD y WIL. Se localizó InfVerif 10.0.26100.6584 en `Tools\10.0.26100.0\x64` del WDK instalado. Las observaciones de ausencia del kit que figuran en D1 y en la preparación inicial D3 son históricas.
+
+La implementación autorizada D4 está en [drivers/AudioControlVirtual](../drivers/AudioControlVirtual/README.md). Incluye dos extremos PortCls/WaveRT independientes con identificadores propios, cola PCM de dos ranuras, IOCTL v1 privados y una DACL de servicio con validación de token, proceso, sesión 0, apertura y generación. El protocolo añade REFRESH_ROUTE para renovar el permiso de ruta. El cliente de transporte está disponible para un futuro intermediario restringido. La aplicación, F12/F13, el consentimiento por sesión de usuario y la identidad mutua del intermediario siguen en modo usuario.
+
+Dos reconstrucciones Release x64 han producido el mismo SYS de 38.400 B, con cero errores/avisos y análisis WDK recomendado. InfVerif /h y /w, Inf2Cat y ApiValidator PASS. Banco de protocolo nativo 19.505 aserciones, repetición ASan PASS y regresión gestionada 718/718. El paquete experimental local tiene SYS y CAT sin firma. La carga, negociación MMDevice, seguridad efectiva, DPC/PnP, HVCI y Secure Boot quedan pendientes de la campaña autorizada en VM. Diseño, evidencia, dependencias, límites y plan de validación en el README del controlador.
+
+
+## RC8C-D3 · Preparación del entorno nativo
+
+**18/12/2026 · base `dcff5cd0bc93f7193f838b1794c764e1819e186d` · investigación completada, compilación bloqueada.** Inventario de solo lectura y preparación de `scripts/preparar-wdk.ps1`. Coste adicional 0 €. La evidencia del equipo está en `artifacts/rc8c-d3/inventario.json`.
+
+| Componente | Evidencia y decisión |
+|---|---|
+| Visual Studio | Community 2022 17.14.46, compilación 17.14.37930.15. Instancia completa. Reutilizar. |
+| MSVC | v143 14.44.35207, cl x64 19.44.35230.0. Compilador disponible. Faltan ATL x64 y bibliotecas x64 con mitigaciones Spectre de MSVC y ATL. |
+| SDK | Instalados 10.0.26100.9457 y 10.0.28000.2957, corroborados por productos registrados y versiones de rc/midl. Seleccionar `WindowsTargetPlatformVersion=10.0.26100.0` y conservar 26100.9457. |
+| WDK | No figura como producto instalado. Faltan cabecera y biblioteca PortCls, targets MSBuild, InfVerif e Inf2Cat en las rutas comprobadas. Seleccionar WDK **10.0.26100.6584**, oficialmente compatible con VS 2022. |
+| Integración VS | `Component.Microsoft.Windows.DriverKit` ausente. El workload NativeDesktop tampoco figura instalado, aunque el componente individual C++ x64 sí. |
+| Host | Registro Windows 26H2, compilación 26300.10251. CIM deniega consulta de virtualización y Device Guard al usuario actual. Estado de Hyper-V/HVCI del host sin acreditar. |
+
+Microsoft enumera 26100.6584 para VS 2022 y 28000.3231 para VS 2026. La coincidencia exigida entre SDK y WDK es la compilación 26100. Los QFE pueden diferir salvo dependencia de funcionalidad presente únicamente en un QFE posterior. Esto permite conservar el SDK actualizado y evita sustituirlo por un QFE anterior. La combinación elegida aún requiere una compilación real de confirmación. [Matriz de kits](https://learn.microsoft.com/en-us/windows-hardware/drivers/other-wdk-downloads) · [Reglas de versiones](https://learn.microsoft.com/en-us/windows-hardware/drivers/download-the-wdk).
+
+### Fuentes y licencias
+
+- SysVAD fijado a [1fd430c78971c31b624b0773bbea825d8b480d55](https://github.com/microsoft/Windows-driver-samples/commit/1fd430c78971c31b624b0773bbea825d8b480d55), cambio oficial a C++17. Su [árbol fija WIL](https://github.com/microsoft/Windows-driver-samples/tree/1fd430c78971c31b624b0773bbea825d8b480d55) en [3c00e7f1d8cf9930bbb8e5be3ef0df65c84e8928](https://github.com/microsoft/wil/tree/3c00e7f1d8cf9930bbb8e5be3ef0df65c84e8928). El pin es una referencia comprobada documentalmente, pendiente de acreditar compilación. Se descargará exclusivamente desde los repositorios Microsoft.
+- Conservar [MS-PL de la revisión](https://github.com/microsoft/Windows-driver-samples/blob/1fd430c78971c31b624b0773bbea825d8b480d55/LICENSE), avisos por archivo, atribuciones y condiciones de patentes. Los derivados comerciales binarios pueden distribuirse bajo condiciones compatibles. La fuente cubierta distribuida conserva MS-PL. [WIL MIT de la revisión](https://github.com/microsoft/wil/blob/3c00e7f1d8cf9930bbb8e5be3ef0df65c84e8928/LICENSE) exige conservar avisos y licencia. El script verifica ambas revisiones y orígenes, rechaza modificaciones y obtiene hashes de las licencias. Antes de importar código, inventariar también sus dependencias y avisos específicos.
+- [Community 2022](https://visualstudio.microsoft.com/license-terms/vs2022-ga-community/) y [criterios de uso](https://visualstudio.microsoft.com/vs/community/) permiten el desarrollo propio de aplicaciones comerciales para un desarrollador individual. Las organizaciones no empresariales tienen límite de cinco usuarios y las empresariales restricciones adicionales. La elegibilidad del titular sigue pendiente. Los componentes SDK redistribuibles están delimitados por la licencia del SDK y sus listas REDIST.
+- Alternativa oficial portátil **EWDK 26100.6584 para VS 2022**, accesible en la misma tabla de kits. Sus [términos de licencia específicos para VS 2022](https://learn.microsoft.com/en-us/legal/windows/hardware/enterprise-wdk-license-2022) permiten uso para diseñar, desarrollar y probar controladores propios y componentes DCHU, sujetos al contrato, y limitan la redistribución a los componentes autorizados. Es una alternativa si conviene evitar integrar nuevas herramientas en VS. El contrato exacto del instalador WDK independiente se comprobará al obtenerlo. El paquete NuGet identificado en D1 sigue excluido por sus términos preliminares. La firma de distribución, elegibilidad HLK y certificado EV conservan las condiciones de D1.
+
+### Comandos del propietario para completar requisitos
+
+La ruta preferida conserva el VS y SDK actuales. En una sesión posterior autorizada para instalar herramientas de desarrollo, abrir el modificador de Visual Studio con los componentes identificados en el [catálogo oficial](https://learn.microsoft.com/en-us/visualstudio/install/workload-component-id-vs-community?view=vs-2022). Revisar los cambios propuestos antes de confirmarlos. El instalador puede solicitar permisos administrativos del propietario. El script D3 no lo ejecuta.
+
+```powershell
+$vs = 'C:\Program Files\Microsoft Visual Studio\2022\Community'
+$installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\setup.exe"
+& $installer modify --installPath $vs --add Microsoft.VisualStudio.Workload.NativeDesktop --add Microsoft.VisualStudio.Component.VC.ATL --add Microsoft.VisualStudio.Component.VC.14.44.17.14.ATL.Spectre --add Microsoft.VisualStudio.Component.VC.14.44.17.14.x86.x64.Spectre --add Component.Microsoft.Windows.DriverKit
+```
+
+Descargar **solo el WDK 26100.6584** de la [fila 25H2 de Microsoft](https://learn.microsoft.com/en-us/windows-hardware/drivers/other-wdk-downloads), [enlace de descarga oficial](https://go.microsoft.com/fwlink/?linkid=2335869). No es necesario reinstalar el SDK. Comprobar el instalador descargado desde el directorio correspondiente.
+
+```powershell
+Get-AuthenticodeSignature .\wdksetup.exe | Format-List Status,SignerCertificate
+# Tras confirmar firma Microsoft valida y condiciones de licencia:
+& .\wdksetup.exe
+```
+
+El README histórico de SysVAD enumera ATL y MSVC v142 (14.29-16.11), con y sin Spectre. Para la primera compilación de referencia se prueban exclusivamente EndpointsCommon y TabletAudioSample, cuyo miniport usa el toolset WindowsKernelModeDriver10.0, fijando MSVC v143. La solución completa y sus APO quedan fuera del ensayo. Si la compilación demuestra una dependencia efectiva de v142, los componentes adicionales son `Microsoft.VisualStudio.Component.VC.14.29.16.11.x86.x64`, `Microsoft.VisualStudio.Component.VC.14.29.16.11.x86.x64.Spectre`, `Microsoft.VisualStudio.Component.VC.14.29.16.11.ATL` y `Microsoft.VisualStudio.Component.VC.14.29.16.11.ATL.Spectre`. Se pueden añadir al mismo comando con `--add` antes de repetir. [README fijado](https://github.com/microsoft/Windows-driver-samples/blob/1fd430c78971c31b624b0773bbea825d8b480d55/audio/sysvad/README.md).
+
+### Preparación y compilación reproducibles
+
+Desde la raíz del proyecto. El script por defecto inventaría. `-FetchSource` crea un checkout aislado de los dos repositorios oficiales y comprueba los pins. `-BuildBaseline` exige el WDK seleccionado, VS 17.14, integración y ficheros de MSVC/SDK. Compila los dos proyectos Release x64 con MSBuild, genera logs y SHA-256 del SYS. Usa reconstrucción y `SignMode=Off` para obtener un artefacto de compilación sin firma. [Compilación WDK](https://learn.microsoft.com/en-us/windows-hardware/drivers/develop/building-a-driver) · [Sign Mode Off](https://learn.microsoft.com/en-us/windows-hardware/drivers/develop/driver-signing-properties).
+
+```powershell
+.\scripts\preparar-wdk.ps1
+.\scripts\preparar-wdk.ps1 -FetchSource
+.\scripts\preparar-wdk.ps1 -BuildBaseline
+```
+
+Si una descarga parcial falla, elegir otro directorio de trabajo mediante `-SourceDirectory` y repetir la preparación. El compilador fijado es el instalado actualmente. Si se actualiza al añadir componentes, revisar su versión y ajustar el pin con evidencia antes de ejecutar el banco.
+
+**Resultado local.** No se ha descargado ni compilado SysVAD porque faltan los requisitos nativos. El parser PowerShell confirmó cero errores. Windows PowerShell rechazó la invocación del archivo por su política efectiva Restricted. Se ejecutó el contenido de auditoría como comandos interactivos de solo lectura, con código 0, y se verificó que la petición de compilación termina con código 1 antes de descargar o compilar al faltar requisitos. Evidencia detallada en `artifacts/rc8c-d3/preparacion-audit.json`. La ejecución del archivo y las ramas de descarga/compilación quedan pendientes de una sesión y un entorno compatibles. No se modificó ninguna política. No hay SYS, CAT ni resultados de compilación que declarar.
+
+### VM de validación futura
+
+Conservar estrategia D1. Invitado Windows 11 25H2 x64 licenciado, Hyper-V generación 2, Secure Boot, vTPM 2.0 y HVCI efectivo. Mínimos del invitado 2 vCPU, 4 GB RAM y 64 GB disco; reservar 4 vCPU, 8 GB y 80 GB si el host lo permite. Consola básica, sin redirección de audio ni dispositivos físicos, red externa o credenciales reales. Punto de retorno limpio y almacenamiento de trazas fuera del invitado tras depuración. [Requisitos Windows 11](https://learn.microsoft.com/en-us/windows/whats-new/windows-11-requirements) · [HVCI en VM](https://learn.microsoft.com/en-us/windows/security/hardware-security/enable-virtualization-based-protection-of-code-integrity).
+
+Antes de una campaña posterior, registrar edición/build, `Confirm-SecureBootUEFI`, `Get-Tpm` y `Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard` en la VM. Exigir Secure Boot y TPM activos, VBS en ejecución y valor 2 en SecurityServicesRunning (integridad de memoria). Verificar firma Microsoft aceptada y autorización de prueba antes de cualquier carga. Si falta firma o licencia, la prueba de ejecución queda bloqueada.
+
 ## RC8C-D2 · Protocolo en modo usuario
 
 El modelo experimental implementa D1 en `AudioControl.Audio/VirtualDriverProtocol.cs` y `VirtualDriverModel.cs`. El banco `AudioControl.Tests/VirtualDriverModelTests.cs` utiliza la cola, conversión, reloj y corrección de deriva de RC8C, y ejecuta la entrega pos-DSP con un marcador sintético. `VirtualDriverProtocolTests.cs` verifica el formato binario. El modelo se ejercita exclusivamente con el banco automatizado.

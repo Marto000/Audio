@@ -1,0 +1,106 @@
+; Portions adapted from Microsoft's SysVAD sample (MS-PL, see LICENSE-Microsoft.txt).
+; Copyright (c) Microsoft Corporation. All rights reserved.
+; AudioControl experimental virtual audio adapter. No coinstallers or APOs.
+[Version]
+Signature="$Windows NT$"
+Class=MEDIA
+ClassGuid={4D36E96C-E325-11CE-BFC1-08002BE10318}
+Provider=%Provider%
+DriverVer=12/18/2026,1.0.0.0
+CatalogFile=AudioControlVirtual.cat
+PnpLockdown=1
+
+[Manufacturer]
+%Provider%=Models,NTamd64.10.0...26100
+
+[Models.NTamd64.10.0...26100]
+%Adapter%=AC.Install,Root\AudioControlVirtual
+
+[AC.Install.NT]
+CopyFiles=Driver.Copy
+AddReg=PinNames
+
+[AC.Install.NT.Services]
+AddService=AudioControlVirtual,0x00000002,Driver.Service
+
+[Driver.Service]
+DisplayName=%Adapter%
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%13%\AudioControlVirtual.sys
+
+[AC.Install.NT.Interfaces]
+AddInterface=%Audio%,ACRenderWave,RenderWave.Interface
+AddInterface=%Render%,ACRenderWave,RenderWave.Interface
+AddInterface=%Realtime%,ACRenderWave,RenderWave.Interface
+AddInterface=%Audio%,ACRenderTopology,RenderTopology.Interface
+AddInterface=%Topology%,ACRenderTopology,RenderTopology.Interface
+AddInterface=%Audio%,ACCaptureWave,CaptureWave.Interface
+AddInterface=%Capture%,ACCaptureWave,CaptureWave.Interface
+AddInterface=%Realtime%,ACCaptureWave,CaptureWave.Interface
+AddInterface=%Audio%,ACCaptureTopology,CaptureTopology.Interface
+AddInterface=%Topology%,ACCaptureTopology,CaptureTopology.Interface
+
+[PinNames]
+HKR,MediaCategories\{9D483FC9-2A84-4AB3-97AA-842055EE2661},Name,,%MicName%
+HKR,MediaCategories\{89E55AE8-6944-4955-AB1C-39962C9A56BE},Name,,%RenderName%
+
+[RenderWave.Interface]
+AddReg=RenderWave.Properties
+[RenderTopology.Interface]
+AddReg=RenderTopology.Properties,Endpoint.Properties
+[CaptureWave.Interface]
+AddReg=CaptureWave.Properties
+[CaptureTopology.Interface]
+AddReg=CaptureTopology.Properties,Endpoint.Properties
+
+[RenderWave.Properties]
+HKR,,CLSID,,%Proxy%
+HKR,,FriendlyName,,%RenderName%
+[RenderTopology.Properties]
+HKR,,CLSID,,%Proxy%
+HKR,,FriendlyName,,%RenderName%
+[CaptureWave.Properties]
+HKR,,CLSID,,%Proxy%
+HKR,,FriendlyName,,%MicName%
+[CaptureTopology.Properties]
+HKR,,CLSID,,%Proxy%
+HKR,,FriendlyName,,%MicName%
+[Endpoint.Properties]
+HKR,EP\0,%Association%,,%AnyNode%
+HKR,EP\0,%NeverDefault%,0x00010001,0x00000307
+HKR,EP\0,%EventDriven%,0x00010001,1
+
+[AC.Install.NT.HW]
+AddReg=Audio.Device
+[Audio.Device]
+HKR,,DeviceType,0x00010001,0x0000001D
+; The private transport has its own, independent service-SID DACL.
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GRGWGX;;;BA)(A;;GRGWGX;;;WD)(A;;GRGWGX;;;RC)"
+
+[DestinationDirs]
+Driver.Copy=13
+[Driver.Copy]
+AudioControlVirtual.sys
+[SourceDisksNames]
+1=%Disk%,,,
+[SourceDisksFiles]
+AudioControlVirtual.sys=1
+
+[Strings]
+Provider="AudioControl"
+Adapter="AudioControl Virtual Audio"
+MicName="AudioControl Virtual Microphone"
+RenderName="AudioControl Virtual Render"
+Disk="AudioControl Virtual Audio Driver"
+Proxy="{17CCA71B-ECD7-11D0-B908-00A0C9223196}"
+Audio="{6994AD04-93EF-11D0-A3CC-00A0C9223196}"
+Render="{65E8773E-8F56-11D0-A3B9-00A0C9223196}"
+Capture="{65E8773D-8F56-11D0-A3B9-00A0C9223196}"
+Realtime="{EB115FFC-10C8-4964-831D-6DCB02E6F23F}"
+Topology="{DDA54A40-1E4C-11D1-A050-405705C10000}"
+AnyNode="{00000000-0000-0000-0000-000000000000}"
+Association="{1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E},2"
+EventDriven="{1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E},7"
+NeverDefault="{F3E80BEF-1723-4FF2-BCC4-7F83DC5E46D4},3"
