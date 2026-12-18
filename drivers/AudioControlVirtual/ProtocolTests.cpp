@@ -1,3 +1,4 @@
+#define AC_TEST_CAPTURE
 #include "BrokerTransport.h"
 #include <algorithm>
 #include <array>
@@ -194,7 +195,43 @@ static void ConcurrentRevocation() {
         CHECK(Zero(output,sizeof(output)) && !ring.queued);
     }
 }
+static std::array<uint8_t,4098> mapping;
+static uint64_t completedPackets, readPackets;
+void ac::RevokeCaptureLocked() {
+    ScrubCapture(mapping.data()+1,4096,completedPackets,readPackets);
+}
+static void PendingCapture() {
+    constexpr uint64_t now=10*Period;
+    for (unsigned scenario=0; scenario<7; ++scenario) {
+        Ring ring{};
+        Start(ring,now);
+        mapping.fill(0xcc);
+        completedPackets=uint64_t(UINT32_MAX)+1;
+        readPackets=completedPackets-1;
+        CHECK(Block(ring,now).Call(ring,Submit,now)==Ok);
+        ring.Capture(mapping.data()+1,now+Period,0);
+        CHECK(mapping[1]==0x5a);
+        CHECK(Block(ring,now+Period).Call(ring,Submit,now+Period)==Ok);
+        switch (scenario) {
+        case 0: CHECK(Wire(ring.handleGeneration).Call(ring,Revoke,now+Period)==Ok); break;
+        case 1: ring.Close(); break;
+        case 2: ring.SetRunning(false); break;
+        case 3: ring.Observe(now+Period+ProducerLease); break;
+        case 4: CHECK(Wire().Call(ring,Query,now+Period,true)==Cancelled); break;
+        case 5: CHECK(Wire().Call(ring,Submit,now+Period)==InvalidMessage); break;
+        case 6: {
+            std::mutex gate;
+            std::thread tick([&]{std::lock_guard lock(gate);ring.Capture(mapping.data()+1,now+2*Period,0);});
+            std::thread cancel([&]{std::lock_guard lock(gate);ring.Close();});
+            tick.join();cancel.join();break;
+        }
+        }
+        CHECK(!ring.armed && !ring.queued && readPackets==completedPackets);
+        CHECK(Zero(mapping.data()+1,4096) && mapping.front()==0xcc && mapping.back()==0xcc);
+    }
+}
 int main() {
+    PendingCapture();
     ProtocolVectors(); Lifecycle(); BoundsAndExpiry(); ConcurrentRevocation();
     std::printf("PASS: %u assertions, 10000 malformed messages, 1000 lifecycles, 300 concurrent races; Ring=%zu B.\n",
         checks,sizeof(Ring));

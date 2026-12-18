@@ -143,6 +143,7 @@ static void WINAPI ServiceMain(DWORD,LPWSTR*) {
     SetState(SERVICE_STOPPED,result);
 }
 int wmain() {
+    if(!SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32))return ERROR_ACCESS_DENIED;
     SERVICE_TABLE_ENTRYW services[]={{const_cast<LPWSTR>(ac::ServiceName),ServiceMain},{nullptr,nullptr}};
     return StartServiceCtrlDispatcherW(services)?0:static_cast<int>(GetLastError());
 }

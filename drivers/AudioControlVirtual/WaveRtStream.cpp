@@ -136,6 +136,8 @@ public:
     ~Stream() {
         KIRQL irql;
         KeAcquireSpinLock(&Gate, &irql);
+        StopTimer();
+        if (capture) Ring.SetRunning(false);
         ActiveStreams[capture ? 1 : 0] = nullptr;
         KeReleaseSpinLock(&Gate, irql);
         SetState(KSSTATE_STOP);
@@ -192,6 +194,9 @@ public:
         return STATUS_SUCCESS;
     }
     // All callers hold Gate; PortCls owns the stream and notification event references.
+    void ScrubLocked() {
+        ac::ScrubCapture(buffer, allocated, completed, readPackets);
+    }
     void SetAvailabilityLocked(bool available) {
         if (!available) {
             StopTimer();
@@ -259,6 +264,7 @@ public:
         KIRQL irql;
         KeAcquireSpinLock(&Gate, &irql);
         NTSTATUS status = STATUS_DEVICE_NOT_READY;
+        if (capture && Ring.armed) Ring.Observe(Now());
         if (!notificationMode) status = STATUS_NOT_SUPPORTED;
         else if (capture && state >= KSSTATE_PAUSE && completed > readPackets && buffer) {
             *number = ULONG(completed - 1);
@@ -338,6 +344,10 @@ NTSTATUS CreateStream(PPORTWAVERTSTREAM port, bool capture, PKSDATAFORMAT format
 
 void operator delete(void* address, size_t) noexcept {
     if (address) ExFreePoolWithTag(address, PoolTag);
+}
+
+void ac::RevokeCaptureLocked() {
+    if (auto capture = ActiveStreams[1]) capture->ScrubLocked();
 }
 
 void UpdateStreamsLocked(bool available) {

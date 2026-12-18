@@ -1,4 +1,4 @@
-#include "BrokerProtocol.h"
+#include "Trust.h"
 #include <Windows.h>
 #include <fcntl.h>
 #include <io.h>
@@ -53,7 +53,41 @@ static std::array<uint8_t,PipeRequestBytes> MessageBytes(Operation op,uint64_t g
     return b;
 }
 static bool Zero(const uint8_t* b,size_t n){return std::all_of(b,b+n,[](uint8_t v){return v==0;});}
+static void PolicyTests(){
+    ConsoleAccount account{};
+    WTSINFOEX_LEVEL1_W info{};
+    info.SessionId=2;info.SessionState=WTSActive;info.SessionFlags=WTS_SESSIONSTATE_UNLOCK;
+    CHECK(!account.Matches(info,2));
+    wcscpy_s(account.user,L"Usuario");wcscpy_s(account.domain,L"VM");
+    wcscpy_s(info.UserName,L"usuario");wcscpy_s(info.DomainName,L"vm");
+    CHECK(account.Matches(info,2));
+    CHECK(!account.Matches(info,0)&&!account.Matches(info,3));
+    info.SessionFlags=WTS_SESSIONSTATE_LOCK;
+    CHECK(!account.Matches(info,2));
+    info.SessionFlags=WTS_SESSIONSTATE_UNLOCK;info.SessionState=WTSDisconnected;
+    CHECK(!account.Matches(info,2));
+    info.SessionState=WTSActive;wcscpy_s(info.UserName,L"Otro");
+    CHECK(!account.Matches(info,2));
+    wcscpy_s(info.UserName,L"usuario");wcscpy_s(info.DomainName,L"Otro");
+    CHECK(!account.Matches(info,2));
+
+    uint8_t s[StatusBytes]{};
+    Write(s,2,Version);Write(s+2,2,StatusBytes);Write(s+4,4,3);
+    Write(s+8,8,1);Write(s+16,8,1);Write(s+40,8,1);
+    Write(s+96,8,1+RouteLease);Write(s+104,8,1+ProducerLease);
+    for(unsigned credits=0;credits<=2*Frames;credits+=Frames){
+        Write(s+24,4,credits);
+        for(unsigned pending=0;pending<=2*Frames+1;++pending){
+            Write(s+28,4,pending);
+            CHECK(ValidStatus(s)==(pending>=2-credits/Frames&&pending+credits<=2*Frames));
+        }
+    }
+    Write(s+24,8,2*Frames);CHECK(ValidStatus(s));
+    Write(s+104,8,2+ProducerLease);CHECK(!ValidStatus(s));
+    Write(s+104,8,1+ProducerLease);Write(s+96,8,UINT64_MAX);CHECK(!ValidStatus(s));
+}
 static void Tests(){
+    PolicyTests();
     FakeDriver device;
     uint8_t reply[PipeReplyBytes]{};
     auto query=MessageBytes(Query),arm=MessageBytes(Arm);
@@ -66,6 +100,12 @@ static void Tests(){
         BrokerSession<FakeDriver> session(device);
         CHECK(!session.Exchange(true,arm.data(),52,reply)&&Read(reply,4)==InvalidAttempt);
         CHECK(device.opens==0);
+    }
+    {
+        BrokerSession<FakeDriver> session(device);
+        CHECK(session.Exchange(true,query.data(),52,reply));
+        CHECK(!session.Exchange(true,query.data(),52,reply));
+        CHECK(!device.opened&&Read(reply,4)==InvalidAttempt&&Zero(reply+4,StatusBytes));
     }
     for(unsigned scenario=0;scenario<8;++scenario){
         device.Advance(device.now+100*Period);

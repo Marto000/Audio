@@ -49,7 +49,7 @@ try {
     $broker=Join-Path $output 'AudioControl.VirtualBroker.exe'
     $test=Join-Path $output 'BrokerTests.exe'
     $brokerArgs=$common+@('/analyze',"$source\Service.cpp","/Fo$output\Service.obj","/Fe$broker",
-        '/link','advapi32.lib','bcrypt.lib','shell32.lib','ole32.lib','wtsapi32.lib','/Brepro')
+        '/link','advapi32.lib','bcrypt.lib','shell32.lib','ole32.lib','wtsapi32.lib','/Brepro','/DEPENDENTLOADFLAG:0x800')
     Invoke-Logged $cl $brokerArgs "$output\broker-build.log"
     Invoke-Logged $cl ($common+@("$source\BrokerTests.cpp","/Fo$output\BrokerTests.obj",
         "/Fe$test",'/link','/Brepro')) "$output\broker-tests-build.log"
@@ -69,7 +69,8 @@ $manifest=$null
 if ($AppDirectory) {
     $app=(Resolve-Path -LiteralPath $AppDirectory).Path
     $files=@('AudioControl.App.exe','AudioControl.App.dll','AudioControl.Audio.dll','AudioControl.Core.dll',
-        'AudioControl.Infrastructure.dll','AudioControl.App.deps.json','AudioControl.App.runtimeconfig.json')
+        'AudioControl.Infrastructure.dll','AudioControl.App.deps.json','AudioControl.App.runtimeconfig.json',
+        'NAudio.Core.dll','NAudio.Wasapi.dll','en\AudioControl.App.resources.dll')
     $buffer=[byte[]]::new(32*$files.Count)
     for ($i=0;$i -lt $files.Count;$i++) {
         $hash=(Get-FileHash -LiteralPath (Join-Path $app $files[$i]) -Algorithm SHA256).Hash

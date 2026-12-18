@@ -51,7 +51,7 @@ internal sealed class DriverVirtualMicrophoneTransport(Func<IDisposable> reserve
             revoked.Token.ThrowIfCancellationRequested();
             connection = connect(revoked.Token);
             var status = connection.Call(VirtualDriverOperation.Query);
-            if (!status.Running || status.Armed)
+            if (!status.Running || status.Armed || status.Generation != 0)
                 throw new VirtualMicrophoneFailure(VirtualMicrophoneError.UnverifiedRoute);
             return new Output(connection, notifications, revoked, token, route, inventory, localClock, driverClock, status);
         }
@@ -108,7 +108,7 @@ internal sealed class DriverVirtualMicrophoneTransport(Func<IDisposable> reserve
             catch (Exception) when (revoked.IsCancellationRequested) { throw Abort(VirtualMicrophoneError.UnverifiedRoute); }
             catch (VirtualMicrophoneFailure failure) { throw Abort(failure.Error); }
             CheckConsent();
-            if (next.Instance != instance || !next.Running ||
+            if (next.Instance != instance || !next.Running || next.Time < status.Time ||
                 (armed && (!next.Armed || next.Generation != generation)) || next.Position < status.Position)
                 throw Abort(VirtualMicrophoneError.Protocol);
             return status = next;

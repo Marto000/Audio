@@ -11,19 +11,20 @@ constexpr wchar_t ServiceSid[] = L"S-1-5-80-4190362778-1606171268-808478466-3026
 enum PipeResult : uint32_t { Success, Unauthorized, Malformed, Unavailable, InvalidAttempt };
 
 inline bool ValidStatus(const uint8_t* s) {
-    auto flags = Read(s+4,4);
+    const auto flags=Read(s+4,4), credits=Read(s+24,4), pending=Read(s+28,4);
+    const auto now=Read(s+40,8), route=Read(s+96,8), producer=Read(s+104,8);
     return Read(s,2)==Version && Read(s+2,2)==StatusBytes && flags<=3 &&
-        Read(s+8,8)!=0 && Read(s+24,4)<=2*Frames && Read(s+28,4)<=2*Frames &&
-        (!(flags&2) || ((flags&1) && Read(s+16,8)!=0 && Read(s+96,8)>Read(s+40,8) &&
-            Read(s+104,8)>Read(s+40,8))) &&
-        ((flags&2) || (!Read(s+24,4) && !Read(s+28,4) && !Read(s+96,8) && !Read(s+104,8)));
+        Read(s+8,8)!=0 && now && credits%Frames==0 && credits+pending<=2*Frames &&
+        ((flags&2) ? ((flags&1) && Read(s+16,8)!=0 && route>now && route-now<=RouteLease &&
+            producer>now && producer-now<=ProducerLease && pending>=2-credits/Frames)
+            : (!credits && !pending && !route && !producer));
 }
 
 // One authenticated pipe connection owns one driver opening and one explicit ARM.
 template<class Driver> class BrokerSession {
     Driver& driver;
     bool opened=false, armed=false, consumed=false;
-    uint64_t instance=0, generation=0, sequence=0;
+    uint64_t instance=0, generation=0, sequence=0, lastTime=0;
     bool Fail(PipeResult result, uint8_t (&reply)[PipeReplyBytes]) {
         Close();
         memset(reply,0,sizeof(reply));
@@ -53,6 +54,7 @@ public:
             if (!driver.Open()) return Fail(Unavailable,reply);
             opened=true;
         }
+        else if (!armed && (consumed || op!=Arm)) return Fail(InvalidAttempt,reply);
         if (op==Arm && (consumed || armed)) return Fail(InvalidAttempt,reply);
         if (op!=Query && op!=Arm && (!armed || message.generation!=generation))
             return Fail(InvalidAttempt,reply);
@@ -61,7 +63,9 @@ public:
         uint8_t status[StatusBytes]{};
         if (!driver.Call(op,bytes+PipeHeader,length-PipeHeader,status) || !ValidStatus(status))
             return Fail(Unavailable,reply);
-        if (instance && Read(status+8,8)!=instance) return Fail(Unavailable,reply);
+        if ((instance && Read(status+8,8)!=instance) || Read(status+40,8)<lastTime)
+            return Fail(Unavailable,reply);
+        lastTime=Read(status+40,8);
         instance=Read(status+8,8);
         bool driverArmed=(Read(status+4,4)&2)!=0;
         if (op==Arm) {

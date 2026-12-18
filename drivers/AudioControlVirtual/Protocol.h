@@ -44,6 +44,15 @@ inline bool Decode(Operation op, const uint8_t* bytes, uint32_t length, Message&
         !m.frames && !m.payload && ((op == Revoke || op == RefreshRoute) ? m.generation != 0 : m.generation == 0);
 }
 
+// Caller holds the publication gate and owns the mapping.
+inline void ScrubCapture(uint8_t* mapped, uint32_t bytes, uint64_t completed, uint64_t& readPackets) {
+    if (mapped) memset(mapped, 0, bytes);
+    readPackets = completed;
+}
+#if defined(_KERNEL_MODE) || defined(AC_TEST_CAPTURE)
+void RevokeCaptureLocked();
+#endif
+
 struct Ring {
     struct Slot { uint8_t pcm[PacketBytes]; uint64_t deadline; uint32_t frames, offset; };
     Slot slots[2];
@@ -58,6 +67,9 @@ struct Ring {
         head = count = queued = 0;
     }
     void Invalidate() {
+#if defined(_KERNEL_MODE) || defined(AC_TEST_CAPTURE)
+        if (armed) RevokeCaptureLocked();
+#endif
         used = opened;
         armed = false;
         routeUntil = leaseUntil = 0;

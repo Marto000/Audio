@@ -32,7 +32,8 @@ internal readonly record struct DriverStatus(uint Flags, ulong Instance, ulong G
         var lease = Read64(bytes, 104);
         if (flags > 3 || instance == 0 || credits > 960 || pending > 960 || credits % 480 != 0 ||
             credits + pending > 960 || time == 0 ||
-            ((flags & 2) != 0 ? (flags & 1) == 0 || generation == 0 || route <= time || lease <= time :
+            ((flags & 2) != 0 ? (flags & 1) == 0 || generation == 0 || pending < 2 - credits / FramesPerPacket ||
+                route <= time || route - time > RouteLease || lease <= time || lease - time > ProducerLease :
                 credits != 0 || pending != 0 || route != 0 || lease != 0))
             return false;
         status = new(flags, instance, generation, (int)credits, (int)pending, Read64(bytes, 32), time,
@@ -141,13 +142,15 @@ internal sealed class DriverPipeClient : IDriverConnection
             if (!QueryServiceConfigW(service, buffer, 4096, out _))
                 return false;
             var config = Marshal.PtrToStructure<ServiceConfig>(buffer);
-            var binary = Marshal.PtrToStringUni(config.Binary)?.Trim('"');
-            var account = Marshal.PtrToStringUni(config.Account);
-            return config.Type == 0x10 && StringComparer.OrdinalIgnoreCase.Equals(binary, path) &&
-                StringComparer.OrdinalIgnoreCase.Equals(account, @"NT AUTHORITY\LocalService");
+            return MatchesConfiguration(config.Type, config.Start, Marshal.PtrToStringUni(config.Binary),
+                Marshal.PtrToStringUni(config.Account), path);
         }
         finally { Marshal.FreeHGlobal(buffer); }
     }
+
+    internal static bool MatchesConfiguration(uint type, uint start, string? binary, string? account, string path) =>
+        type == 0x10 && start == 3 && StringComparer.OrdinalIgnoreCase.Equals(binary, $"\"{path}\"") &&
+        StringComparer.OrdinalIgnoreCase.Equals(account, @"NT AUTHORITY\LocalService");
 
     public DriverStatus Call(VirtualDriverOperation operation, VirtualDriverMessage message = default,
         ReadOnlySpan<byte> pcm = default)

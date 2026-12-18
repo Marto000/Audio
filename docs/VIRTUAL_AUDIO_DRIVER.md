@@ -2,6 +2,10 @@
 
 **Decisión propuesta · 17/12/2026 · base `8d0eeb4` · Windows 11 x64.** Viable para modelar sin coste. Carga y distribución bloqueadas. Investigación documental y lectura de código y herramientas locales. Sin implementación, instalación, ejecución de controladores, cambios de Windows ni audio real.
 
+## RC8C-D6 · Revisión de seguridad sobre `3a4cfb9`
+
+**CONDITIONAL para laboratorio sintético.** La [auditoría, correcciones y matriz de VM](../drivers/AudioControlVirtual/AUDIT-D6.md) sustituyen los criterios operativos anteriores. D6 exige el manifiesto de diez archivos, servicio manual con ruta entrecomillada, coincidencia de cuenta de consola y purga de la captura pendiente al revocar. La firma aceptada, la autorización expresa y las pruebas de Windows siguen pendientes. Los resultados D1–D5 son históricos.
+
 ## RC8C-D5 · Intermediario y backend experimental
 
 **18/12/2026 · base `82cf2250d76e508ce1b6c9640eecaa336ea5dba8` · compilación y transporte sintético PASS.** Servicio nativo propio de SCM con identidad LocalService y SID restringido, DACL de tubería y objeto de proceso, verificación mutua de identidad, sesión activa y manifiestos de hash del cliente y controlador. Reutiliza el IOCTL D4 y añade el cliente IPC gestionado, el transporte PCM RC8C, consentimiento de un solo uso, controles ES/EN y diagnósticos. La fuente y referencia de este bloque son sintéticas, con F12/F13 en usuario; VB-CABLE y simulación anteriores conservados. Activación privada de desarrollo o validación con ambas opciones `--validate-microphone --validate-virtual-driver`.

@@ -56,16 +56,14 @@ static PACCESS_TOKEN Authenticate(PIRP irp) {
         return nullptr;
     }
     auto token = PsReferencePrimaryToken(PsGetCurrentProcess());
-    PULONG session = nullptr;
+    ULONG session = MAXULONG;
     PTOKEN_USER user = nullptr;
-    bool valid = NT_SUCCESS(SeQueryInformationToken(token, TokenSessionId, reinterpret_cast<PVOID*>(&session))) &&
-        *session == 0 &&
+    bool valid = NT_SUCCESS(IoGetRequestorSessionId(irp, &session)) && session == 0 &&
         NT_SUCCESS(SeQueryInformationToken(token, TokenUser, reinterpret_cast<PVOID*>(&user))) &&
         RtlEqualSid(user->User.Sid, SeExports->SeLocalServiceSid) &&
         SeTokenIsRestricted(token) &&
         CheckBrokerAccess(token);
     if (user) ExFreePool(user);
-    if (session) ExFreePool(session);
     if (!valid) { PsDereferencePrimaryToken(token); return nullptr; }
     return token;
 }
@@ -172,7 +170,9 @@ NTSTATUS DispatchControl(PDEVICE_OBJECT, PIRP irp) {
                 auto bytes = static_cast<uint8_t*>(irp->AssociatedIrp.SystemBuffer);
                 ac::Operation op{};
                 KeAcquireSpinLock(&Gate, &irql);
-                if (OwnerFile == file && OwnerProcess == process && OwnerToken == token) {
+                if (OwnerFile == file && OwnerProcess == process && OwnerToken != token) {
+                    Ring.Invalidate();
+                } else if (OwnerFile == file && OwnerProcess == process && OwnerToken == token) {
                     if (!Started || !Powered || Quiescing) status = STATUS_DEVICE_NOT_READY;
                     else if (!GetOperation(request.IoControlCode, op) || !bytes ||
                         request.OutputBufferLength != ac::StatusBytes) {

@@ -107,6 +107,48 @@ public sealed class DriverIntegrationTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void BrokerRequiresExactQuotedImageManualStartAndServiceAccount()
+    {
+        const string path = @"C:\Program Files\AudioControl\VirtualLab\AudioControl.VirtualBroker.exe";
+        const string account = @"NT AUTHORITY\LocalService";
+        const string image = "\"" + path + "\"";
+        Assert.True(DriverPipeClient.MatchesConfiguration(16, 3, image, account, path));
+        foreach (var invalid in new[] { null, path, image[1..], image[..^1], image + " args", "\"" + image + "\"" })
+            Assert.False(DriverPipeClient.MatchesConfiguration(16, 3, invalid, account, path));
+        Assert.False(DriverPipeClient.MatchesConfiguration(16, 2, image, account, path));
+        Assert.False(DriverPipeClient.MatchesConfiguration(32, 3, image, account, path));
+        Assert.False(DriverPipeClient.MatchesConfiguration(16, 3, image, "LocalSystem", path));
+    }
+
+    [Fact]
+    public void ArmedStatusRequiresBoundedLeasesAndConsistentSlotCounts()
+    {
+        var bytes = new byte[StatusBytes];
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes, VirtualDriverProtocol.Version);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(2), StatusBytes);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), 3);
+        void Set(int offset, ulong value) => BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(offset), value);
+        Set(8, 1); Set(16, 1); Set(40, 1);
+        Set(96, 1 + RouteLease); Set(104, 1 + ProducerLease);
+        for (uint credits = 0; credits <= 960; credits += 480)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(24), credits);
+            for (uint pending = 0; pending <= 961; pending++)
+            {
+                BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(28), pending);
+                Assert.Equal(pending >= 2 - credits / 480 && pending + credits <= 960,
+                    DriverStatus.TryRead(bytes, out _));
+            }
+        }
+        Set(24, 960);
+        Assert.True(DriverStatus.TryRead(bytes, out _));
+        Set(104, 2 + ProducerLease);
+        Assert.False(DriverStatus.TryRead(bytes, out _));
+        Set(104, 1 + ProducerLease); Set(96, ulong.MaxValue);
+        Assert.False(DriverStatus.TryRead(bytes, out _));
+    }
+
+    [Fact]
     public void NativeBrokerAbiSyntheticMarkerAndMeasuredTransport()
     {
         if (NativePath is not { } native) return;

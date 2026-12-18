@@ -46,16 +46,33 @@ struct Identity {
             EqualSid(Sid(),other.Sid());
     }
 };
-inline bool InteractiveSession(DWORD session) {
+// A session number alone does not identify the console account. Resolve once
+// per connection, then compare against WTS for each message.
+struct ConsoleAccount {
+    wchar_t user[256]{},domain[256]{};
+    bool Resolve(PSID sid) {
+        DWORD users=ARRAYSIZE(user),domains=ARRAYSIZE(domain);
+        SID_NAME_USE kind{};
+        return LookupAccountSidW(nullptr,sid,user,&users,domain,&domains,&kind) &&
+            kind==SidTypeUser && user[0] && domain[0];
+    }
+    bool Matches(const WTSINFOEX_LEVEL1_W& info,DWORD session) const {
+        return session!=0 && session!=MAXDWORD && info.SessionId==session &&
+            info.SessionState==WTSActive && info.SessionFlags==WTS_SESSIONSTATE_UNLOCK &&
+            user[0] && domain[0] && wcsnlen_s(info.UserName,ARRAYSIZE(info.UserName))<ARRAYSIZE(info.UserName) &&
+            wcsnlen_s(info.DomainName,ARRAYSIZE(info.DomainName))<ARRAYSIZE(info.DomainName) &&
+            CompareStringOrdinal(user,-1,info.UserName,-1,TRUE)==CSTR_EQUAL &&
+            CompareStringOrdinal(domain,-1,info.DomainName,-1,TRUE)==CSTR_EQUAL;
+    }
+};
+inline bool InteractiveSession(DWORD session,const ConsoleAccount& account) {
     if (!session || session==0xffffffff || session!=WTSGetActiveConsoleSessionId()) return false;
     LPWSTR raw=nullptr; DWORD size=0;
     if (!WTSQuerySessionInformationW(WTS_CURRENT_SERVER_HANDLE,session,WTSSessionInfoEx,&raw,&size)) return false;
     bool result=false;
     if(size>=sizeof(WTSINFOEXW)) {
         auto info=reinterpret_cast<const WTSINFOEXW*>(raw);
-        result=info->Level==1 && info->Data.WTSInfoExLevel1.SessionId==session &&
-            info->Data.WTSInfoExLevel1.SessionState==WTSActive &&
-            info->Data.WTSInfoExLevel1.SessionFlags==WTS_SESSIONSTATE_UNLOCK;
+        result=info->Level==1 && account.Matches(info->Data.WTSInfoExLevel1,session);
     }
     WTSFreeMemory(raw);
     return result;
@@ -154,7 +171,12 @@ inline bool ApprovedImage(HANDLE process,const std::wstring& directory) {
     // Admin-provisioned binary manifest; fixed order, exact size. No user-provided path.
     constexpr const wchar_t* files[]={L"AudioControl.App.exe",L"AudioControl.App.dll",L"AudioControl.Audio.dll",
         L"AudioControl.Core.dll",L"AudioControl.Infrastructure.dll",L"AudioControl.App.deps.json",
-        L"AudioControl.App.runtimeconfig.json"};
+        L"AudioControl.App.runtimeconfig.json",L"NAudio.Core.dll",L"NAudio.Wasapi.dll",
+        L"en\\AudioControl.App.resources.dll"};
+    Handle resources(CreateFileW((directory+L"\\en").c_str(),READ_CONTROL|FILE_READ_ATTRIBUTES,
+        FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_EXISTING,
+        FILE_FLAG_BACKUP_SEMANTICS|FILE_FLAG_OPEN_REPARSE_POINT,nullptr));
+    if(!resources||!ProtectedObject(resources.Get()))return false;
     Handle manifest(CreateFileW((directory+L"\\client.sha256").c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,
         OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr));
     LARGE_INTEGER length{};
@@ -239,6 +261,7 @@ public:
 class ClientIdentity {
     Handle process;
     Identity owner{};
+    ConsoleAccount account{};
     ULONG pid=0,session=0;
 public:
     bool Verify(HANDLE pipe,const std::wstring& directory) {
@@ -246,24 +269,25 @@ public:
         if(!GetNamedPipeClientProcessId(pipe,&currentPid)||!GetNamedPipeClientSessionId(pipe,&currentSession)||
             !currentPid||!currentSession||currentSession!=WTSGetActiveConsoleSessionId()||
             !ImpersonateNamedPipeClient(pipe))return false;
-        ImpersonationGuard impersonation;
+        const bool first=!process;
         // The last message's token must match the pinned process's primary token.
         bool valid=false;
         {
+            ImpersonationGuard impersonation;
             HANDLE raw=nullptr;
             if(OpenThreadToken(GetCurrentThread(),TOKEN_QUERY,TRUE,&raw)){
                 Handle token(raw); Identity caller{};
                 SECURITY_IMPERSONATION_LEVEL level{};
                 if(caller.Read(token.Get())&&caller.session==currentSession&&
                    TokenValue(token.Get(),TokenImpersonationLevel,level)&&level==SecurityImpersonation &&
-                   InteractiveSession(currentSession)){
+                   (!first || account.Resolve(caller.Sid())) && InteractiveSession(currentSession,account)){
                     if(!process){
                         Handle candidate(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION|SYNCHRONIZE,FALSE,currentPid));
                         HANDLE primaryRaw=nullptr;
                         if(candidate&&OpenProcessToken(candidate.Get(),TOKEN_QUERY,&primaryRaw)){
                             Handle primary(primaryRaw); Identity identity{};
                             if(identity.Read(primary.Get())&&identity.Matches(caller)&&
-                               ApprovedImage(candidate.Get(),directory)&&WaitForSingleObject(candidate.Get(),0)==WAIT_TIMEOUT){
+                               WaitForSingleObject(candidate.Get(),0)==WAIT_TIMEOUT){
                                 process.Reset(candidate.Take());
                                 owner=caller;pid=currentPid;session=currentSession;valid=true;
                             }
@@ -279,6 +303,9 @@ public:
                 }
             }
         }
-        return valid;
+        // Check installation files as the service, outside client impersonation.
+        return valid && (!first || ApprovedImage(process.Get(),directory)) &&
+            WaitForSingleObject(process.Get(),0)==WAIT_TIMEOUT &&
+            WTSGetActiveConsoleSessionId()==currentSession;
     }
 };
